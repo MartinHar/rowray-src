@@ -43,6 +43,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 cargo deny check
 ```
+Run the gates **locally** (`scripts/ci-local.sh`). GitHub CI is manual-only: don't trigger CI runs or builds unless really needed, and ask first (DECISIONS 005).
 For steps touching parsing, search, sort or compare also run `cargo bench -p rowray-core -- --quick` and compare with `docs/PERF.md`. Explain or fix any slowdown over 10 %.
 
 ## Workflow for each step

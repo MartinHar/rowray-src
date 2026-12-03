@@ -10,15 +10,15 @@
 |---|---|
 | **Current step** | 01 — Project setup & CI |
 | **Status** | 🧪 Waiting for Martin's test |
-| **Current sub-task** | Manual test; GitHub repo + CI need Martin's OK |
-| **Next action** | Martin: open the window; decide on creating `rowray-src` and pushing |
+| **Current sub-task** | Martin's manual test |
+| **Next action** | Martin: run `cargo run -p rowray-app` and confirm the window |
 | **Last updated** | 2026-12-03 |
 | **Latest version** | none |
-| **CI on `main`** | workflow written, not run (no remote yet) |
+| **CI on `main`** | ✅ green 2026-12-03 (run 47149808346); manual-only from now on (DECISIONS 005) |
 
 ## Blockers / questions for Martin
 <!-- - [ ] YYYY-MM-DD · Step NN · question or blocker · what you need from me -->
-- [ ] 2026-12-03 · Step 01 · May I create the private repo `MartinHar/rowray-src` and push `main`? CI then runs on Windows + macOS (macOS minutes count 10×).
+- [x] 2026-12-03 · Step 01 · May I create the private repo `MartinHar/rowray-src` and push `main`? → Yes; created and pushed. CI made manual-only, test locally (DECISIONS 005).
 
 ## Phase overview
 | # | Step | Phase | Status | Started | Finished | Commit / Martin tested |
@@ -83,11 +83,11 @@
 - [x] `scripts/ci-local.sh` running the four quality gates
 - [x] `git init` and first commits (local only)
 - [x] CI workflow (`.github/workflows/ci.yml`, Windows + macOS, `main` and PRs; cargo-deny on Ubuntu) — written, not yet run
-- [ ] Ask Martin before creating `MartinHar/rowray-src` and pushing
+- [x] Ask Martin before creating `MartinHar/rowray-src` and pushing → approved, private repo created, `main` pushed
 **Acceptance criteria**
 - [x] `cargo run -p rowray-app` opens the window. (release binary launched; System Events saw window "Rowray" 1200×832 incl. title bar)
 - [x] All quality gates pass.
-- [ ] CI is green (or Martin chose to postpone it, recorded in DECISIONS.md).
+- [x] CI is green (or Martin chose to postpone it, recorded in DECISIONS.md). Run 47149808346: deny 1 min (Linux), macOS 3 min, Windows 20 min — all success. CI is manual-only from now on (DECISIONS 005).
 **Martin tests by hand**
 - [ ] The window opens on your Mac with the expected text.
 **Quality gates (last run):** 2026-12-03 · fmt ✓ · clippy ✓ · tests (3 passed) ✓ · deny ✓ (duplicate-version warnings only, from eframe deps) · release build ✓ (7.9 MB binary)
@@ -99,7 +99,8 @@
 **Done:** workspace (`rowray-core`, `rowray-app` + bin `rowray`, `gen-fixtures` stub), empty window with drop hint (min 900×600), README, CHANGELOG, toolchain/fmt config, deny/about config + THIRD_PARTY_LICENSES.md, `scripts/ci-local.sh`, CI workflow, git repo (local only).
 **Tests:** all four gates pass; 3 tests (core smoke, kittest empty window, min size).
 **Commits:** `4e8a4b5` docs, `3234c0c` feat, `c522cb8` ci, plus this docs commit.
-**Next:** Martin's manual test; his OK to create `MartinHar/rowray-src`, push, and run CI.
+**Repo/CI:** private `MartinHar/rowray-src` created and pushed. One CI run green (≈1 Linux + 3 macOS + 20 Windows wall-clock min ≈ 80 billed min with the 10× macOS / 2× Windows multipliers). Martin: test locally, CI only when really needed → workflow now `workflow_dispatch` only, noted in DECISIONS 005 and CLAUDE.md.
+**Next:** Martin's manual test.
 ### 2026-12-03 · Planning
 Specs and step files written. No code yet.
 

@@ -1,11 +1,10 @@
 name: CI
 
-# Private repo: Actions minutes are limited (macOS minutes count 10×), so CI runs only on
-# pushes to `main` and on pull requests. Run scripts/ci-local.sh before pushing.
+# Manual only (DECISIONS 005): the repo is private and Actions minutes are limited (macOS
+# minutes count 10×). All checks run locally with scripts/ci-local.sh. Start CI by hand only
+# when really needed (e.g. a Windows-only check or before a release):
+# Actions tab → CI → Run workflow, or `gh workflow run CI`.
 on:
-  push:
-    branches: [main]
-  pull_request:
   workflow_dispatch:
 
 concurrency:

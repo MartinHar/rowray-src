@@ -25,6 +25,7 @@ cargo run -p rowray-app --release  # fast
 scripts/ci-local.sh
 ```
 runs `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test` and `cargo deny check`.
+GitHub CI is manual-only (`gh workflow run CI`) and used only when really needed.
 
 ## Third-party licenses
 Regenerate `THIRD_PARTY_LICENSES.md` when dependencies change:
