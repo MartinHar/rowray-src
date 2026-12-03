@@ -1,0 +1,22 @@
+[package]
+name = "rowray-app"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+repository.workspace = true
+authors.workspace = true
+# Freeware, not published to crates.io.
+publish = false
+description = "Read-only desktop viewer and comparer for CSV files"
+
+[[bin]]
+name = "rowray"
+path = "src/main.rs"
+
+[dependencies]
+eframe = "0.38.0"
+mimalloc = "0.1.52"
+tracing = "0.1.44"
+
+[dev-dependencies]
+egui_kittest = "0.38.0"
