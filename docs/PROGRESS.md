@@ -8,10 +8,10 @@
 ## Current status
 | Field | Value |
 |---|---|
-| **Current step** | 01 — Project setup & CI |
-| **Status** | 🧪 Waiting for Martin's test |
-| **Current sub-task** | Martin's manual test |
-| **Next action** | Martin: run `cargo run -p rowray-app` and confirm the window |
+| **Current step** | 02 — Test data generator |
+| **Status** | ⬜ Not started |
+| **Current sub-task** | — |
+| **Next action** | Start step 02 |
 | **Last updated** | 2026-12-03 |
 | **Latest version** | none |
 | **CI on `main`** | ✅ green 2026-12-03 (run 47149808346); manual-only from now on (DECISIONS 005) |
@@ -23,7 +23,7 @@
 ## Phase overview
 | # | Step | Phase | Status | Started | Finished | Commit / Martin tested |
 |---|---|---|---|---|---|---|
-| 01 | Project setup & CI | V1 | 🧪 | 2026-12-03 | | |
+| 01 | Project setup & CI | V1 | ✅ | 2026-12-03 | 2026-12-03 | `04d7c00` / Martin ✓ 2026-12-03 |
 | 02 | Test data generator | V1 | ⬜ | | | |
 | 03 | File loading & detection | V1 | ⬜ | | | |
 | 04 | CSV parser & row index | V1 | ⬜ | | | |
@@ -43,7 +43,7 @@
 | 18 | Masking in reports | V2 | ⬜ | | | |
 | 19 | Command line (optional) | Last | ⬜ | | | |
 
-**V1:** 0 / 15 · **V2:** 0 / 3 · **Optional:** 0 / 1
+**V1:** 1 / 15 · **V2:** 0 / 3 · **Optional:** 0 / 1
 
 ## Performance targets tracker
 | Action | Target | Measured | Date | Machine |
@@ -73,7 +73,7 @@
 -->
 
 ### Step 01 — Project setup & CI
-**Status:** 🧪 · **Started:** 2026-12-03
+**Status:** ✅ · **Started:** 2026-12-03 · **Finished:** 2026-12-03
 **Plan**
 - [x] Workspace (`crates/rowray-core`, `crates/rowray-app` lib + bin `rowray`, `tools/fixtures` skeleton `gen-fixtures`, `packaging/`, `scripts/`), edition 2024, `publish = false`, `license-file`
 - [x] Window "Rowray", text "Drop a CSV file here", min size 900×600, mimalloc allocator
@@ -89,7 +89,7 @@
 - [x] All quality gates pass.
 - [x] CI is green (or Martin chose to postpone it, recorded in DECISIONS.md). Run 47149808346: deny 1 min (Linux), macOS 3 min, Windows 20 min — all success. CI is manual-only from now on (DECISIONS 005).
 **Martin tests by hand**
-- [ ] The window opens on your Mac with the expected text.
+- [x] The window opens on your Mac with the expected text. (Martin confirmed 2026-12-03)
 **Quality gates (last run):** 2026-12-03 · fmt ✓ · clippy ✓ · tests (3 passed) ✓ · deny ✓ (duplicate-version warnings only, from eframe deps) · release build ✓ (7.9 MB binary)
 **Known limitations:** No app icon yet. `gen-fixtures` is a stub (step 02). Toolchain: rustc 1.100.0, eframe/egui_kittest 0.38.0.
 
@@ -100,7 +100,8 @@
 **Tests:** all four gates pass; 3 tests (core smoke, kittest empty window, min size).
 **Commits:** `4e8a4b5` docs, `3234c0c` feat, `c522cb8` ci, plus this docs commit.
 **Repo/CI:** private `MartinHar/rowray-src` created and pushed. One CI run green (≈1 Linux + 3 macOS + 20 Windows wall-clock min ≈ 80 billed min with the 10× macOS / 2× Windows multipliers). Martin: test locally, CI only when really needed → workflow now `workflow_dispatch` only, noted in DECISIONS 005 and CLAUDE.md.
-**Next:** Martin's manual test.
+**Martin's test:** window opens with the expected text ✓. Step 01 done.
+**Next:** step 02 — test data generator.
 ### 2026-12-03 · Planning
 Specs and step files written. No code yet.
 
