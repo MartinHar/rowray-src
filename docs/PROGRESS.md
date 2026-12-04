@@ -9,9 +9,9 @@
 | Field | Value |
 |---|---|
 | **Current step** | 07 — Selection & status bar totals |
-| **Status** | 🟦 In progress |
-| **Current sub-task** | Plan |
-| **Next action** | Write the step 07 plan, then the number parser |
+| **Status** | 🧪 Waiting for Martin's test |
+| **Current sub-task** | — |
+| **Next action** | Martin: hand test step 07; then step 08 (search) |
 | **Last updated** | 2026-12-04 |
 | **Latest version** | none |
 | **CI on `main`** | ✅ green 2026-12-03 (run 47149808346); manual-only from now on (DECISIONS 005) |
@@ -31,7 +31,7 @@
 | 04 | CSV parser & row index | V1 | ✅ | 2026-12-04 | 2026-12-04 | `6551f7f` / Martin ✓ 2026-12-04 |
 | 05 | App shell | V1 | ✅ | 2026-12-04 | 2026-12-04 | `6463bfa` / Martin ✓ 2026-12-04 |
 | 06 | Grid view | V1 | ✅ | 2026-12-04 | 2026-12-04 | `de6d0d2` / Martin ✓ 2026-12-04 |
-| 07 | Selection & status bar totals | V1 | 🟦 | 2026-12-04 | | |
+| 07 | Selection & status bar totals | V1 | 🧪 | 2026-12-04 | | |
 | 08 | Search | V1 | ⬜ | | | |
 | 09 | Sort & filter | V1 | ⬜ | | | |
 | 10 | Copy & export | V1 | ⬜ | | | |
@@ -199,8 +199,33 @@
 **Quality gates (last run):** 2026-12-04 · fmt ✓ · clippy ✓ · tests (app 18 unit + 8 grid UI + 9 shell; core unchanged) ✓ · deny ✓. No bench run: no core parsing/search/sort/compare code changed.
 **Known limitations:** Layout (widths, order, hidden, frozen) isn't saved across restarts. Auto-fit measures only the rows on screen. One selected cell (range selection comes in step 07). The detail pane shows at most 256 KB of a value. Cells holding characters the bundled fonts lack show a placeholder box (egui's default fonts; a system-font fallback could come with step 15).
 
+### Step 07 — Selection & status bar totals
+**Status:** 🧪 · **Started:** 2026-12-04
+**Plan**
+- [x] Core `number`: one parser for the rules table (`1,234.56` / `1.234,56` by column format, `$` `€` … and ISO codes before or after, `(50)`, `12%`, exponent, leading-zero integers and anything past `rust_decimal` precision → text); exact `Decimal`, never floats. Column format detected from the first 200 rows (`detect_formats`)
+- [x] Core `stats`: totals of a set of cell blocks (rows × fields): count, numeric count, sum, average, min, max, empty, skipped (first 1000 listed), missing fields of broken rows, percent cells, currencies seen. Overlapping blocks split into row segments so each cell counts once. Fields read with a streaming `csv-core` reader (`FieldStream`, no allocation; a huge field is text). `rayon` over 32 768-row chunks, progress + cancel per chunk; a sum `Decimal` would round is reported, not shown
+- [x] App selection: click, drag (scrolls past the edges), Shift+click, Cmd/Ctrl+click (add), header click (columns), row-number click (rows), Cmd/Ctrl+A, Shift+arrows, Esc; painted on cells, headers and row numbers; cleared when columns move or hide
+- [x] Totals job: selections covering ≤ 256 KiB of rows inline, larger ones on a worker with progress and a stop button; a new selection cancels the old job
+- [x] Status bar: Sum, Average, Min, Max, Count, Numeric, Skipped (click a value to copy it; click Skipped to list the cells, each one can be jumped to); mixed-currency warning; percent note; missing fields
+- [x] Header menu: number format per column (detect / dot decimal / comma decimal)
+- [x] Tests: table-driven number tests (every manifest case + 80 more incl. precision limits), proptest (written decimals read back, any text safe, `FieldStream` = `FieldParser`), totals = manifest sums, comma variant = dot variant, overlaps vs a naive set (proptest), broken rows / huge cells, cancel; 5 UI tests; ignored 1 GB timing tests (core and app); fuzz target `number_any_bytes`; bench `stats`
+**Acceptance criteria** (copied from the step file)
+- [x] Sums match the fixture manifests exactly. (`tests/stats.rs`: every numeric column of a 12 MiB transactions file — sum, numeric count, empty count; numbers.csv against `variants_manifest.json` — sum, min, max, skipped, empty, percent, currencies; comma-decimal variant = dot variant. 1 GB file: all five column sums equal `transactions_1g.csv.manifest.json`; in the app too (`tests/totals.rs`))
+- [x] A full-column sum on 5 million rows never freezes the UI. (Runs on a worker; 1 GB file in the app, release: 0.18 s per column, slowest frame meanwhile 1.4 ms; debug UI test on 16 MiB: frames keep coming, Stop works, a new selection replaces the job)
+- [x] Overlapping selections count each cell once. (proptest against a naive set of cells, 64 cases with up to 5 overlapping blocks and short/long rows; UI test: Shift-range + Cmd-added overlapping range + Cmd-added whole column)
+**Martin tests by hand**
+- [ ] Compare a few selections with Excel or a calculator.
+- [ ] Try mixed text, blanks, `(50)`, and two currencies.
+**Quality gates (last run):** 2026-12-04 · fmt ✓ · clippy ✓ · tests (core 52 unit + 7 stats + ignored 1 GB timing; app 22 unit + 8 grid + 9 shell + 5 totals + ignored 1 GB timing; all workspace tests pass) ✓ · deny ✓ · bench `--quick`: index unchanged (1.34 GiB/s vs 1.30), new `stats` baseline in PERF.md · fuzz `number_any_bytes` 2.28 M runs in 3 min, no crash
+**Known limitations:** Column number formats aren't saved across restarts. A selection is lost when columns are moved, hidden or shown. Copying selected cells is step 10 (here only the totals are copied). Ranges added with Cmd/Ctrl-click are kept as a list: thousands of separate clicks would slow the totals' set-up (not the reading). `$` is always read as USD.
+
 ## Session log
 <!-- Newest first -->
+### 2026-12-04 · Step 07 (implementation)
+**Done:** core `number` (rules table parser, format vote), `FieldStream` (streaming field reader), `stats` (segments, totals, rayon chunks, cancel/progress); app `grid::selection`, `grid::totals` (inline or worker job), selection painting and mouse/keyboard, status bar totals with copy, skipped-cells window, number format in the header menu. Deps: `rust_decimal`, `rayon` (core); `gen-fixtures` dev-dep (app). DECISIONS 015.
+**Tests:** all four gates pass. 1 GB: full-column sums equal the manifest, 0.14–0.19 s; in the app 0.18 s with frames ≤ 1.4 ms. Totals UI tests 8× in a row without a failure. Bench: index unchanged; `stats` baseline added. Fuzz `number_any_bytes` 2.28 M runs clean. THIRD_PARTY_LICENSES.md regenerated.
+**Commits:** `d09a693` feat (core), `2cdfff6` feat (app), `f110f39` test, plus this docs commit.
+**Next:** Martin hand-tests step 07; then step 08 (search).
 ### 2026-12-04 · Step 06 (done)
 **Martin's test:** fast scrolling of the 1 GB file (to the end, sideways), leading zeros and long IDs ✓. Step 06 done.
 **Next:** step 07 — selection & status bar totals.

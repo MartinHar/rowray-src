@@ -9,6 +9,17 @@ All notable changes to Rowray. Versions follow [Semantic Versioning](https://sem
   Relative entries left in old settings are dropped. Recent entries are aligned left.
 
 ### Added
+- Selection and totals: select cells (click, drag, Shift-click), add ranges with Cmd/Ctrl-click,
+  whole columns (click the header), whole rows (click the row number), everything
+  (Cmd/Ctrl+A); Shift+arrows stretch, Esc goes back to one cell. From two cells on, the status
+  bar shows Sum, Average, Min, Max, Count, Numeric and Skipped, as exact decimals (never
+  floats); overlapping ranges count each cell once. Click a value to copy it; click Skipped to
+  list the cells left out and jump to them. Warnings for mixed currencies and fields broken
+  rows don't have; percent cells are noted in the Sum tooltip. Numbers follow the rules table:
+  `1,234.56`, `$100`, `100 USD`, `AMD 100`, `(50)`, `12%`, `1e3`; `007` stays text. Each
+  column's decimal style (`1,234.56` or `1.234,56`) is detected and can be set in the header
+  menu. Large selections are added up on a worker with progress and a stop button (a full
+  column of the 1 GB file takes about 0.2 s).
 - Grid view: the rows of the file in a table that stays smooth on millions of rows (only the
   rows and columns on screen are read and drawn). Row numbers; header row always visible;
   freeze the first columns; resize (drag the edge), auto-fit (double-click the edge or the
