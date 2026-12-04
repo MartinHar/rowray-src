@@ -2926,8 +2926,10 @@ dependencies = [
  "csv-core",
  "encoding_rs",
  "gen-fixtures",
+ "libc",
  "memmap2",
  "thiserror 2.0.21",
+ "tracing",
 ]
 
 [[package]]

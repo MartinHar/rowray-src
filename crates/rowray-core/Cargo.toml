@@ -17,3 +17,7 @@ thiserror = "2.0.21"
 
 [dev-dependencies]
 gen-fixtures = { path = "../../tools/fixtures" }
+
+[target."cfg(unix)".dependencies]
+libc = "0.2.191"
+tracing = "0.1.44"

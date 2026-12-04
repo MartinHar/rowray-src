@@ -371,3 +371,31 @@ fn conversion_speed_100m() {
     );
     assert!(s.is_converted());
 }
+
+/// Another program cuts the file while it is open: reads past the new end see zeros instead
+/// of crashing the app (SIGBUS guard), and the source reports the truncation.
+#[cfg(unix)]
+#[test]
+fn truncated_while_open_reads_zeros_and_reports_it() {
+    let dir = TempDir::new("cut");
+    let path = dir.path("data.csv");
+    let text = "id,note\n".to_owned() + &"1,abcdefgh\n".repeat(50_000);
+    fs::write(&path, &text).unwrap();
+    let s = open(&path, &OpenOptions::default()).unwrap();
+    fs::OpenOptions::new()
+        .write(true)
+        .open(&path)
+        .unwrap()
+        .set_len(100)
+        .unwrap();
+    let last = std::hint::black_box(s.bytes()[text.len() - 2]);
+    assert_eq!(last, 0);
+    // Grows back to the same size: still reported, the zeros were read.
+    fs::OpenOptions::new()
+        .write(true)
+        .open(&path)
+        .unwrap()
+        .set_len(text.len() as u64)
+        .unwrap();
+    assert_eq!(s.check_changed(), FileChange::Truncated);
+}

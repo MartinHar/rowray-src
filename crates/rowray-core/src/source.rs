@@ -264,8 +264,12 @@ impl CsvSource {
     }
 
     /// Compares the file on disk with what was opened. Cheap (one `stat`); the app calls it
-    /// on focus and every few seconds.
+    /// on focus and every few seconds. `Truncated` also once a read past a truncated end
+    /// saw zeros instead of crashing (SIGBUS guard, Unix), even if the file has grown back.
     pub fn check_changed(&self) -> FileChange {
+        if self.map.faulted() {
+            return FileChange::Truncated;
+        }
         let Ok(meta) = std::fs::metadata(&self.path) else {
             return FileChange::Missing;
         };
