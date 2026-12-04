@@ -8,10 +8,10 @@
 ## Current status
 | Field | Value |
 |---|---|
-| **Current step** | 06 — Grid view |
-| **Status** | 🧪 Waiting for Martin's test |
-| **Current sub-task** | — |
-| **Next action** | Martin: hand test step 06; then step 07 (selection & status bar totals) |
+| **Current step** | 07 — Selection & status bar totals |
+| **Status** | 🟦 In progress |
+| **Current sub-task** | Plan |
+| **Next action** | Write the step 07 plan, then the number parser |
 | **Last updated** | 2026-12-04 |
 | **Latest version** | none |
 | **CI on `main`** | ✅ green 2026-12-03 (run 47149808346); manual-only from now on (DECISIONS 005) |
@@ -30,8 +30,8 @@
 | 03 | File loading & detection | V1 | ✅ | 2026-12-04 | 2026-12-04 | `2440771` / Martin ✓ 2026-12-04 |
 | 04 | CSV parser & row index | V1 | ✅ | 2026-12-04 | 2026-12-04 | `6551f7f` / Martin ✓ 2026-12-04 |
 | 05 | App shell | V1 | ✅ | 2026-12-04 | 2026-12-04 | `6463bfa` / Martin ✓ 2026-12-04 |
-| 06 | Grid view | V1 | 🧪 | 2026-12-04 | | |
-| 07 | Selection & status bar totals | V1 | ⬜ | | | |
+| 06 | Grid view | V1 | ✅ | 2026-12-04 | 2026-12-04 | `de6d0d2` / Martin ✓ 2026-12-04 |
+| 07 | Selection & status bar totals | V1 | 🟦 | 2026-12-04 | | |
 | 08 | Search | V1 | ⬜ | | | |
 | 09 | Sort & filter | V1 | ⬜ | | | |
 | 10 | Copy & export | V1 | ⬜ | | | |
@@ -45,7 +45,7 @@
 | 18 | Masking in reports | V2 | ⬜ | | | |
 | 19 | Command line (optional) | Last | ⬜ | | | |
 
-**V1:** 5 / 15 · **V2:** 0 / 3 · **Optional:** 0 / 1
+**V1:** 6 / 15 · **V2:** 0 / 3 · **Optional:** 0 / 1
 
 ## Performance targets tracker
 | Action | Target | Measured | Date | Machine |
@@ -177,7 +177,7 @@
 **Known limitations:** Open With needs the real `.app` with document types (step 15); until then it works only from a bundle. No grid yet: the centre shows a summary. Override choices are not remembered per file.
 
 ### Step 06 — Grid view
-**Status:** 🧪 · **Started:** 2026-12-04
+**Status:** ✅ · **Started:** 2026-12-04 · **Finished:** 2026-12-04
 **Plan**
 - [x] Custom-painted grid (Braceray's table pattern), not `egui_extras` tables: scroll position kept in rows as `f64` (5 M rows × 22 px is past `f32` precision), own scrollbars, only visible rows parsed and only visible columns drawn
 - [x] `grid` state per open file: scroll, column layout (order, widths, hidden), frozen columns, cursor cell, detail pane, Go to row; reset when the file is re-opened with other settings
@@ -194,13 +194,16 @@
 - [x] Frame p99 < 16 ms while scrolling the reference file. (UI pass in the test harness, release, 1 GB file: p50 0.26 · p99 1.50 · max 4.29 ms over 700 frames of wheel steps, jumps across the file and sideways scrolling. GPU time not included: Martin can confirm in the app with Cmd+Shift+D → "CPU frame")
 - [x] Values appear exactly as stored. (`values_appear_exactly_as_stored`: `007`, `00012345678901234567890`, `1.50`, `1,234.50`, dates, ` padded `, `-0`, `1e3`, empty, `TRUE`, quotes; unit test on cell text; seen in the 1 GB file: `08957710` keeps its zero)
 **Martin tests by hand**
-- [ ] Scroll the 1 GB file fast, to the end and sideways.
-- [ ] Check leading zeros and long IDs.
+- [x] Scroll the 1 GB file fast, to the end and sideways. (Martin ✓ 2026-12-04)
+- [x] Check leading zeros and long IDs. (Martin ✓ 2026-12-04)
 **Quality gates (last run):** 2026-12-04 · fmt ✓ · clippy ✓ · tests (app 18 unit + 8 grid UI + 9 shell; core unchanged) ✓ · deny ✓. No bench run: no core parsing/search/sort/compare code changed.
 **Known limitations:** Layout (widths, order, hidden, frozen) isn't saved across restarts. Auto-fit measures only the rows on screen. One selected cell (range selection comes in step 07). The detail pane shows at most 256 KB of a value. Cells holding characters the bundled fonts lack show a placeholder box (egui's default fonts; a system-font fallback could come with step 15).
 
 ## Session log
 <!-- Newest first -->
+### 2026-12-04 · Step 06 (done)
+**Martin's test:** fast scrolling of the 1 GB file (to the end, sideways), leading zeros and long IDs ✓. Step 06 done.
+**Next:** step 07 — selection & status bar totals.
 ### 2026-12-04 · Step 06 (implementation)
 **Done:** `grid` (state, columns, layout, cell text), `ui::grid` (table, header, rows, scrollbars, keys, strip, detail pane), debug overlay; the grid replaces the file summary. DECISIONS 014. No new dependencies.
 **Tests:** all four gates pass. 8 grid UI tests, 18 app unit tests. Found by the tests: egui's fonts have no ⚠ or U+FFFD (now plain words and □, with a test that the marks have glyphs); a one-column empty value is a blank line (skipped, as in step 04). Frame-time test on the 1 GB file: UI p99 1.50 ms. Release app checked with the 1 GB file (rows, header, leading zeros), a 10 MB single-cell file and a binary file (clear error); broken-rows, empty and header-only files opened without a crash.
