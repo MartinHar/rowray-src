@@ -45,3 +45,12 @@ Rust + egui; no index cache (re-indexing 1 GB should be fast enough); number rul
 - Line numbers are physical lines as a text editor counts them (`\n`, `\r\n` or a lone `\r`), 1-based. Only broken records store theirs, to keep the index at 8 bytes per row.
 - One thread, no parallel chunking: 1 GB takes 0.8–3.2 s against the 10 s target (architecture §3 allows parallel only if the target is missed). For the first screen, `RowIndex::build_prefix` indexes the first N records in microseconds while the full index runs on a worker.
 - A quote or line break as the delimiter is refused with a clear message.
+
+## 012 · 2026-12-04 · Step 05 · App shell choices
+**Decision (Claude, technical; Martin can change):**
+- One worker thread per open file runs open → first 1000 rows → full index. The UI polls a channel every frame and redraws every 100 ms while a job runs. Closing or reloading cancels the job; the mapping and any converted copy are freed when the worker lets go (tests check both).
+- The Open dialog is rfd's async dialog, created on the UI thread and awaited on a worker with a 15-line `block_on` (std only, no `pollster`).
+- Changes on disk are checked every 2 s and when the window gets focus back. The `stat` runs on a short-lived thread, so a slow network drive never stalls a frame.
+- A file is added to Recent only once it opened (a typo on the command line doesn't fill the list). A missing recent file shows "not found" with "Remove from Recent".
+- Settings: Braceray's tolerant loader (each bad field falls back alone) and background write-then-rename. Folder: `~/Library/Application Support/io.github.martinhar.rowray` (macOS), `%APPDATA%\martinhar\rowray\config` (Windows).
+- Theme: a small palette (light/dark) checked for text contrast in a test. egui's default fonts for now; no symbol glyphs that the fonts may lack.

@@ -4,6 +4,13 @@ All notable changes to Rowray. Versions follow [Semantic Versioning](https://sem
 
 ## [Unreleased]
 ### Added
+- App shell: open files with the Open dialog (Cmd/Ctrl+O), drag & drop, the Recent list or the
+  command line; several files open at once in the sidebar (close with × or Cmd/Ctrl+W). Each file
+  opens and indexes on a worker with a progress bar and Cancel; the first rows' summary shows at
+  once. A "changed on disk" banner offers Reload. Delimiter, encoding and header overrides in the
+  toolbar. Light, dark and system theme; theme, recent files and sidebar saved in the OS config
+  folder. Until the grid arrives (step 06), the centre shows a file summary: size, encoding,
+  delimiter, header, line ending, rows, columns, broken rows and column names.
 - Row index and field parsing (`rowray-core`): one pass records where every row starts, so any
   row is read on demand (quoted line breaks, `""` and `\r`, `\n`, `\r\n` handled as the `csv`
   crate does; empty lines skipped). Rows with too many or too few fields, and a quote never

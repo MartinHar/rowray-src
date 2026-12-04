@@ -9,15 +9,16 @@
 | Field | Value |
 |---|---|
 | **Current step** | 05 — App shell |
-| **Status** | 🟦 In progress |
-| **Current sub-task** | plan |
-| **Next action** | write step 05 plan, then implement |
+| **Status** | 🧪 Waiting for Martin's test |
+| **Current sub-task** | — |
+| **Next action** | Martin: hand test + Open With question; then step 05 done → step 06 |
 | **Last updated** | 2026-12-04 |
 | **Latest version** | none |
 | **CI on `main`** | ✅ green 2026-12-03 (run 47149808346); manual-only from now on (DECISIONS 005) |
 
 ## Blockers / questions for Martin
 <!-- - [ ] YYYY-MM-DD · Step NN · question or blocker · what you need from me -->
+- [ ] 2026-12-04 · Step 05 · macOS Finder "Open With" / double-click needs an Apple Event handler written with `unsafe` objc2 calls (Braceray's `open_requests.rs`, ported as is) and `objc2` deps. OK to add? · Yes, now / later (step 15) / no
 - [x] 2026-12-04 · Step 03 · Add a SIGBUS guard (as in Braceray, DECISIONS 028) so a file truncated by another program while open doesn't crash Rowray on macOS? Needs `unsafe` signal handling outside `mmap` and a direct `libc` dependency. · Yes / no / later (step 15) → Yes, now; added (DECISIONS 010).
 - [x] 2026-12-03 · Step 01 · May I create the private repo `MartinHar/rowray-src` and push `main`? → Yes; created and pushed. CI made manual-only, test locally (DECISIONS 005).
 
@@ -28,7 +29,7 @@
 | 02 | Test data generator | V1 | ✅ | 2026-12-04 | 2026-12-04 | `3ae2369` / Martin ✓ 2026-12-04 |
 | 03 | File loading & detection | V1 | ✅ | 2026-12-04 | 2026-12-04 | `2440771` / Martin ✓ 2026-12-04 |
 | 04 | CSV parser & row index | V1 | ✅ | 2026-12-04 | 2026-12-04 | `6551f7f` / Martin ✓ 2026-12-04 |
-| 05 | App shell | V1 | 🟦 | 2026-12-04 | | |
+| 05 | App shell | V1 | 🧪 | 2026-12-04 | | |
 | 06 | Grid view | V1 | ⬜ | | | |
 | 07 | Selection & status bar totals | V1 | ⬜ | | | |
 | 08 | Search | V1 | ⬜ | | | |
@@ -153,8 +154,35 @@
 **Quality gates (last run):** 2026-12-04 · fmt ✓ · clippy ✓ · tests (core 65 + 3 ignored timing tests, workspace all pass) ✓ · deny ✓ · bench `--quick` ✓ (first run, baseline in PERF.md) · fuzz `index_any_bytes` 1.07 M runs ✓
 **Known limitations:** No row cache yet (one screen parses in ≈ 9 µs; a cache can come with the grid in step 06 if needed). Line numbers are stored only for broken rows. A single record longer than 4 MiB is scanned without a cancel check in between (still ≈ 1 GB/s).
 
+### Step 05 — App shell
+**Status:** 🧪 · **Started:** 2026-12-04
+**Plan**
+- [x] `settings`: theme, recent files (15, newest first, deduplicated), sidebar visible/width; JSON in the OS config folder; tolerant load (bad fields → defaults), saved on a background thread with write-then-rename
+- [x] `open_file`: one open file = worker job (open → first 1000 rows index → full index) with progress (bytes) and cancel; states Opening / Indexing / Ready / Failed / Cancelled; closing cancels the job and drops the mapping (temp copy removed)
+- [x] Opening: Open dialog (rfd async dialog, awaited on a worker, no extra dependency), drag & drop, Recent, command-line arguments, `open_requests` queue for macOS Open With; the same file twice → switch to it
+- [x] Sidebar: open files (select, close ×), Recent (open, right-click remove, Clear). A missing recent file shows "not found" + "Remove from Recent" (no dimming: checking 15 paths every frame would touch the disk on the UI thread)
+- [x] Progress panel with Cancel; Reload banner when the file changes on disk (checked every 2 s and on focus); errors shown as a clear message with Try again
+- [x] Theme: System / Light / Dark, saved
+- [x] Toolbar: Open, delimiter, encoding, header on/off; a change re-opens the file with the override
+- [x] Centre: file summary until the grid (step 06); status bar
+- [x] Shortcuts: Cmd/Ctrl+O open, Cmd/Ctrl+W close
+- [x] Tests (`egui_kittest`, 9): open, switch, close, leaks, responsiveness + cancel, recent across restart (incl. missing file), drag & drop, overrides, change banner, theme saved. Plus 7 unit tests (settings, theme contrast, formatting, `block_on`)
+- [ ] ❓ Ask Martin: macOS Open With needs `unsafe` objc2 code (Apple Event handler, as in Braceray). The queue is ready; only the macOS producer is missing
+**Acceptance criteria** (copied from the step file)
+- [x] Several files can be open and closed without leaks. (`many_files_open_and_close_without_leaks`: 6 files, half UTF-16, opened and closed 3 times, once mid-indexing; every mapping freed (weak refs dead) and every converted copy removed)
+- [x] UI stays responsive during indexing. (`ui_stays_responsive_and_cancel_works`: job held mid-indexing, 20 frames all fast in a debug build, Cancel stops it and frees the file; all reading runs on workers)
+**Martin tests by hand**
+- [ ] Drag a file in, switch files, close them, restart and use Recent.
+**Quality gates (last run):** 2026-12-04 · fmt ✓ · clippy ✓ · tests (app 7 unit + 9 UI, shell tests 25× without a failure after fixing a test race) ✓ · deny ✓ · Windows `cargo check` of the app ✗ locally (mimalloc's C code needs Windows SDK headers to cross-compile; core checks fine) → needs a manual CI run before release
+**Known limitations:** No macOS Open With yet (question above). No grid yet: the centre shows a summary. Override choices are not remembered per file.
+
 ## Session log
 <!-- Newest first -->
+### 2026-12-04 · Step 05 (implementation)
+**Done:** app shell: `settings`, `open_file` (worker job, cancel, change check), `dialog` (async rfd + std `block_on`), `open_requests` queue, `theme`, `ui` (toolbar, sidebar, centre summary, status bar, drop overlay). Deps: `rfd`, `serde`, `serde_json`. DECISIONS 012.
+**Tests:** all four gates pass. 9 UI tests + 7 unit tests. One flaky test found and fixed (the test checked temp files before `Drop` finished deleting them; the app was fine). Release build opened the 1 GB file from the command line.
+**Commits:** `6463bfa` feat, plus this docs commit.
+**Next:** Martin hand-tests, answers the Open With question; then step 06 (grid view).
 ### 2026-12-04 · Step 04 (done)
 **Martin's check:** PERF.md numbers fine ✓. Step 04 done.
 **Next:** step 05 — app shell.
