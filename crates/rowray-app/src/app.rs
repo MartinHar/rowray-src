@@ -4,6 +4,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
+use std::time::Instant;
 
 use eframe::egui;
 use rowray_core::OpenOptions;
@@ -11,6 +12,7 @@ use rowray_core::OpenOptions;
 use crate::dialog::OpenDialog;
 use crate::open_file::{OpenEnv, OpenFile, canonical_key};
 use crate::settings::{Settings, SettingsStore, ThemeChoice};
+use crate::ui::debug_overlay::{self, FrameStats};
 use crate::{open_requests, theme, ui};
 
 /// Where the app keeps things, and test hooks. `Default` = in memory only.
@@ -81,6 +83,9 @@ pub struct RowrayApp {
     config: AppConfig,
     started: bool,
     focused: bool,
+    /// Frame times for the debug overlay (Cmd/Ctrl+Shift+D).
+    pub frame_stats: FrameStats,
+    cpu_usage: Option<f32>,
 }
 
 impl RowrayApp {
@@ -99,6 +104,8 @@ impl RowrayApp {
             config,
             started: false,
             focused: true,
+            frame_stats: FrameStats::default(),
+            cpu_usage: None,
         }
     }
 
@@ -115,6 +122,7 @@ impl RowrayApp {
 
     /// Draws one frame and applies what the user did.
     pub fn show(&mut self, ui: &mut egui::Ui) {
+        let frame_start = Instant::now();
         let ctx = ui.ctx().clone();
         if !self.started {
             self.started = true;
@@ -139,6 +147,32 @@ impl RowrayApp {
         for action in actions {
             self.apply(&ctx, action);
         }
+        let lines = self.debug_lines();
+        debug_overlay::show(&ctx, &mut self.frame_stats, &lines);
+        let cpu_ms = self.cpu_usage.take().map(|s| s * 1000.0);
+        self.frame_stats
+            .record(frame_start.elapsed().as_secs_f32() * 1000.0, cpu_ms);
+    }
+
+    /// The full CPU time of the previous frame, from eframe (for the debug overlay).
+    pub fn set_cpu_usage(&mut self, seconds: Option<f32>) {
+        self.cpu_usage = seconds;
+    }
+
+    /// Grid numbers for the debug overlay (only while it is open; no cell values).
+    fn debug_lines(&self) -> Vec<String> {
+        if !self.frame_stats.open {
+            return Vec::new();
+        }
+        let Some(file) = self.active_file() else {
+            return vec!["No file".to_owned()];
+        };
+        let s = &file.grid.stats;
+        vec![
+            format!("First row on screen: {}", s.first_row + 1),
+            format!("Rows parsed: {}", s.rows_parsed),
+            format!("Columns drawn: {}", s.columns_drawn),
+        ]
     }
 
     /// Files to open from the command line, the OS, the dialog, drag & drop; shortcuts.
@@ -159,6 +193,12 @@ impl RowrayApp {
                     .drain(..)
                     .map(|f| Action::Open(f.path().to_path_buf())),
             );
+            if i.consume_key(
+                egui::Modifiers::COMMAND | egui::Modifiers::SHIFT,
+                egui::Key::D,
+            ) {
+                self.frame_stats.open = !self.frame_stats.open;
+            }
             if i.consume_key(egui::Modifiers::COMMAND, egui::Key::O) {
                 actions.push(Action::OpenDialog);
             }
@@ -279,8 +319,14 @@ impl RowrayApp {
 }
 
 impl eframe::App for RowrayApp {
-    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+        self.set_cpu_usage(frame.info().cpu_usage);
         self.show(ui);
+        if self.frame_stats.open {
+            // Keep measuring while the overlay is open.
+            ui.ctx()
+                .request_repaint_after(std::time::Duration::from_millis(250));
+        }
     }
 
     fn on_exit(&mut self) {

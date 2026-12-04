@@ -1,0 +1,373 @@
+//! The grid (step 06): a strip (row position, broken rows, frozen and hidden columns, Go to
+//! row, cell details), a frozen header row, a row-number column, frozen columns and the
+//! scrolling columns. Virtualized both ways: only the rows on screen are parsed and only
+//! the columns on screen are drawn. The scroll position is kept in rows (`f64`), not
+//! points, so 5 million rows scroll as precisely as fifty.
+
+mod detail;
+mod header;
+mod keys;
+mod rows;
+
+use rows::Paint;
+mod scrollbar;
+mod strip;
+
+use eframe::egui::{self, FontId, Rect, Role, Sense, pos2, vec2};
+use rowray_core::{CsvSource, Record, RowIndex};
+
+use crate::grid::cell::grid_text;
+use crate::grid::{ColumnLayout, Columns, DrawStats, GridState};
+use crate::theme;
+use crate::ui::format_count;
+
+pub use detail::{DETAIL_EMPTY, DETAIL_MAX_BYTES};
+pub use header::{AUTO_FIT, AUTO_FIT_ALL, FREEZE, HIDE, SHOW_ALL, SHOW_HIDDEN, UNFREEZE};
+pub use strip::{DETAILS_LABEL, GOTO_HINT, GOTO_LABEL, NEXT_BROKEN, SHOW_ALL_COLUMNS};
+
+/// Height of a row and of the header.
+pub const ROW_HEIGHT: f32 = 22.0;
+/// Accessible name of the grid body.
+pub const GRID_LABEL: &str = "Rows";
+/// Text size of cells and row numbers.
+const FONT_SIZE: f32 = 13.0;
+/// Cell padding left and right.
+const PAD: f32 = 6.0;
+/// Characters a fit measures per cell at most.
+const FIT_CHARS: usize = 80;
+/// Bytes of a cut cell shown in its tooltip.
+const TOOLTIP_BYTES: usize = 2000;
+
+/// The file a grid shows.
+#[derive(Clone, Copy)]
+pub struct View<'a> {
+    /// The opened file.
+    pub source: &'a CsvSource,
+    /// Its index (the first rows while the full index is being built).
+    pub index: &'a RowIndex,
+    /// Stable id of the open file (widget ids).
+    pub file_id: u64,
+    /// The full index isn't ready yet.
+    pub counting: bool,
+}
+
+/// A visible column on screen.
+#[derive(Debug, Clone, Copy)]
+struct Col {
+    /// Position among visible columns.
+    pos: usize,
+    /// Column id.
+    id: usize,
+    /// Left edge.
+    x: f32,
+    /// Width.
+    w: f32,
+    /// Kept in place while the others scroll.
+    frozen: bool,
+}
+
+/// Draws the grid of `view` into the rest of `ui`.
+pub fn show(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
+    grid.sync(view.source, view.index);
+    strip::show(ui, grid, view);
+    if grid.detail_open {
+        let t = theme::tokens(ui);
+        egui::Panel::right(egui::Id::unique(("cell-detail", view.file_id)))
+            .resizable(true)
+            .default_size(320.0)
+            .size_range(220.0..=900.0)
+            .frame(
+                egui::Frame::new()
+                    .fill(t.panel)
+                    .inner_margin(egui::Margin::symmetric(10, 8)),
+            )
+            .show(ui, |ui| detail::show(ui, grid, view));
+    }
+    table(ui, grid, view);
+}
+
+/// Geometry of one frame.
+struct Geometry {
+    rect: Rect,
+    header: Rect,
+    body: Rect,
+    num_w: f32,
+    /// Frozen columns actually kept (fewer if they don't fit).
+    frozen: usize,
+    /// Left edge of the scrolling columns.
+    view_left: f32,
+    view_w: f32,
+    scroll_w: f32,
+    full_rows: u64,
+}
+
+fn geometry(rect: Rect, layout: &ColumnLayout, total: u64, char_w: f32) -> Geometry {
+    let num_w = number_width(total, char_w);
+    let grid_w = (rect.width() - scrollbar::SIZE).max(0.0);
+    let n = layout.visible().len();
+    let mut frozen = layout.frozen();
+    // Frozen columns that would leave too little room for the rest are let go.
+    while frozen > 0 && num_w + layout.span_width(0..frozen) > grid_w - 120.0 {
+        frozen -= 1;
+    }
+    let view_left = rect.left() + num_w + layout.span_width(0..frozen);
+    let view_w = (rect.left() + grid_w - view_left).max(0.0);
+    let scroll_w = layout.span_width(frozen..n);
+    let hbar = scroll_w > view_w;
+    let header = Rect::from_min_size(rect.min, vec2(grid_w, ROW_HEIGHT));
+    let body = Rect::from_min_max(
+        pos2(rect.left(), header.bottom()),
+        pos2(
+            rect.left() + grid_w,
+            (rect.bottom() - if hbar { scrollbar::SIZE } else { 0.0 }).max(header.bottom()),
+        ),
+    );
+    let full_rows = ((body.height() / ROW_HEIGHT).floor() as u64).max(1);
+    Geometry {
+        rect,
+        header,
+        body,
+        num_w,
+        frozen,
+        view_left,
+        view_w,
+        scroll_w,
+        full_rows,
+    }
+}
+
+fn table(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
+    let Some(columns) = grid.columns().cloned() else {
+        return;
+    };
+    let t = theme::tokens(ui);
+    let font = FontId::monospace(FONT_SIZE);
+    let char_w = ui.fonts_mut(|f| f.glyph_width(&font, '0')).max(1.0);
+    let (rect, response) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
+    response.widget_info(|| egui::WidgetInfo::labeled(Role::Table, true, GRID_LABEL));
+    let total = view.index.row_count();
+    let g = geometry(rect, &grid.layout, total, char_w);
+    let n_visible = grid.layout.visible().len();
+
+    let ctx = ui.ctx().clone();
+    if keys::has_keyboard(&ctx) {
+        keys::keyboard(&ctx, grid, g.full_rows, total, n_visible);
+    }
+    // Wheel and trackpad: Shift (or a sideways swipe) scrolls sideways.
+    if ui.rect_contains_pointer(rect) {
+        let (d, shift) = ui.input(|i| (i.smooth_scroll_delta, i.modifiers.shift));
+        if shift && d.x == 0.0 {
+            grid.scroll_x -= d.y;
+        } else {
+            grid.scroll -= f64::from(d.y / ROW_HEIGHT);
+            grid.scroll_x -= d.x;
+        }
+    }
+    keys::bring_into_view(grid, g.full_rows, g.frozen, g.view_w);
+    let max_scroll = total.saturating_sub(g.full_rows) as f64;
+    scrollbar::vertical(
+        ui,
+        Rect::from_min_max(
+            pos2(g.body.right(), g.body.top()),
+            pos2(rect.right(), g.body.bottom()),
+        ),
+        &mut grid.scroll,
+        total,
+        g.full_rows,
+        egui::Id::unique(("grid-vbar", view.file_id)),
+    );
+    grid.scroll = grid.scroll.clamp(0.0, max_scroll.max(0.0));
+    if g.scroll_w > g.view_w {
+        scrollbar::horizontal(
+            ui,
+            Rect::from_min_max(
+                pos2(g.view_left, g.body.bottom()),
+                pos2(g.body.right(), rect.bottom()),
+            ),
+            &mut grid.scroll_x,
+            g.scroll_w,
+            g.view_w,
+            egui::Id::unique(("grid-hbar", view.file_id)),
+        );
+    }
+    grid.scroll_x = grid.scroll_x.clamp(0.0, (g.scroll_w - g.view_w).max(0.0));
+
+    let first = grid.scroll.floor() as u64;
+    let offset = ((grid.scroll - first as f64) as f32) * ROW_HEIGHT;
+    let count = ((g.body.height() / ROW_HEIGHT).ceil() as u64 + 1).min(total.saturating_sub(first));
+    let layout = grid.layout.clone();
+    let cols = on_screen(&layout, &g, grid.scroll_x);
+    let cursor = grid.cursor;
+    let record = grid.record_cells;
+    let hover = response.hover_pos();
+    let press = (response.clicked() || response.drag_started())
+        .then(|| response.interact_pointer_pos())
+        .flatten();
+    let double = response.double_clicked();
+
+    let rows = grid.read_rows(view.source, view.index, first, count);
+    let paint = Paint {
+        ui,
+        t: &t,
+        font: &font,
+        char_w,
+        g: &g,
+        view,
+    };
+    let out = paint.rows(rows, first, offset, &cols, cursor, hover, record);
+    let fit = (!layout.is_fitted() && !rows.is_empty())
+        .then(|| fit_widths(ui, &columns, layout.visible(), rows, char_w));
+    grid.stats = DrawStats {
+        first_row: first,
+        rows_parsed: rows.len(),
+        columns_drawn: cols.len(),
+    };
+    grid.drawn = out.drawn;
+    if let Some(widths) = fit {
+        grid.layout.fit(widths);
+        ui.ctx().request_repaint();
+    }
+    if let Some(text) = out.tooltip {
+        response.clone().on_hover_ui_at_pointer(|ui| {
+            ui.set_max_width(480.0);
+            ui.label(egui::RichText::new(text).monospace());
+        });
+    }
+    if let Some(p) = press
+        && let Some((row, pos)) = cell_at(p, &g, first, offset, &cols, total)
+    {
+        let pos = if p.x < g.body.left() + g.num_w {
+            cursor.map_or(0, |(_, c)| c)
+        } else {
+            pos
+        };
+        grid.cursor = Some((row, pos.min(n_visible.saturating_sub(1))));
+        if double {
+            grid.detail_open = true;
+        }
+    }
+
+    let action = header::show(ui, &layout, &columns, &g, &cols, view.file_id);
+    if let Some(action) = action {
+        header::apply(ui, grid, view, &columns, action, first, count, char_w);
+    }
+    // Dividers: after the row numbers, after the frozen columns.
+    let painter = ui.painter_at(rect);
+    painter.vline(
+        rect.left() + g.num_w - 0.5,
+        rect.top()..=g.body.bottom(),
+        (1.0, t.line),
+    );
+    if g.frozen > 0 {
+        painter.vline(
+            g.view_left - 0.5,
+            rect.top()..=g.body.bottom(),
+            (2.0, t.line),
+        );
+    }
+}
+
+/// The visible columns that are on screen, frozen ones first.
+fn on_screen(layout: &ColumnLayout, g: &Geometry, scroll_x: f32) -> Vec<Col> {
+    let mut cols = Vec::new();
+    let mut x = g.rect.left() + g.num_w;
+    for (pos, &id) in layout.visible().iter().enumerate().take(g.frozen) {
+        let w = layout.width(id);
+        cols.push(Col {
+            pos,
+            id,
+            x,
+            w,
+            frozen: true,
+        });
+        x += w;
+    }
+    let right = g.body.right();
+    let mut x = g.view_left - scroll_x;
+    for (pos, &id) in layout.visible().iter().enumerate().skip(g.frozen) {
+        let w = layout.width(id);
+        if x + w > g.view_left && x < right {
+            cols.push(Col {
+                pos,
+                id,
+                x,
+                w,
+                frozen: false,
+            });
+        }
+        x += w;
+        if x >= right {
+            break;
+        }
+    }
+    cols
+}
+
+/// The cell under `p`: (data row, visible column position).
+fn cell_at(
+    p: egui::Pos2,
+    g: &Geometry,
+    first: u64,
+    offset: f32,
+    cols: &[Col],
+    total: u64,
+) -> Option<(u64, usize)> {
+    if !g.body.contains(p) {
+        return None;
+    }
+    let k = ((p.y - g.body.top() + offset) / ROW_HEIGHT)
+        .floor()
+        .max(0.0) as u64;
+    let row = first + k;
+    if row >= total {
+        return None;
+    }
+    let frozen_hit = cols
+        .iter()
+        .find(|c| c.frozen && p.x >= c.x && p.x < c.x + c.w);
+    let hit = frozen_hit.or_else(|| {
+        cols.iter()
+            .find(|c| !c.frozen && p.x >= g.view_left && p.x >= c.x && p.x < c.x + c.w)
+    });
+    Some((row, hit.map_or(0, |c| c.pos)))
+}
+
+/// Width of the row-number column for `total` rows.
+fn number_width(total: u64, char_w: f32) -> f32 {
+    // Digits, group spaces and a little room.
+    let chars = format_count(total.max(1)).chars().count() + 1;
+    chars as f32 * char_w + 2.0 * PAD
+}
+
+/// Widths that fit the header name and the parsed rows of each column in `ids`.
+fn fit_widths(
+    ui: &egui::Ui,
+    columns: &Columns,
+    ids: &[usize],
+    rows: &[Record],
+    char_w: f32,
+) -> Vec<(usize, f32)> {
+    ids.iter()
+        .map(|&id| (id, fit_width(ui, columns, id, rows, char_w)))
+        .collect()
+}
+
+/// Width that fits column `id`'s name and its cells in `rows`.
+fn fit_width(ui: &egui::Ui, columns: &Columns, id: usize, rows: &[Record], char_w: f32) -> f32 {
+    let cells = rows
+        .iter()
+        .filter_map(|r| r.get(id))
+        .map(|f| grid_text(f, FIT_CHARS).text.chars().count())
+        .max()
+        .unwrap_or(0);
+    let name = ui.fonts_mut(|f| {
+        f.layout_no_wrap(
+            columns.name(id).to_owned(),
+            header::font(),
+            egui::Color32::WHITE,
+        )
+        .size()
+        .x
+    });
+    (cells as f32 * char_w).max(name + 12.0) + 2.0 * PAD + 2.0
+}

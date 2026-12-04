@@ -2,6 +2,8 @@
 //! applies them after the frame.
 
 mod body;
+pub mod debug_overlay;
+pub mod grid;
 mod sidebar;
 mod status;
 mod toolbar;

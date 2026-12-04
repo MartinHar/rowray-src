@@ -1,0 +1,153 @@
+//! Painting the rows on screen: row numbers (broken rows marked), cells as stored (cut to
+//! their width), missing fields dimmed, the cursor; and the tooltip of a cut cell or a
+//! broken row's number.
+
+use eframe::egui::{self, Align2, FontId, Rect, pos2, vec2};
+use rowray_core::Record;
+
+use super::{Col, Geometry, PAD, ROW_HEIGHT, TOOLTIP_BYTES, View};
+use crate::grid::cell::{detail_text, grid_text};
+use crate::grid::{DrawnCell, ROW_CUT_MARK, broken_row, row_is_cut};
+use crate::theme;
+use crate::ui::format_count;
+
+/// What drawing the rows found.
+#[derive(Default)]
+pub(super) struct RowsOut {
+    pub(super) drawn: Vec<DrawnCell>,
+    pub(super) tooltip: Option<String>,
+}
+
+pub(super) struct Paint<'a, 'u> {
+    pub(super) ui: &'u egui::Ui,
+    pub(super) t: &'a theme::Tokens,
+    pub(super) font: &'a FontId,
+    pub(super) char_w: f32,
+    pub(super) g: &'a Geometry,
+    pub(super) view: &'a View<'a>,
+}
+
+impl Paint<'_, '_> {
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn rows(
+        &self,
+        rows: &[Record],
+        first: u64,
+        offset: f32,
+        cols: &[Col],
+        cursor: Option<(u64, usize)>,
+        hover: Option<egui::Pos2>,
+        record: bool,
+    ) -> RowsOut {
+        let (t, g) = (self.t, self.g);
+        let mut out = RowsOut::default();
+        let painter = self.ui.painter_at(g.body);
+        let frozen_clip = Rect::from_min_max(
+            pos2(g.body.left() + g.num_w, g.body.top()),
+            pos2(g.view_left, g.body.bottom()),
+        );
+        let scroll_clip = Rect::from_min_max(pos2(g.view_left, g.body.top()), g.body.max);
+        let index = self.view.index;
+        for (k, rec) in rows.iter().enumerate() {
+            let row = first + k as u64;
+            let top = g.body.top() + k as f32 * ROW_HEIGHT - offset;
+            let row_rect =
+                Rect::from_min_size(pos2(g.body.left(), top), vec2(g.body.width(), ROW_HEIGHT));
+            let broken = broken_row(index, row);
+            if broken.is_some() {
+                painter.rect_filled(row_rect, 0.0, t.warn_bg);
+            } else if row % 2 == 1 {
+                painter.rect_filled(row_rect, 0.0, t.panel);
+            }
+            let num_rect = Rect::from_min_size(row_rect.min, vec2(g.num_w, ROW_HEIGHT));
+            if cursor.is_some_and(|(r, _)| r == row) {
+                painter.rect_filled(num_rect, 0.0, t.selected);
+            }
+            if broken.is_some() {
+                // A bar at the left edge marks a broken row (the fonts have no warning sign).
+                painter.rect_filled(
+                    Rect::from_min_size(num_rect.min, vec2(3.0, ROW_HEIGHT)),
+                    0.0,
+                    t.warn,
+                );
+            }
+            painter.text(
+                pos2(num_rect.right() - PAD, num_rect.center().y),
+                Align2::RIGHT_CENTER,
+                format_count(row + 1),
+                self.font.clone(),
+                if broken.is_some() { t.warn } else { t.muted },
+            );
+            if let (Some(b), Some(p)) = (broken, hover)
+                && num_rect.contains(p)
+            {
+                out.tooltip = Some(format!(
+                    "Line {}: {} ({} fields, expected {})",
+                    format_count(b.line),
+                    b.kind.describe(),
+                    b.fields,
+                    index.expected_fields()
+                ));
+            }
+            let cut_row = row_is_cut(index, row);
+            for c in cols {
+                let clip = if c.frozen { frozen_clip } else { scroll_clip };
+                let cell_rect = Rect::from_min_size(pos2(c.x, top), vec2(c.w, ROW_HEIGHT));
+                let cell_painter = painter.with_clip_rect(clip);
+                let text_painter =
+                    painter.with_clip_rect(cell_rect.shrink2(vec2(PAD, 0.0)).intersect(clip));
+                let at = pos2(cell_rect.left() + PAD, cell_rect.center().y);
+                match rec.get(c.id) {
+                    Some(field) => {
+                        let max = ((c.w - 2.0 * PAD) / self.char_w).max(0.0) as usize + 1;
+                        let shown = grid_text(field, max);
+                        if (shown.cut || shown.marks)
+                            && hover.is_some_and(|p| cell_rect.intersect(clip).contains(p))
+                        {
+                            let (text, more) = detail_text(field, TOOLTIP_BYTES);
+                            out.tooltip = Some(if more { format!("{text}…") } else { text });
+                        }
+                        if record {
+                            out.drawn.push(DrawnCell {
+                                row,
+                                column: c.id,
+                                text: shown.text.clone(),
+                                x: c.x,
+                            });
+                        }
+                        text_painter.text(
+                            at,
+                            Align2::LEFT_CENTER,
+                            shown.text,
+                            self.font.clone(),
+                            t.text,
+                        );
+                    }
+                    None if cut_row => {
+                        text_painter.text(
+                            at,
+                            Align2::LEFT_CENTER,
+                            ROW_CUT_MARK,
+                            self.font.clone(),
+                            t.muted,
+                        );
+                    }
+                    None => {
+                        // A field this row doesn't have (a broken row): dimmed, not empty.
+                        cell_painter.rect_filled(cell_rect.shrink(3.0), 2.0, t.hover);
+                    }
+                }
+                cell_painter.vline(cell_rect.right() - 0.5, cell_rect.y_range(), (1.0, t.line));
+                if cursor == Some((row, c.pos)) {
+                    cell_painter.rect_stroke(
+                        cell_rect.shrink(0.5),
+                        0.0,
+                        (1.5, t.accent),
+                        egui::StrokeKind::Inside,
+                    );
+                }
+            }
+        }
+        out
+    }
+}

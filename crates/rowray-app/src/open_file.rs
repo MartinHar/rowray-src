@@ -10,6 +10,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::time::{Duration, Instant};
 
+use crate::grid::GridState;
 use eframe::egui;
 use rowray_core::{CancelToken, CsvSource, Error, FileChange, OpenOptions, Progress, RowIndex};
 
@@ -118,6 +119,8 @@ pub struct OpenFile {
     pub state: FileState,
     /// The file changed on disk since it was opened (the Reload banner).
     pub change: Option<FileChange>,
+    /// The grid (scroll, columns, cursor); reset when the file is opened again.
+    pub grid: GridState,
     /// A change the user dismissed (not shown again until it differs).
     dismissed: Option<FileChange>,
     /// The file was just opened (for the Recent list); see [`take_opened`](Self::take_opened).
@@ -153,6 +156,7 @@ impl OpenFile {
             options,
             state: FileState::Opening,
             change: None,
+            grid: GridState::default(),
             dismissed: None,
             just_opened: false,
             job: None,
@@ -200,6 +204,7 @@ impl OpenFile {
             old.cancel.cancel();
         }
         self.state = FileState::Opening;
+        self.grid = GridState::default();
         self.change = None;
         self.dismissed = None;
         self.check = None;

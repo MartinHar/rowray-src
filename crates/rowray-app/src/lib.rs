@@ -2,6 +2,7 @@
 
 mod app;
 pub mod dialog;
+pub mod grid;
 pub mod open_file;
 pub mod open_requests;
 pub mod settings;

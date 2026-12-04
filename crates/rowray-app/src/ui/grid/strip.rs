@@ -1,0 +1,152 @@
+//! The strip above the grid: where the cursor is, broken rows (go to the next), frozen and
+//! hidden columns, Go to row and the cell details toggle.
+
+use eframe::egui;
+
+use super::View;
+use crate::grid::{GoTo, GridState, next_broken_row, parse_row_number};
+use crate::theme;
+use crate::ui::format_count;
+
+/// Button that opens the Go to row field.
+pub const GOTO_LABEL: &str = "Go to row…";
+/// Label and hint of the Go to row field.
+pub const GOTO_HINT: &str = "Row number";
+/// Toggle of the cell detail pane.
+pub const DETAILS_LABEL: &str = "Cell details";
+/// Button that moves to the next broken row.
+pub const NEXT_BROKEN: &str = "Next broken row";
+/// Button that shows hidden columns.
+pub const SHOW_ALL_COLUMNS: &str = "Show all";
+
+pub(super) fn show(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
+    let t = theme::tokens(ui);
+    let total = view.index.row_count();
+    ui.horizontal(|ui| {
+        let row = grid
+            .cursor
+            .map_or(grid.scroll.floor().max(0.0) as u64, |(r, _)| r);
+        let of = if view.counting {
+            format!("{}+ (counting…)", format_count(total))
+        } else {
+            format_count(total)
+        };
+        let at = if total == 0 {
+            "No rows".to_owned()
+        } else {
+            format!("Row {} of {of}", format_count(row.min(total - 1) + 1))
+        };
+        ui.label(at);
+        let broken = view.index.broken().len() as u64;
+        if broken > 0 {
+            ui.separator();
+            let what = if broken == 1 {
+                "broken row"
+            } else {
+                "broken rows"
+            };
+            let more = if view.counting { " so far" } else { "" };
+            ui.label(
+                egui::RichText::new(format!("{} {what}{more}", format_count(broken))).color(t.warn),
+            );
+            if ui
+                .button(NEXT_BROKEN)
+                .on_hover_text("Rows with too many or too few fields, or a quote never closed")
+                .clicked()
+                && let Some(r) = next_broken_row(view.index, grid.cursor.map(|(r, _)| r))
+            {
+                grid.cursor = Some((r, grid.cursor.map_or(0, |(_, c)| c)));
+                grid.scroll_to = Some(r);
+            }
+        }
+        let frozen = grid.layout.frozen();
+        if frozen > 0 {
+            ui.separator();
+            let what = if frozen == 1 { "column" } else { "columns" };
+            ui.weak(format!("{frozen} {what} frozen"));
+            if ui.small_button(super::UNFREEZE).clicked() {
+                grid.layout.set_frozen(0);
+            }
+        }
+        let hidden = grid.layout.hidden().len();
+        if hidden > 0 {
+            ui.separator();
+            ui.weak(format!("{hidden} hidden"));
+            if ui.small_button(SHOW_ALL_COLUMNS).clicked() {
+                grid.layout.show_all();
+                grid.cursor = None;
+            }
+        }
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.toggle_value(&mut grid.detail_open, DETAILS_LABEL)
+                .on_hover_text("Full value of the selected cell (Space)");
+            goto(ui, grid, total, view.counting);
+        });
+    });
+    ui.add_space(4.0);
+}
+
+/// The Go to row button, or its field while open (Enter goes, Escape closes).
+fn goto(ui: &mut egui::Ui, grid: &mut GridState, total: u64, counting: bool) {
+    let Some(state) = &mut grid.goto else {
+        let shortcut = ui.ctx().format_shortcut(&egui::KeyboardShortcut::new(
+            egui::Modifiers::COMMAND,
+            egui::Key::G,
+        ));
+        if ui
+            .button(GOTO_LABEL)
+            .on_hover_text(format!("Go to a row by its number ({shortcut})"))
+            .clicked()
+        {
+            grid.goto = Some(GoTo {
+                focus: true,
+                ..GoTo::default()
+            });
+        }
+        return;
+    };
+    let t = theme::tokens(ui);
+    let mut close = ui.small_button("×").on_hover_text("Close").clicked();
+    // Right-to-left layout: the field first, its label to its left.
+    let edit = ui.add(
+        egui::TextEdit::singleline(&mut state.text)
+            .hint_text(GOTO_HINT)
+            .desired_width(110.0),
+    );
+    let label = ui.label(GOTO_HINT);
+    let edit = edit.labelled_by(label.id);
+    if std::mem::take(&mut state.focus) {
+        edit.request_focus();
+    }
+    if let Some(e) = &state.error {
+        ui.label(egui::RichText::new(e).color(t.error));
+    }
+    let (enter, escape) = ui.input(|i| {
+        (
+            i.key_pressed(egui::Key::Enter),
+            i.key_pressed(egui::Key::Escape),
+        )
+    });
+    if edit.lost_focus() && escape {
+        close = true;
+    }
+    if edit.lost_focus() && enter {
+        match parse_row_number(&state.text, total) {
+            Ok(r) => {
+                grid.cursor = Some((r, grid.cursor.map_or(0, |(_, c)| c)));
+                grid.scroll_to = Some(r);
+                close = true;
+            }
+            Err(mut e) => {
+                if counting {
+                    e.push_str(" Still counting rows: more will be reachable soon.");
+                }
+                state.error = Some(e);
+                state.focus = true;
+            }
+        }
+    }
+    if close {
+        grid.goto = None;
+    }
+}
