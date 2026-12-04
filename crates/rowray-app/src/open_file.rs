@@ -375,7 +375,28 @@ fn run_job(
     Ok(())
 }
 
-/// The canonical path, or the path itself if it can't be resolved (missing file).
+/// The canonical path. If it can't be resolved (missing file), the absolute path,
+/// so a relative command-line path never ends up stored as is.
 pub fn canonical_key(path: &Path) -> PathBuf {
-    std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
+    std::fs::canonicalize(path)
+        .or_else(|_| std::path::absolute(path))
+        .unwrap_or_else(|_| path.to_path_buf())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn canonical_key_is_always_absolute() {
+        // Missing file: can't be canonicalized, still made absolute.
+        let missing = canonical_key(Path::new("no_such_dir/missing.csv"));
+        assert!(missing.is_absolute(), "{}", missing.display());
+        assert!(missing.ends_with("no_such_dir/missing.csv"));
+        // Existing file given relatively: same key as its absolute path.
+        let rel = canonical_key(Path::new("Cargo.toml"));
+        let abs = canonical_key(&std::env::current_dir().unwrap().join("Cargo.toml"));
+        assert!(rel.is_absolute());
+        assert_eq!(rel, abs);
+    }
 }

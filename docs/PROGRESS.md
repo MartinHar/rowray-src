@@ -8,10 +8,10 @@
 ## Current status
 | Field | Value |
 |---|---|
-| **Current step** | 05 — App shell |
-| **Status** | 🧪 Waiting for Martin's test |
+| **Current step** | 06 — Grid view |
+| **Status** | ⬜ Not started |
 | **Current sub-task** | — |
-| **Next action** | Martin: hand test; then step 05 done → step 06 |
+| **Next action** | Start step 06 (grid view): read the step file, write the plan |
 | **Last updated** | 2026-12-04 |
 | **Latest version** | none |
 | **CI on `main`** | ✅ green 2026-12-03 (run 47149808346); manual-only from now on (DECISIONS 005) |
@@ -29,7 +29,7 @@
 | 02 | Test data generator | V1 | ✅ | 2026-12-04 | 2026-12-04 | `3ae2369` / Martin ✓ 2026-12-04 |
 | 03 | File loading & detection | V1 | ✅ | 2026-12-04 | 2026-12-04 | `2440771` / Martin ✓ 2026-12-04 |
 | 04 | CSV parser & row index | V1 | ✅ | 2026-12-04 | 2026-12-04 | `6551f7f` / Martin ✓ 2026-12-04 |
-| 05 | App shell | V1 | 🧪 | 2026-12-04 | | |
+| 05 | App shell | V1 | ✅ | 2026-12-04 | 2026-12-04 | `6463bfa` / Martin ✓ 2026-12-04 |
 | 06 | Grid view | V1 | ⬜ | | | |
 | 07 | Selection & status bar totals | V1 | ⬜ | | | |
 | 08 | Search | V1 | ⬜ | | | |
@@ -45,7 +45,7 @@
 | 18 | Masking in reports | V2 | ⬜ | | | |
 | 19 | Command line (optional) | Last | ⬜ | | | |
 
-**V1:** 4 / 15 · **V2:** 0 / 3 · **Optional:** 0 / 1
+**V1:** 5 / 15 · **V2:** 0 / 3 · **Optional:** 0 / 1
 
 ## Performance targets tracker
 | Action | Target | Measured | Date | Machine |
@@ -155,7 +155,7 @@
 **Known limitations:** No row cache yet (one screen parses in ≈ 9 µs; a cache can come with the grid in step 06 if needed). Line numbers are stored only for broken rows. A single record longer than 4 MiB is scanned without a cancel check in between (still ≈ 1 GB/s).
 
 ### Step 05 — App shell
-**Status:** 🧪 · **Started:** 2026-12-04
+**Status:** ✅ · **Started:** 2026-12-04 · **Finished:** 2026-12-04
 **Plan**
 - [x] `settings`: theme, recent files (15, newest first, deduplicated), sidebar visible/width; JSON in the OS config folder; tolerant load (bad fields → defaults), saved on a background thread with write-then-rename
 - [x] `open_file`: one open file = worker job (open → first 1000 rows index → full index) with progress (bytes) and cancel; states Opening / Indexing / Ready / Failed / Cancelled; closing cancels the job and drops the mapping (temp copy removed)
@@ -172,12 +172,17 @@
 - [x] Several files can be open and closed without leaks. (`many_files_open_and_close_without_leaks`: 6 files, half UTF-16, opened and closed 3 times, once mid-indexing; every mapping freed (weak refs dead) and every converted copy removed)
 - [x] UI stays responsive during indexing. (`ui_stays_responsive_and_cancel_works`: job held mid-indexing, 20 frames all fast in a debug build, Cancel stops it and frees the file; all reading runs on workers)
 **Martin tests by hand**
-- [ ] Drag a file in, switch files, close them, restart and use Recent.
+- [x] Drag a file in, switch files, close them, restart and use Recent. (Martin ✓ 2026-12-04. His screenshot showed a file twice in Recent: a relative command-line path was stored as is → fixed, see session log)
 **Quality gates (last run):** 2026-12-04 · fmt ✓ · clippy ✓ · tests (app 7 unit + 9 UI, shell tests 25× without a failure after fixing a test race) ✓ · deny ✓ · Windows `cargo check` of the app ✗ locally (mimalloc's C code needs Windows SDK headers to cross-compile; core checks fine) → needs a manual CI run before release
 **Known limitations:** Open With needs the real `.app` with document types (step 15); until then it works only from a bundle. No grid yet: the centre shows a summary. Override choices are not remembered per file.
 
 ## Session log
 <!-- Newest first -->
+### 2026-12-04 · Step 05 (done)
+**Martin's test:** drag in, switch, close, restart, Recent: "seems good" ✓. Step 05 done.
+**Found in his screenshot and fixed:** `transactions_1g.csv` listed twice in Recent: a file opened from the command line kept its relative path. Now opened by its absolute path (symlinks kept, so `/var` isn't shown as `/private/var`); the "same file" key falls back to the absolute path when the file can't be resolved; relative Recent entries in old settings are dropped on load. Recent entries were centred → now left-aligned like open files. New unit test `canonical_key_is_always_absolute`; settings test covers a relative entry. No app-level test with a relative path: changing the working directory in parallel tests isn't safe. Checked in the release build: relative CLI path saved as absolute, old duplicate gone.
+**Tests:** all four gates pass.
+**Next:** step 06 — grid view.
 ### 2026-12-04 · Step 05 (implementation)
 **Done:** app shell: `settings`, `open_file` (worker job, cancel, change check), `dialog` (async rfd + std `block_on`), `open_requests` queue, `theme`, `ui` (toolbar, sidebar, centre summary, status bar, drop overlay). Deps: `rfd`, `serde`, `serde_json`. DECISIONS 012.
 **Tests:** all four gates pass. 9 UI tests + 7 unit tests. One flaky test found and fixed (the test checked temp files before `Drop` finished deleting them; the app was fine). Release build launched with the 1 GB file on the command line and its window appeared; its content was not checked by eye (left to Martin).

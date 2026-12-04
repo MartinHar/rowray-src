@@ -248,7 +248,10 @@ impl RowrayApp {
         }
         let id = self.next_id;
         self.next_id += 1;
-        let file = OpenFile::open(id, path, OpenOptions::default(), self.env(ctx));
+        // Opened by its absolute path (as given, symlinks kept), so Recent and the
+        // sidebar never hold a relative path that breaks from another folder.
+        let shown = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
+        let file = OpenFile::open(id, &shown, OpenOptions::default(), self.env(ctx));
         self.files.push(file);
         self.active = Some(id);
     }

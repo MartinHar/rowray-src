@@ -3,6 +3,11 @@
 All notable changes to Rowray. Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+### Fixed
+- A file opened from the command line with a relative path is saved in Recent as a full path,
+  so it no longer shows twice and still opens when Rowray is started from another folder.
+  Relative entries left in old settings are dropped. Recent entries are aligned left.
+
 ### Added
 - App shell: open files with the Open dialog (Cmd/Ctrl+O), drag & drop, the Recent list or the
   command line, and on macOS from Finder (Open With / double-click, once Rowray is packaged as an app); several files open at once in the sidebar (close with × or Cmd/Ctrl+W). Each file

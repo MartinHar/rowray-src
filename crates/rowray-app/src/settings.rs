@@ -96,7 +96,7 @@ impl Settings {
         if let Some(Value::Array(items)) = map.get("recent_files") {
             for item in items {
                 if let Value::String(p) = item
-                    && !p.is_empty()
+                    && Path::new(p).is_absolute()
                     && !s.recent_files.iter().any(|r| r.as_os_str() == p.as_str())
                     && s.recent_files.len() < MAX_RECENT
                 {
@@ -264,7 +264,7 @@ mod tests {
     #[test]
     fn bad_fields_fall_back_one_by_one() {
         let s = Settings::from_json(
-            r#"{"theme":"purple","recent_files":["/a.csv",3,"","/a.csv","/b.csv"],
+            r#"{"theme":"purple","recent_files":["/a.csv",3,"","rel/x.csv","/a.csv","/b.csv"],
                 "sidebar_visible":"yes","sidebar_width":99999}"#,
         );
         assert_eq!(s.theme, ThemeChoice::System);

@@ -76,27 +76,27 @@ pub(super) fn draw(ui: &mut egui::Ui, app: &RowrayApp, actions: &mut Vec<Action>
             if app.settings.recent_files.is_empty() {
                 ui.weak("None");
             }
-            for path in &app.settings.recent_files {
-                let name = path
-                    .file_name()
-                    .map(|n| n.to_string_lossy().into_owned())
-                    .unwrap_or_else(|| path.display().to_string());
-                let row = ui
-                    .add_sized(
-                        [ui.available_width(), 0.0],
-                        egui::Button::selectable(false, name).truncate(),
-                    )
-                    .on_hover_text(path.display().to_string());
-                if row.clicked() {
-                    actions.push(Action::Open(path.clone()));
-                }
-                row.context_menu(|ui| {
-                    if ui.button("Remove from Recent").clicked() {
-                        actions.push(Action::RemoveRecent(path.clone()));
-                        ui.close();
+            // Left-aligned like the open files above (a sized button centres its text).
+            ui.with_layout(egui::Layout::top_down_justified(egui::Align::Min), |ui| {
+                for path in &app.settings.recent_files {
+                    let name = path
+                        .file_name()
+                        .map(|n| n.to_string_lossy().into_owned())
+                        .unwrap_or_else(|| path.display().to_string());
+                    let row = ui
+                        .add(egui::Button::selectable(false, name).truncate())
+                        .on_hover_text(path.display().to_string());
+                    if row.clicked() {
+                        actions.push(Action::Open(path.clone()));
                     }
-                });
-            }
+                    row.context_menu(|ui| {
+                        if ui.button("Remove from Recent").clicked() {
+                            actions.push(Action::RemoveRecent(path.clone()));
+                            ui.close();
+                        }
+                    });
+                }
+            });
         });
 }
 
