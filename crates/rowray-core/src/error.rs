@@ -1,0 +1,136 @@
+//! Error type of `rowray-core`.
+//!
+//! Every variant's `Display` text is a complete, user-facing sentence that the app can show
+//! as is. The underlying OS error (if any) is available through [`std::error::Error::source`].
+//! Messages never contain cell values (files may hold sensitive data).
+
+use std::io;
+use std::path::PathBuf;
+
+/// Errors returned by `rowray-core`.
+#[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
+pub enum Error {
+    /// The path does not exist.
+    #[error("{} was not found. It may have been moved or deleted.", path.display())]
+    NotFound {
+        /// The path that was opened.
+        path: PathBuf,
+    },
+
+    /// The OS refused access to the file.
+    #[error("Rowray doesn't have permission to read {}.", path.display())]
+    PermissionDenied {
+        /// The path that was opened.
+        path: PathBuf,
+    },
+
+    /// Any other error while opening or reading the file.
+    #[error("Can't open {}: {source}", path.display())]
+    Io {
+        /// The path that was opened.
+        path: PathBuf,
+        /// The OS error.
+        #[source]
+        source: io::Error,
+    },
+
+    /// The path is a folder.
+    #[error("{} is a folder, not a file.", path.display())]
+    IsFolder {
+        /// The path that was opened.
+        path: PathBuf,
+    },
+
+    /// The path is neither a regular file nor a folder (device, socket, pipe).
+    #[error("{} is not a regular file.", path.display())]
+    NotAFile {
+        /// The path that was opened.
+        path: PathBuf,
+    },
+
+    /// The file has zero bytes, or only a byte order mark.
+    #[error("This file is empty.")]
+    EmptyFile,
+
+    /// The content is not text.
+    #[error("This file looks like binary data, not CSV text.")]
+    Binary,
+
+    /// The file uses an encoding Rowray can't read.
+    #[error(
+        "This file is {name}. Rowray reads UTF-8, UTF-16 and Windows-1252. \
+         Save it as UTF-8 and open it again."
+    )]
+    UnsupportedEncoding {
+        /// Short encoding name, such as `"UTF-32 LE"`.
+        name: &'static str,
+    },
+
+    /// The OS refused to memory-map the file.
+    #[error("Can't map this file (network drive?). Copy it to a local folder. ({source})")]
+    Mmap {
+        /// The OS error.
+        #[source]
+        source: io::Error,
+    },
+
+    /// Writing the converted UTF-8 copy to the temporary folder failed (disk full?).
+    #[error("Can't write a temporary UTF-8 copy in {}: {source}", dir.display())]
+    TempFile {
+        /// The temporary folder.
+        dir: PathBuf,
+        /// The OS error.
+        #[source]
+        source: io::Error,
+    },
+
+    /// The file changed while it was being read.
+    #[error("The file changed on disk while it was being opened. Open it again.")]
+    ChangedWhileReading,
+
+    /// The job was cancelled through its [`CancelToken`](crate::CancelToken).
+    #[error("Cancelled.")]
+    Cancelled,
+}
+
+impl Error {
+    /// Maps an error from opening `path` to the most helpful variant.
+    pub(crate) fn open(path: &std::path::Path, source: io::Error) -> Self {
+        let path = path.to_path_buf();
+        match source.kind() {
+            io::ErrorKind::NotFound => Error::NotFound { path },
+            io::ErrorKind::PermissionDenied => Error::PermissionDenied { path },
+            io::ErrorKind::IsADirectory => Error::IsFolder { path },
+            _ => Error::Io { path, source },
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::Path;
+
+    #[test]
+    fn open_errors_map_to_clear_variants() {
+        let p = Path::new("/x/data.csv");
+        let e = Error::open(p, io::Error::from(io::ErrorKind::NotFound));
+        assert!(matches!(e, Error::NotFound { .. }));
+        assert_eq!(
+            e.to_string(),
+            "/x/data.csv was not found. It may have been moved or deleted."
+        );
+        let e = Error::open(p, io::Error::from(io::ErrorKind::PermissionDenied));
+        assert!(e.to_string().contains("permission to read /x/data.csv"));
+        let e = Error::open(p, io::Error::other("boom"));
+        assert!(matches!(e, Error::Io { .. }));
+    }
+
+    #[test]
+    fn encoding_message_says_what_to_do() {
+        let e = Error::UnsupportedEncoding { name: "UTF-32 LE" };
+        assert!(e.to_string().starts_with("This file is UTF-32 LE."));
+        assert!(e.to_string().contains("Save it as UTF-8"));
+    }
+}

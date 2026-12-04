@@ -1,6 +1,25 @@
 //! Rowray core engine: loading, parsing, row index, search, sort, stats, compare and checks.
 //!
-//! No UI dependencies; everything here is unit-testable.
+//! No UI dependencies; everything here is unit-testable. `unsafe` is only allowed in
+//! `mmap` (memory mapping).
+#![deny(unsafe_code)]
+
+mod convert;
+mod dialect;
+mod encoding;
+mod error;
+pub mod job;
+mod mmap;
+mod source;
+mod temp;
+
+pub use convert::{ConvertStats, convert_to_utf8};
+pub use dialect::{DELIMITERS, Dialect, LineEnding, detect_dialect};
+pub use encoding::{DetectedEncoding, TextEncoding, detect_encoding};
+pub use error::Error;
+pub use job::{CancelToken, Progress};
+pub use source::{CsvSource, FileChange, LARGE_FILE_BYTES, OpenOptions, Warning};
+pub use temp::{cleanup_stale_in, cleanup_stale_temp_files};
 
 /// Version of the core crate, shown in the app's About box.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

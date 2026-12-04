@@ -2915,6 +2915,7 @@ dependencies = [
  "eframe",
  "egui_kittest",
  "mimalloc",
+ "rowray-core",
  "tracing",
 ]
 
@@ -2922,6 +2923,7 @@ dependencies = [
 name = "rowray-core"
 version = "0.1.0"
 dependencies = [
+ "csv-core",
  "encoding_rs",
  "gen-fixtures",
  "memmap2",

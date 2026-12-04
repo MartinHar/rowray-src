@@ -10,6 +10,7 @@ publish = false
 description = "Core engine of Rowray: loading, parsing, index, search, compare (no UI)"
 
 [dependencies]
+csv-core = "0.1.13"
 encoding_rs = "0.8.44"
 memmap2 = "0.9.12"
 thiserror = "2.0.21"
