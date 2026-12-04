@@ -18,3 +18,9 @@
 | 2026-12-04 | 07 | M3 Pro, 18 GB | bench | `number/read 8 cells` (mixed numbers, currency, brackets, percent, text) | 395 ns (≈ 49 ns per cell) |
 | 2026-12-04 | 07 | M3 Pro, 18 GB | 32 MiB transactions (bench) | `totals/amount column` · `totals/all 20 columns` | 9.3 ms · 50.6 ms |
 | 2026-12-04 | 07 | M3 Pro, 18 GB | 32 MiB transactions (bench) | `index/build 32 MiB` (re-run, no index change) | 23.3 ms (1.34 GiB/s), within noise of step 04 |
+| 2026-12-04 | 08 | M3 Pro, 18 GB | `transactions_1g.csv` | Search, all columns (`search`, release, rayon; file in page cache): `NEEDLE_RARE` plain / no case / regex | 0.22 / 0.25 / 0.72 s (52 cells) |
+| 2026-12-04 | 08 | M3 Pro, 18 GB | `transactions_1g.csv` | Search `needle_common` plain / no case / regex no case | 0.17 / 0.20 / 0.65 s (33 840 / 48 554 cells) |
+| 2026-12-04 | 08 | M3 Pro, 18 GB | `transactions_1g.csv` | Search whole word `Yerevan` · regex `^-?\d+\.\d{2}$` (9.7 M cells) · plain `0` (30 M cells) | 0.36 · 1.48 · 1.97 s |
+| 2026-12-04 | 08 | M3 Pro, 18 GB | `transactions_1g.csv` | In the app (test harness, release): Enter until the search is done; 20 × F3 | 0.19–0.21 s, slowest frame meanwhile 2.8–6.2 ms; 20 × F3 in 12 ms |
+| 2026-12-04 | 08 | M3 Pro, 18 GB | 32 MiB transactions (bench) | `search/plain rare` · `plain no case` · `plain word` · `regex` | 6.3 ms (4.9 GiB/s) · 6.7 ms · 7.1 ms · 39.9 ms (0.80 GiB/s) |
+| 2026-12-04 | 08 | M3 Pro, 18 GB | 32 MiB transactions (bench) | `index/build 32 MiB` · `totals/amount column` · `totals/all 20 columns` (re-run, no change to them) | 24.0 ms · 9.7 ms · 50.8 ms, within noise of step 07 |

@@ -9,6 +9,14 @@ All notable changes to Rowray. Versions follow [Semantic Versioning](https://sem
   Relative entries left in old settings are dropped. Recent entries are aligned left.
 
 ### Added
+- Search: a search bar above the grid (Cmd/Ctrl+F) finds cells in all columns or one column,
+  as plain text or a regular expression, with Match case and Whole word. Enter searches (or
+  goes to the next match), Shift+Enter goes back, F3 / Shift+F3 work anywhere; moves wrap at
+  the ends. Matching cells are highlighted, the current one stronger. The exact number of
+  matching cells counts up while the search runs (a 1 GB file takes about 0.2 s for plain
+  text, up to 2 s for a regex), and Stop keeps what was found. The results list shows each
+  matching cell with the text around the match; click one to jump to it. An invalid regex
+  says what is wrong. Recent searches are kept, with Clear history.
 - Selection and totals: select cells (click, drag, Shift-click), add ranges with Cmd/Ctrl-click,
   whole columns (click the header), whole rows (click the row number), everything
   (Cmd/Ctrl+A); Shift+arrows stretch, Esc goes back to one cell. From two cells on, the status

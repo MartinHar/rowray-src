@@ -9,15 +9,16 @@
 | Field | Value |
 |---|---|
 | **Current step** | 08 — Search |
-| **Status** | 🟦 In progress |
-| **Current sub-task** | Core search engine |
-| **Next action** | Implement `rowray-core::search`, then the app search bar |
+| **Status** | 🧪 Waiting for Martin's test |
+| **Current sub-task** | Martin tests search by hand |
+| **Next action** | Martin: search a common and a rare value, jump through results; answer the history question |
 | **Last updated** | 2026-12-04 |
 | **Latest version** | none |
 | **CI on `main`** | ✅ green 2026-12-03 (run 47149808346); manual-only from now on (DECISIONS 005) |
 
 ## Blockers / questions for Martin
 <!-- - [ ] YYYY-MM-DD · Step NN · question or blocker · what you need from me -->
+- [ ] 2026-12-04 · Step 08 · Search history is saved in the settings file across restarts; a search may be a value from a file (ID, name). Keep it saved / only while Rowray runs / off? · your choice
 - [x] 2026-12-04 · Step 05 · macOS Finder "Open With" / double-click needs an Apple Event handler written with `unsafe` objc2 calls (Braceray's `open_requests.rs`, ported as is) and `objc2` deps. OK to add? · Yes, now / later (step 15) / no → "whenever you think best" → added now (DECISIONS 013)
 - [x] 2026-12-04 · Step 03 · Add a SIGBUS guard (as in Braceray, DECISIONS 028) so a file truncated by another program while open doesn't crash Rowray on macOS? Needs `unsafe` signal handling outside `mmap` and a direct `libc` dependency. · Yes / no / later (step 15) → Yes, now; added (DECISIONS 010).
 - [x] 2026-12-03 · Step 01 · May I create the private repo `MartinHar/rowray-src` and push `main`? → Yes; created and pushed. CI made manual-only, test locally (DECISIONS 005).
@@ -32,7 +33,7 @@
 | 05 | App shell | V1 | ✅ | 2026-12-04 | 2026-12-04 | `6463bfa` / Martin ✓ 2026-12-04 |
 | 06 | Grid view | V1 | ✅ | 2026-12-04 | 2026-12-04 | `de6d0d2` / Martin ✓ 2026-12-04 |
 | 07 | Selection & status bar totals | V1 | ✅ | 2026-12-04 | 2026-12-04 | `cda54e1` / Martin ✓ 2026-12-04 |
-| 08 | Search | V1 | 🟦 | 2026-12-04 | | |
+| 08 | Search | V1 | 🧪 | 2026-12-04 | | `d2def1a` / waiting |
 | 09 | Sort & filter | V1 | ⬜ | | | |
 | 10 | Copy & export | V1 | ⬜ | | | |
 | 11 | Compare engine | V1 | ⬜ | | | |
@@ -52,7 +53,7 @@
 |---|---|---|---|---|
 | First rows visible | < 1 s | grid shows the first rows while indexing (open 2–3 ms + first 1000 rows 1–4 ms) | 2026-12-04 | M3 Pro, 18 GB |
 | Full indexing | < 10 s | 0.8–3.2 s | 2026-12-04 | M3 Pro, 18 GB |
-| Full-text search | < 3 s | | | |
+| Full-text search | < 3 s | 0.17–0.36 s plain text, 0.65–1.5 s regex, 2.0 s worst case (`0`, 30 M cells) | 2026-12-04 | M3 Pro, 18 GB |
 | Sort one column | < 5 s | | | |
 | Compare two 1 GB files | < 60 s | | | |
 | Peak memory in compare | < 1.5 GB | | | |
@@ -220,27 +221,35 @@
 **Known limitations:** Column number formats aren't saved across restarts. A selection is lost when columns are moved, hidden or shown. Copying selected cells is step 10 (here only the totals are copied). Ranges added with Cmd/Ctrl-click are kept as a list: thousands of separate clicks would slow the totals' set-up (not the reading). `$` is always read as USD.
 
 ### Step 08 — Search
-**Status:** 🟦 · **Started:** 2026-12-04
+**Status:** 🧪 · **Started:** 2026-12-04
 **Plan**
 - [x] Core `search`: a query (text, plain / regex, match case, whole word, all columns or one) compiles to one `regex::bytes` matcher per cell (plain text escaped; case-insensitive = Unicode simple case folding; whole word = no letter, digit or `_` right before or after). Invalid regex → a clear one-line message
 - [x] Fast path: plain text without `"` is first looked for in each row's raw bytes; a row with no hit and no quote character is skipped unparsed (its cells are its raw bytes split at delimiters). Rows with a quote (`"ab"cd` reads as `abcd`), any row for a regex, and text with `"` are parsed and checked cell by cell
 - [x] Unit of result = a matching cell (a cell with two hits counts once, like the manifests). Exact count always; the first 1 000 000 matching cells are kept for next / previous, the list and highlights (the rest counted and the limit shown)
 - [x] All cores (`rayon`) over 4096-row chunks in batches, sent in file order as they finish (streaming), progress per chunk, cancel between chunks
-- [ ] App search bar above the grid: field (Cmd/Ctrl+F), Match case / Whole word / Regex toggles, column choice, count ("3 of 51 234"), previous / next, results list toggle, Stop while running. Enter searches (or next if unchanged), Shift+Enter previous, F3 / Shift+F3 anywhere; wraps at the ends
-- [ ] Highlights: matching cells tinted, the current one outlined; a match in a hidden column says so
-- [ ] Results list (virtualised): row, column, the cell text; click jumps
-- [ ] Search history: last 20 searches in the settings, a menu next to the field, "Clear history"
-- [ ] Search waits for the full index (starts by itself when counting ends)
-- [ ] Tests: unit tests of the matcher (modes, words, Unicode, bad regex); counts = manifest needles (case and no case, all columns and the note column); proptest against a slow reference (`csv` crate + naive matching) on random CSV; quotes, line breaks in cells, broken rows; cancel; streaming order; UI tests (type, Enter, F3 / Shift+F3, list click, invalid regex, toggles); ignored 1 GB timing test; bench `search`
+- [x] App search bar above the grid: field (Cmd/Ctrl+F), Match case / Whole word / Regex toggles, column choice, count ("3 of 51 234"), previous / next, results list toggle, Stop while running. Enter searches (or next if unchanged), Shift+Enter previous, F3 / Shift+F3 anywhere; wraps at the ends
+- [x] Highlights: matching cells tinted, the current one outlined; a match in a hidden column says so
+- [x] Results list (virtualised): row, column, the cell text; click jumps
+- [x] Search history: last 20 searches in the settings, a menu next to the field, "Clear history"
+- [x] Search waits for the full index (starts by itself when counting ends)
+- [x] Tests: unit tests of the matcher (modes, words, Unicode, bad regex); counts = manifest needles (case and no case, all columns and the note column); proptest against a slow reference (`csv` crate + naive matching) on random CSV; quotes, line breaks in cells, broken rows; cancel; streaming order; UI tests (type, Enter, F3 / Shift+F3, list click, invalid regex, toggles); ignored 1 GB timing test; bench `search`
 **Acceptance criteria** (copied from the step file)
-- [ ] Counts match fixture manifests.
-- [ ] Full search of the reference file < 3 s and cancellable.
-- [ ] An invalid regex shows a clear message.
+- [x] Counts match fixture manifests. (`tests/search.rs` core: both needles of a 12 MiB transactions file, match case and not, all columns and the note column, plain / regex / whole word; app: 2 MiB file through the UI incl. Match case, Whole word and one column. 1 GB file: `NEEDLE_RARE` 52 and `needle_common` 33 840 / 48 554 equal `transactions_1g.csv.manifest.json`, in core and in the app)
+- [x] Full search of the reference file < 3 s and cancellable. (1 GB, release: plain 0.17–0.36 s, regex 0.65–1.5 s, worst case `0` with 30 M matching cells 1.97 s; in the app 0.2 s with frames ≤ 6.2 ms. Cancel between 4096-row units: core test stops after the first batch; UI test: Stop on a running regex search keeps the matches and says "not every row was searched")
+- [x] An invalid regex shows a clear message. ("This regular expression isn't valid: unclosed group." under the bar; unit + UI tests)
 **Martin tests by hand**
 - [ ] Search for a common and a rare value; jump through results.
+**Quality gates (last run):** 2026-12-04 · fmt ✓ · clippy ✓ · tests (core 59 unit + 6 search + 7 stats…, app 27 unit + 6 search + 8 grid + 9 shell + 5 totals; ignored 1 GB tests run separately and pass) ✓ · deny ✓ · bench `--quick`: index / number / totals within noise of step 07 (≤ 6 %, p > 0.05); new `search` baseline in PERF.md
+**Known limitations:** Only the first 1 000 000 matching cells can be stepped through, listed and highlighted (all are counted; the bar says so). Highlights are whole cells, not the matched characters (the results list marks the characters). A match past the first 256 KiB of a very long row is found and counted but that part of the row isn't drawn. Next / previous follow column numbers, not the order of moved columns. The column choice and options are per file and not saved.
 
 ## Session log
 <!-- Newest first -->
+### 2026-12-04 · Step 08 (implementation)
+**Done:** core `search` (query → `regex::bytes` matcher, plain-text row prefilter, rayon units in ordered batches, exact count, first 1 M kept, cancel/progress); app `grid::search` (state, worker, next/previous with wrap, auto-jump), search bar (Cmd/Ctrl+F, Enter / Shift+Enter, F3 / Shift+F3, options, column, count, Stop), cell highlights, results list, search history in settings. Dep: `regex` (core). DECISIONS 016. THIRD_PARTY_LICENSES.md regenerated.
+**Tests:** all four gates pass. Manifests matched (12 MiB and 1 GB); proptest vs a slow `csv`-crate reference (256 cases × 2); 1 GB under 3 s for every query tried; app 0.2 s with frames ≤ 6.2 ms. Found while testing: egui's plain-key shortcut also matches Shift (Shift+F3 went forward) → Shift checked first; the bundled font has no "▾" (the history button is now "History").
+**Commits:** `b0277dc` feat (core), `d2def1a` feat (app), plus this docs commit.
+**Question for Martin:** search history is saved in the settings file across restarts. Searches can be values from files (IDs, names). Keep it saved, keep it only while Rowray runs, or turn it off?
+**Next:** Martin hand-tests step 08; then step 09 (sort & filter).
 ### 2026-12-04 · Step 07 (done)
 **Martin's test:** selections compared with a calculator, mixed text, blanks, `(50)` and two currencies: "all is good" ✓. Step 07 done.
 **Next:** step 08 — search.
