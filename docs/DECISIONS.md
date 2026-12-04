@@ -37,3 +37,11 @@ Rust + egui; no index cache (re-indexing 1 GB should be fast enough); number rul
 ## 010 · 2026-12-04 · Step 03 · SIGBUS guard for files truncated while mapped
 **Decision (Martin):** yes, add it now. Ported from Braceray (its DECISIONS 028) as `rowray-core::mmap::guard` (Unix only; `unsafe` stays inside the `mmap` module). Each mapping registers its range in 256 atomic slots (seqlock per slot). A process-wide `SIGBUS` handler maps zero pages over the rest of a registered range and marks it faulted, so the read is retried and sees zeros; other faults go to the previous handler or the default action. `CsvSource::check_changed` returns `Truncated` once the mapping faulted. New direct dependencies `libc` and `tracing` (Unix only for now). Windows needs nothing: a mapped file can't be truncated there.
 **Also (Claude, security review):** converted copies refuse a temp folder that is a link, that others can write to, or that belongs to another user (relevant only on a shared `/tmp`; macOS and Windows temp folders are per-user).
+
+## 011 · 2026-12-04 · Step 04 · Row index rules
+**Decision (Claude, technical; Martin can change):**
+- Records are split exactly as the `csv` crate reads them (its default settings), so later steps can use it as the oracle: a quote is special only at the start of a field, text after a closing quote stays in the field, and **empty lines are skipped** (they are not rows). A record's offset is its first byte, after any skipped line ends.
+- Broken = a quote never closed (the record runs to the end of the file), or a field count different from the header's. Without a header the expected count is the most common one in the first 100 records (ties: the first seen), so one odd first row does not flag every other row. One flag per record; an open quote wins over the count.
+- Line numbers are physical lines as a text editor counts them (`\n`, `\r\n` or a lone `\r`), 1-based. Only broken records store theirs, to keep the index at 8 bytes per row.
+- One thread, no parallel chunking: 1 GB takes 0.8–3.2 s against the 10 s target (architecture §3 allows parallel only if the target is missed). For the first screen, `RowIndex::build_prefix` indexes the first N records in microseconds while the full index runs on a worker.
+- A quote or line break as the delimiter is refused with a clear message.

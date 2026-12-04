@@ -4,6 +4,12 @@ All notable changes to Rowray. Versions follow [Semantic Versioning](https://sem
 
 ## [Unreleased]
 ### Added
+- Row index and field parsing (`rowray-core`): one pass records where every row starts, so any
+  row is read on demand (quoted line breaks, `""` and `\r`, `\n`, `\r\n` handled as the `csv`
+  crate does; empty lines skipped). Rows with too many or too few fields, and a quote never
+  closed, are flagged with their line number and kept. Progress and cancel; the first rows are
+  available in milliseconds. The 1 GB reference file indexes in about 1–3 s.
+- `index_any_bytes` fuzz target and `criterion` benches (`cargo bench -p rowray-core`).
 - File loading (`rowray-core`): read-only memory mapping; UTF-8 (with or without BOM), UTF-16 LE/BE
   (with or without BOM) and Windows-1252 detection; non-UTF-8 files read through a private temp
   UTF-8 copy with progress and cancel, removed on close and at the next start after a crash;
