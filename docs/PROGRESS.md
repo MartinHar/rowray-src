@@ -223,3 +223,5 @@ Specs and step files written. No code yet.
 ## Known issues backlog
 | ID | Found | Step | Issue | Planned in | Resolved |
 |---|---|---|---|---|---|
+| I-001 | 2026-12-04 | 05 | `.app` `Info.plist` must declare CSV/TSV/TXT document types (`CFBundleDocumentTypes`, rank Alternate) or Finder won't offer Rowray in Open With | 15 | |
+| I-002 | 2026-12-04 | 05 | App's Windows build not checked (mimalloc can't cross-compile here); needs a manual CI run | 15 | |
