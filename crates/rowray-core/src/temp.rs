@@ -56,13 +56,17 @@ impl TempCopy {
         );
         let lock_path = dir.join(format!("{id}.{LOCK_EXT}"));
         let data_path = dir.join(format!("{id}.{DATA_EXT}"));
+        // `create_new` never follows a link at the file name itself.
         let lock = create_private_file(&lock_path).map_err(err)?;
+        let own = lock.metadata().map_err(err)?;
         let mut copy = TempCopy {
             file: None,
             data_path,
             lock: None,
             lock_path,
         };
+        // Drops `copy` (removing the lock file) if the folder isn't ours alone.
+        check_private_dir(dir, Some(&own)).map_err(err)?;
         // Lock first, then create the data file: cleanup never sees data without a lock
         // that is held.
         lock.try_lock().map_err(|e| err(io::Error::other(e)))?;
@@ -106,6 +110,31 @@ fn create_private_dir(dir: &Path) -> io::Result<()> {
     b.create(dir)
 }
 
+/// Refuses a folder that is a link, or (Unix) that other users can write to or that belongs
+/// to someone else than the owner of `own` (a file this process just created). Guards
+/// against a prepared `rowray` folder in a shared temp folder; on macOS and Windows the
+/// temp folder is per-user anyway.
+fn check_private_dir(dir: &Path, own: Option<&fs::Metadata>) -> io::Result<()> {
+    let meta = fs::symlink_metadata(dir)?;
+    if meta.file_type().is_symlink() || !meta.is_dir() {
+        return Err(io::Error::other(
+            "the temporary folder is a link or not a folder",
+        ));
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        if meta.mode() & 0o022 != 0 || own.is_some_and(|own| own.uid() != meta.uid()) {
+            return Err(io::Error::other(
+                "the temporary folder belongs to another user or others can write to it",
+            ));
+        }
+    }
+    #[cfg(not(unix))]
+    let _ = own;
+    Ok(())
+}
+
 fn create_private_file(path: &Path) -> io::Result<File> {
     let mut o = OpenOptions::new();
     o.read(true).write(true).create_new(true);
@@ -123,6 +152,9 @@ pub fn cleanup_stale_temp_files() -> usize {
 
 /// [`cleanup_stale_temp_files`] for any folder and minimum age (tests).
 pub fn cleanup_stale_in(dir: &Path, min_age: Duration) -> usize {
+    if check_private_dir(dir, None).is_err() {
+        return 0;
+    }
     let Ok(entries) = fs::read_dir(dir) else {
         return 0;
     };
@@ -207,6 +239,36 @@ mod tests {
         drop(live);
         assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
         fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn shared_or_linked_folders_are_refused() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = test_dir("shared");
+        fs::create_dir_all(&dir).unwrap();
+        fs::set_permissions(&dir, fs::Permissions::from_mode(0o777)).unwrap();
+        assert!(matches!(
+            TempCopy::create(&dir),
+            Err(Error::TempFile { .. })
+        ));
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 0, "probe file removed");
+        fs::write(dir.join("1-2-3.utf8.csv"), b"a").unwrap();
+        assert_eq!(cleanup_stale_in(&dir, Duration::ZERO), 0);
+
+        let real = test_dir("real");
+        fs::create_dir_all(&real).unwrap();
+        let link = test_dir("link");
+        std::os::unix::fs::symlink(&real, &link).unwrap();
+        assert!(matches!(
+            TempCopy::create(&link),
+            Err(Error::TempFile { .. })
+        ));
+        assert_eq!(fs::read_dir(&real).unwrap().count(), 0);
+        for d in [&dir, &real] {
+            fs::remove_dir_all(d).unwrap();
+        }
+        fs::remove_file(&link).unwrap();
     }
 
     #[test]
