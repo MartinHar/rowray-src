@@ -8,10 +8,10 @@
 ## Current status
 | Field | Value |
 |---|---|
-| **Current step** | 02 — Test data generator |
-| **Status** | 🧪 Waiting for Martin's test |
-| **Current sub-task** | Martin's manual test |
-| **Next action** | Martin: open a small fixture in a text editor |
+| **Current step** | 03 — File loading & detection |
+| **Status** | ⬜ Not started |
+| **Current sub-task** | — |
+| **Next action** | Start step 03 |
 | **Last updated** | 2026-12-04 |
 | **Latest version** | none |
 | **CI on `main`** | ✅ green 2026-12-03 (run 47149808346); manual-only from now on (DECISIONS 005) |
@@ -24,7 +24,7 @@
 | # | Step | Phase | Status | Started | Finished | Commit / Martin tested |
 |---|---|---|---|---|---|---|
 | 01 | Project setup & CI | V1 | ✅ | 2026-12-03 | 2026-12-03 | `04d7c00` / Martin ✓ 2026-12-03 |
-| 02 | Test data generator | V1 | 🧪 | 2026-12-04 | | |
+| 02 | Test data generator | V1 | ✅ | 2026-12-04 | 2026-12-04 | `3ae2369` / Martin ✓ 2026-12-04 |
 | 03 | File loading & detection | V1 | ⬜ | | | |
 | 04 | CSV parser & row index | V1 | ⬜ | | | |
 | 05 | App shell | V1 | ⬜ | | | |
@@ -43,7 +43,7 @@
 | 18 | Masking in reports | V2 | ⬜ | | | |
 | 19 | Command line (optional) | Last | ⬜ | | | |
 
-**V1:** 1 / 15 · **V2:** 0 / 3 · **Optional:** 0 / 1
+**V1:** 2 / 15 · **V2:** 0 / 3 · **Optional:** 0 / 1
 
 ## Performance targets tracker
 | Action | Target | Measured | Date | Machine |
@@ -94,7 +94,7 @@
 **Known limitations:** No app icon yet. `gen-fixtures` is a stub (step 02). Toolchain: rustc 1.100.0, eframe/egui_kittest 0.38.0.
 
 ### Step 02 — Test data generator
-**Status:** 🧪 · **Started:** 2026-12-04
+**Status:** ✅ · **Started:** 2026-12-04 · **Finished:** 2026-12-04
 **Plan**
 - [x] Own SplitMix64 PRNG (no new dependency); row `i` is a pure function of `(seed, i)` → same seed, same bytes
 - [x] `transactions`: 20 QA-shaped columns (ids, leading-zero accounts, dates, timestamps, symbols, amounts, currencies, optional fee, names with commas and quotes, notes with embedded newlines, `;` tags), streamed to any size
@@ -108,7 +108,7 @@
 - [x] The 1 GB reference file is generated into `fixtures-data/` (git-ignored). `transactions_1g.csv`: 1 073 741 917 B, 5 111 750 rows × 20 columns, 5.4 s.
 - [x] Same seed gives byte-identical output. Test for every generator; also checked by hand at 1 GB with `cmp` (CSV + manifest).
 **Martin tests by hand**
-- [ ] Open a small fixture in a text editor; it looks like realistic test data.
+- [x] Open a small fixture in a text editor; it looks like realistic test data. (Martin confirmed 2026-12-04)
 **Quality gates (last run):** 2026-12-04 · fmt ✓ · clippy ✓ · tests (22 passed, 19 in gen-fixtures) ✓ · deny ✓ (duplicate-version warnings only)
 **Known limitations:** Compare-pair file sizes are approximate (rows from a ~213 B/row estimate). The `numbers` table holds the expected readings from overview.md. The parser in step 07 must match it.
 
@@ -117,7 +117,8 @@
 ### 2026-12-04 · Step 02
 **Done:** `gen-fixtures` (transactions, variants, compare pairs, `all`), manifests, README, 19 tests (determinism, golden 4 KB file, manifests recomputed with `csv` + `rust_decimal`, naive compare). DECISIONS 006–007.
 **Tests:** all four gates pass locally (CI not run, DECISIONS 005). 1 GB reference generated in 5.4 s; regenerated and identical with `cmp`.
-**Next:** Martin's manual test, then step 03.
+**Martin's test:** fixtures look like realistic test data ✓. Step 02 done.
+**Next:** step 03 — file loading & detection.
 ### 2026-12-03 · Step 01
 **Done:** workspace (`rowray-core`, `rowray-app` + bin `rowray`, `gen-fixtures` stub), empty window with drop hint (min 900×600), README, CHANGELOG, toolchain/fmt config, deny/about config + THIRD_PARTY_LICENSES.md, `scripts/ci-local.sh`, CI workflow, git repo (local only).
 **Tests:** all four gates pass; 3 tests (core smoke, kittest empty window, min size).
