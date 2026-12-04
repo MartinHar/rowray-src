@@ -4,6 +4,13 @@ All notable changes to Rowray. Versions follow [Semantic Versioning](https://sem
 
 ## [Unreleased]
 ### Added
+- File loading (`rowray-core`): read-only memory mapping; UTF-8 (with or without BOM), UTF-16 LE/BE
+  (with or without BOM) and Windows-1252 detection; non-UTF-8 files read through a private temp
+  UTF-8 copy with progress and cancel, removed on close and at the next start after a crash;
+  delimiter (`,` `;` tab `|`), header and line-ending detection with overrides; clear messages for
+  missing, folder, permission, empty, binary and UTF-32 files; warning above 1.1 GB and for
+  replaced characters; change detection (modified, truncated, missing).
+- `load_any_bytes` fuzz target.
 - `gen-fixtures`: deterministic synthetic CSV data (`transactions` up to 1 GB, `variants/` for
   delimiter, encoding, header and broken-row detection, `compare/` pairs, number-rules table), each
   with a JSON manifest of exact expected rows, sums, needle counts and differences.

@@ -22,3 +22,14 @@ Rust + egui; no index cache (re-indexing 1 GB should be fast enough); number rul
 
 ## 007 · 2026-12-04 · Step 02 · Expected answers for compare edge cases
 **Decision (Claude, proposed; Martin can change):** the compare manifest assumes that duplicate keys are paired in order of appearance, so an extra copy is reported as removed / added with `occurrence` 2 (architecture §6.4). Rows with an empty key are listed separately and are neither matched nor counted as unchanged. Changed cells are classified as `value`, `case_only`, `space_only`, `numeric_format` and `small_delta` (0.01), so step 11 can check each compare option.
+
+## 008 · 2026-12-04 · Step 03 · Detection rules
+**Decision (Claude, technical; Martin can change):**
+- UTF-8 is checked on three 64 KiB samples (start, middle, end), not on every byte, so a 1 GB file opens in milliseconds. A stray invalid byte elsewhere is shown as `�` when its row is drawn.
+- Not UTF-8 → UTF-16 if every other byte is NUL (no BOM needed); binary if over 1 % NUL or over 10 % control bytes in the first 64 KiB; otherwise Windows-1252. UTF-32 gets a clear "not supported" message.
+- Delimiter: of `,` `;` tab `|`, the one whose first 100 records (quotes respected) most often have the same field count; ties go to more fields. A file that no candidate splits is one column, comma.
+- Header: the first record has no number- or date-like cell. All-text files are guessed to have a header; the user can switch it off.
+- Large-file warning above 1.1 GB (10⁹ bytes), not 1 GiB, so the ~1 GB reference file (1 073 741 917 B) opens without one.
+
+## 009 · 2026-12-04 · Step 03 · Temporary UTF-8 copies use a lock file
+**Decision (Claude, technical):** a converted copy is `<temp>/rowray/<id>.utf8.csv` plus `<id>.lock`, which the owning process keeps locked (`File::try_lock`, std) while the copy is open. At start, the app removes copies whose lock is free and that are older than 60 s (the owner ended without cleaning up). A copy in use by another running Rowray is never removed. No process-id check and no extra dependency (`tempfile` is not in the fixed stack). Files are created user-only (0600 / 0700 on Unix).
