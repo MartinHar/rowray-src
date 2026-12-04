@@ -1,0 +1,27 @@
+[package]
+name = "rowray-fuzz"
+version = "0.0.0"
+edition = "2024"
+license-file = "../LICENSE"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+# Standalone: not part of the main workspace (needs nightly).
+[workspace]
+members = ["."]
+
+[dependencies]
+libfuzzer-sys = "0.4.13"
+rowray-core = { path = "../crates/rowray-core" }
+
+[[bin]]
+name = "load_any_bytes"
+path = "fuzz_targets/load_any_bytes.rs"
+test = false
+doc = false
+bench = false
+
+[profile.release]
+debug = 1
