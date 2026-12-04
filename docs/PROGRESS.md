@@ -204,6 +204,7 @@
 ### 2026-12-04 · Step 06 (implementation)
 **Done:** `grid` (state, columns, layout, cell text), `ui::grid` (table, header, rows, scrollbars, keys, strip, detail pane), debug overlay; the grid replaces the file summary. DECISIONS 014. No new dependencies.
 **Tests:** all four gates pass. 8 grid UI tests, 18 app unit tests. Found by the tests: egui's fonts have no ⚠ or U+FFFD (now plain words and □, with a test that the marks have glyphs); a one-column empty value is a blank line (skipped, as in step 04). Frame-time test on the 1 GB file: UI p99 1.50 ms. Release app checked with the 1 GB file (rows, header, leading zeros), a 10 MB single-cell file and a binary file (clear error); broken-rows, empty and header-only files opened without a crash.
+**Security review (automated, after the commit):** column count came from the file unchecked (a row with millions of fields → millions of column names). Fixed: capped at 16 384, the rest counted in the strip; unit test with a 30 000-field row.
 **Note:** two window screenshots taken for the check caught another app's window instead of Rowray's; they were deleted at once and no more screen captures were taken.
 **Next:** Martin hand-tests; then step 07.
 ### 2026-12-04 · Step 05 (done)

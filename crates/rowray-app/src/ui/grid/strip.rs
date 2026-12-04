@@ -59,6 +59,18 @@ pub(super) fn show(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
                 grid.scroll_to = Some(r);
             }
         }
+        let not_shown = grid.columns().map_or(0, |c| c.not_shown());
+        if not_shown > 0 {
+            ui.separator();
+            ui.label(
+                egui::RichText::new(format!(
+                    "{} more columns not shown (the grid shows the first {})",
+                    format_count(not_shown),
+                    format_count(crate::grid::MAX_COLUMNS as u64)
+                ))
+                .color(t.warn),
+            );
+        }
         let frozen = grid.layout.frozen();
         if frozen > 0 {
             ui.separator();

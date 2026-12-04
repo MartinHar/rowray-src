@@ -19,11 +19,18 @@ pub const MAX_ROW_BYTES: usize = 256 << 10;
 /// Shown in cells that lie past [`MAX_ROW_BYTES`] of a very long row.
 pub const ROW_CUT_MARK: &str = "… (row too long to show here)";
 
+/// Most columns the grid shows. A file (or one broken row) with more fields would
+/// otherwise make the grid allocate a name and a layout entry per field; the fields past
+/// this are counted and reported, never silently dropped.
+pub const MAX_COLUMNS: usize = 16_384;
+
 /// Names of the grid's columns.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Columns {
     names: Vec<String>,
     expected: usize,
+    /// Columns past [`MAX_COLUMNS`] that the grid doesn't show.
+    not_shown: u64,
 }
 
 impl Columns {
@@ -31,14 +38,10 @@ impl Columns {
     /// names), plus "extra N" columns for rows with more fields than expected, so no field
     /// is out of sight.
     pub fn new(source: &CsvSource, index: &RowIndex) -> Self {
-        let expected = usize::try_from(index.expected_fields()).unwrap_or(usize::MAX);
-        let widest = index
-            .broken()
-            .iter()
-            .map(|b| usize::try_from(b.fields).unwrap_or(usize::MAX))
-            .max()
-            .unwrap_or(0);
-        let total = expected.max(widest);
+        let widest = index.broken().iter().map(|b| b.fields).max().unwrap_or(0);
+        let all = index.expected_fields().max(widest);
+        let total = usize::try_from(all).map_or(MAX_COLUMNS, |n| n.min(MAX_COLUMNS));
+        let expected = usize::try_from(index.expected_fields()).map_or(total, |n| n.min(total));
         let mut header = Vec::new();
         if let Some(range) = index.header_range() {
             let mut record = Record::default();
@@ -59,7 +62,16 @@ impl Columns {
                 None => format!("extra {}", i + 1 - expected),
             })
             .collect();
-        Columns { names, expected }
+        Columns {
+            names,
+            expected,
+            not_shown: all.saturating_sub(total as u64),
+        }
+    }
+
+    /// Columns the file has past [`MAX_COLUMNS`], which the grid doesn't show.
+    pub fn not_shown(&self) -> u64 {
+        self.not_shown
     }
 
     /// Column count, extra columns included.
@@ -330,6 +342,21 @@ mod tests {
         assert_eq!(next_broken_row(&index, Some(1)), Some(2));
         assert_eq!(next_broken_row(&index, Some(2)), Some(1));
         assert!(!row_is_cut(&index, 0));
+        drop(source);
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn columns_are_capped_and_the_rest_counted() {
+        // One broken row with 30 000 fields.
+        let mut text = b"a,b\n1,2\n".to_vec();
+        text.extend(std::iter::repeat_n(b',', 29_999));
+        text.push(b'\n');
+        let (source, index, path) = open(&text);
+        let cols = Columns::new(&source, &index);
+        assert_eq!(cols.len(), MAX_COLUMNS);
+        assert_eq!(cols.not_shown(), 30_000 - MAX_COLUMNS as u64);
+        assert_eq!(cols.name(0), "a");
         drop(source);
         std::fs::remove_file(path).unwrap();
     }
