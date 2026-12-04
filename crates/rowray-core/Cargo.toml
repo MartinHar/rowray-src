@@ -9,6 +9,10 @@ authors.workspace = true
 publish = false
 description = "Core engine of Rowray: loading, parsing, index, search, compare (no UI)"
 
+# Only the criterion benches in benches/ (libtest's bench runner rejects `--quick`).
+[lib]
+bench = false
+
 [dependencies]
 csv-core = "0.1.13"
 encoding_rs = "0.8.44"
@@ -27,3 +31,7 @@ serde_json = "1.0.154"
 [target."cfg(unix)".dependencies]
 libc = "0.2.191"
 tracing = "0.1.44"
+
+[[bench]]
+name = "index"
+harness = false

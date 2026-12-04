@@ -13,6 +13,7 @@ cargo-fuzz = true
 members = ["."]
 
 [dependencies]
+csv = "1.4.0"
 libfuzzer-sys = "0.4.13"
 rowray-core = { path = "../crates/rowray-core" }
 
@@ -25,3 +26,10 @@ bench = false
 
 [profile.release]
 debug = 1
+
+[[bin]]
+name = "index_any_bytes"
+path = "fuzz_targets/index_any_bytes.rs"
+test = false
+doc = false
+bench = false
