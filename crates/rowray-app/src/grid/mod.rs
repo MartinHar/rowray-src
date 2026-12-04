@@ -5,6 +5,7 @@
 
 pub mod cell;
 pub mod layout;
+pub mod search;
 pub mod selection;
 pub mod totals;
 
@@ -13,6 +14,7 @@ use std::sync::Arc;
 use rowray_core::{BrokenRecord, CsvSource, FieldParser, NumberFormat, Record, RowIndex};
 
 pub use layout::ColumnLayout;
+pub use search::SearchState;
 pub use selection::Selection;
 pub use totals::{TotalsJob, TotalsStatus};
 
@@ -166,6 +168,8 @@ pub struct GridState {
     pub skipped_open: bool,
     /// The cell detail pane is shown.
     pub detail_open: bool,
+    /// Search: the text, options and results.
+    pub search: SearchState,
     /// The Go to row field, while shown.
     pub goto: Option<GoTo>,
     /// What the last frame drew.

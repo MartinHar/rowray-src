@@ -1,0 +1,342 @@
+//! The search bar above the grid: the field (Cmd/Ctrl+F), history, Match case / Whole word
+//! / Regex, the column, the count, previous / next and the results list toggle.
+//!
+//! Enter searches, or moves to the next match when the search is unchanged; Shift+Enter
+//! moves back. F3 / Shift+F3 work anywhere. A new search moves to the first match at or
+//! after the cursor; moves wrap at the ends.
+
+use eframe::egui::{self, Key, Modifiers};
+use rowray_core::SearchMode;
+use rowray_core::stats::CellRef;
+
+use super::View;
+use crate::grid::search::{Phase, Results};
+use crate::grid::selection::{Kind, Mode};
+use crate::grid::{Columns, GridState};
+use crate::theme;
+use crate::ui::format_count;
+
+/// Label and hint of the search field.
+pub const SEARCH_HINT: &str = "Search";
+/// Toggle: upper and lower case differ.
+pub const MATCH_CASE: &str = "Match case";
+/// Toggle: whole words only.
+pub const WHOLE_WORD: &str = "Whole word";
+/// Toggle: the text is a regular expression.
+pub const REGEX: &str = "Regex";
+/// Button: previous match.
+pub const PREVIOUS: &str = "Previous";
+/// Button: next match.
+pub const NEXT: &str = "Next";
+/// Toggle of the results list.
+pub const RESULTS: &str = "Results";
+/// Button that stops a running search.
+pub const STOP_SEARCH: &str = "Stop";
+/// Menu of recent searches.
+pub const HISTORY: &str = "History";
+/// Item that empties the history.
+pub const CLEAR_HISTORY: &str = "Clear history";
+/// Choice of all columns.
+pub const ALL_COLUMNS: &str = "All columns";
+/// Button that clears the search.
+pub const CLEAR_SEARCH: &str = "Clear search";
+
+pub(super) fn bar(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
+    let Some(columns) = grid.columns().cloned() else {
+        return;
+    };
+    let (find, prev, next) = ui.input_mut(|i| {
+        (
+            i.consume_key(Modifiers::COMMAND, Key::F),
+            // Shift first: a plain key also matches the key with Shift held.
+            i.consume_key(Modifiers::SHIFT, Key::F3),
+            i.consume_key(Modifiers::NONE, Key::F3),
+        )
+    });
+    if find {
+        grid.search.focus = true;
+    }
+    if let Some((source, index)) = view.shared {
+        grid.search.resume(ui.ctx(), source, index);
+    }
+    grid.search.poll(ui.ctx());
+    if let Some((hit, wrapped)) = grid.search.take_auto_jump(cursor_cell(grid)) {
+        jump(grid, &columns, hit, wrapped.then_some(true));
+    }
+
+    let t = theme::tokens(ui);
+    let before = (
+        grid.search.mode,
+        grid.search.match_case,
+        grid.search.whole_word,
+        grid.search.column,
+    );
+    let mut search_now = false;
+    let mut step: Option<bool> = if next {
+        Some(true)
+    } else if prev {
+        Some(false)
+    } else {
+        None
+    };
+    ui.horizontal_wrapped(|ui| {
+        let s = &mut grid.search;
+        let label = ui.label(SEARCH_HINT);
+        let shortcut = ui
+            .ctx()
+            .format_shortcut(&egui::KeyboardShortcut::new(Modifiers::COMMAND, Key::F));
+        let edit = ui
+            .add(
+                egui::TextEdit::singleline(&mut s.text)
+                    .id(egui::Id::unique(("search-field", view.file_id)))
+                    .hint_text(format!("Text to find ({shortcut})"))
+                    .desired_width(240.0),
+            )
+            .labelled_by(label.id);
+        if std::mem::take(&mut s.focus) {
+            edit.request_focus();
+        }
+        let (enter, shift) = ui.input(|i| (i.key_pressed(Key::Enter), i.modifiers.shift));
+        if edit.lost_focus() && enter {
+            if s.is_current() && s.results().is_some_and(|r| !r.hits.is_empty()) {
+                step = Some(!shift);
+            } else {
+                search_now = true;
+            }
+            s.focus = true;
+        }
+        history_menu(ui, view.history, s, &mut search_now);
+        if !s.text.is_empty() && ui.small_button("×").on_hover_text(CLEAR_SEARCH).clicked() {
+            s.text.clear();
+            s.clear();
+        }
+        ui.toggle_value(&mut s.match_case, MATCH_CASE)
+            .on_hover_text("Upper and lower case must match");
+        ui.toggle_value(&mut s.whole_word, WHOLE_WORD)
+            .on_hover_text("No letter, digit or _ right before or after");
+        let mut regex = s.mode == SearchMode::Regex;
+        if ui
+            .toggle_value(&mut regex, REGEX)
+            .on_hover_text(
+                "The text is a regular expression (^ and $ are the cell's start and end)",
+            )
+            .changed()
+        {
+            s.mode = if regex {
+                SearchMode::Regex
+            } else {
+                SearchMode::Plain
+            };
+        }
+        column_choice(ui, &columns, s, view.file_id);
+        let has_hits = s.results().is_some_and(|r| !r.hits.is_empty());
+        if ui
+            .add_enabled(has_hits, egui::Button::new(PREVIOUS))
+            .on_hover_text("Previous match (Shift+F3, Shift+Enter)")
+            .clicked()
+        {
+            step = Some(false);
+        }
+        if ui
+            .add_enabled(has_hits, egui::Button::new(NEXT))
+            .on_hover_text("Next match (F3, Enter)")
+            .clicked()
+        {
+            step = Some(true);
+        }
+        let has_results = s.results().is_some();
+        if ui
+            .add_enabled(has_results, egui::Button::selectable(s.list_open, RESULTS))
+            .on_hover_text("List the matching cells")
+            .clicked()
+        {
+            s.list_open = !s.list_open;
+            s.list_follow = true;
+        }
+        status(ui, s, &t, view.counting);
+    });
+    let s = &mut grid.search;
+    let changed = before != (s.mode, s.match_case, s.whole_word, s.column);
+    if changed && !s.text.is_empty() && (s.results().is_some() || s.error.is_some()) {
+        search_now = true;
+    }
+    if search_now && !s.text.is_empty() {
+        s.request(ui.ctx(), view.shared);
+    }
+    if let Some(forward) = step {
+        let from = cursor_cell(grid);
+        if let Some((hit, wrapped)) = grid.search.step(from, forward) {
+            jump(grid, &columns, hit, wrapped.then_some(forward));
+        }
+    }
+}
+
+/// The count, progress and Stop, the last error or note.
+fn status(ui: &mut egui::Ui, s: &mut crate::grid::SearchState, t: &theme::Tokens, counting: bool) {
+    if let Some(e) = &s.error {
+        ui.label(egui::RichText::new(e).color(t.error));
+        return;
+    }
+    if s.pending {
+        let what = if counting {
+            "Searching once the rows are counted…"
+        } else {
+            "Starting…"
+        };
+        ui.weak(what);
+        if ui.small_button(STOP_SEARCH).clicked() {
+            s.cancel();
+        }
+        return;
+    }
+    let Some(r) = s.results() else {
+        return;
+    };
+    ui.label(count_text(r));
+    let (phase, capped, kept) = (r.phase, r.is_capped(), r.hits.len());
+    match phase {
+        Phase::Running(f) => {
+            ui.add(egui::ProgressBar::new(f).desired_width(80.0));
+            if ui
+                .small_button(STOP_SEARCH)
+                .on_hover_text("Stop searching (the matches found so far stay)")
+                .clicked()
+            {
+                s.cancel();
+            }
+        }
+        Phase::Stopped => {
+            ui.label(egui::RichText::new("stopped: not every row was searched").color(t.warn));
+        }
+        Phase::Done => {}
+    }
+    if capped {
+        ui.label(
+            egui::RichText::new(format!(
+                "Next, previous and the list go through the first {}",
+                format_count(kept as u64)
+            ))
+            .color(t.warn),
+        );
+    }
+    if !s.is_current() && !s.text.is_empty() {
+        ui.weak("Press Enter to search");
+    }
+    if let Some(note) = &s.note {
+        ui.weak(note);
+    }
+}
+
+/// "3 of 1 234 matching cells", "1 234 matching cells so far", "No matches".
+pub fn count_text(r: &Results) -> String {
+    let what = if r.count == 1 {
+        "matching cell"
+    } else {
+        "matching cells"
+    };
+    let running = matches!(r.phase, Phase::Running(_));
+    if r.count == 0 {
+        return if running {
+            "Searching…".to_owned()
+        } else {
+            "No matches".to_owned()
+        };
+    }
+    let total = format_count(r.count);
+    let so_far = if running { " so far" } else { "" };
+    match r.current {
+        Some(i) => format!("{} of {total} {what}{so_far}", format_count(i as u64 + 1)),
+        None => format!("{total} {what}{so_far}"),
+    }
+}
+
+fn history_menu(
+    ui: &mut egui::Ui,
+    history: &[String],
+    s: &mut crate::grid::SearchState,
+    search_now: &mut bool,
+) {
+    ui.add_enabled_ui(!history.is_empty(), |ui| {
+        ui.menu_button(HISTORY, |ui| {
+            for text in history {
+                let shown = crate::grid::cell::grid_text(text.as_bytes(), 60);
+                let label = if shown.cut {
+                    format!("{}…", shown.text)
+                } else {
+                    shown.text
+                };
+                if ui.button(label).clicked() {
+                    s.text.clone_from(text);
+                    *search_now = true;
+                    ui.close();
+                }
+            }
+            ui.separator();
+            if ui.button(CLEAR_HISTORY).clicked() {
+                s.history_clear = true;
+                ui.close();
+            }
+        })
+        .response
+        .on_hover_text("Recent searches");
+    });
+}
+
+fn column_choice(
+    ui: &mut egui::Ui,
+    columns: &Columns,
+    s: &mut crate::grid::SearchState,
+    file_id: u64,
+) {
+    let name = |id: usize| match columns.name(id) {
+        "" => format!("Column {}", id + 1),
+        n => crate::grid::cell::grid_text(n.as_bytes(), 40).text,
+    };
+    let selected = s.column.map_or_else(|| ALL_COLUMNS.to_owned(), name);
+    egui::ComboBox::from_id_salt(("search-column", file_id))
+        .selected_text(selected)
+        .height(400.0)
+        .show_ui(ui, |ui| {
+            ui.selectable_value(&mut s.column, None, ALL_COLUMNS);
+            for id in 0..columns.len() {
+                ui.selectable_value(&mut s.column, Some(id), name(id));
+            }
+        })
+        .response
+        .on_hover_text("Search all columns or only one");
+}
+
+/// The cell under the cursor, as (row, field).
+fn cursor_cell(grid: &GridState) -> Option<CellRef> {
+    let (row, pos) = grid.cursor?;
+    let field = *grid.layout.visible().get(pos)?;
+    Some(CellRef { row, field })
+}
+
+/// Puts the cursor (and the selection) on `hit` and brings it into view. `wrapped`: the
+/// move went past the end (`Some(true)`) or the start (`Some(false)`).
+pub(super) fn jump(grid: &mut GridState, columns: &Columns, hit: CellRef, wrapped: Option<bool>) {
+    let pos = grid.layout.visible().iter().position(|&id| id == hit.field);
+    let col = pos.unwrap_or_else(|| grid.cursor.map_or(0, |(_, c)| c));
+    grid.cursor = Some((hit.row, col));
+    grid.selection
+        .click(Kind::Cell, hit.row, col, Mode::Replace);
+    grid.scroll_to = Some(hit.row);
+    if pos.is_some() {
+        grid.scroll_to_col = Some(col);
+    }
+    let mut notes = Vec::new();
+    match wrapped {
+        Some(true) => notes.push("Continued from the top".to_owned()),
+        Some(false) => notes.push("Continued from the bottom".to_owned()),
+        None => {}
+    }
+    if pos.is_none() {
+        let name = match columns.name(hit.field) {
+            "" => format!("column {}", hit.field + 1),
+            n => crate::grid::cell::grid_text(n.as_bytes(), 40).text,
+        };
+        notes.push(format!("This match is in the hidden column \"{name}\""));
+    }
+    grid.search.note = (!notes.is_empty()).then(|| notes.join(" · "));
+}

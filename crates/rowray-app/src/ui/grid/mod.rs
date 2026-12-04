@@ -7,7 +7,9 @@
 mod detail;
 mod header;
 mod keys;
+mod results;
 mod rows;
+mod search;
 
 use rows::Paint;
 mod scrollbar;
@@ -29,6 +31,11 @@ pub use detail::{DETAIL_EMPTY, DETAIL_MAX_BYTES};
 pub use header::{
     AUTO_FIT, AUTO_FIT_ALL, FORMAT_AUTO, FORMAT_COMMA, FORMAT_DOT, FREEZE, HIDE, SHOW_ALL,
     SHOW_HIDDEN, UNFREEZE,
+};
+pub use results::RESULTS_LIST;
+pub use search::{
+    ALL_COLUMNS, CLEAR_HISTORY, CLEAR_SEARCH, HISTORY, MATCH_CASE, NEXT, PREVIOUS, REGEX, RESULTS,
+    SEARCH_HINT, STOP_SEARCH, WHOLE_WORD, count_text,
 };
 pub use skipped::SKIPPED_TITLE;
 pub use strip::{DETAILS_LABEL, GOTO_HINT, GOTO_LABEL, NEXT_BROKEN, SHOW_ALL_COLUMNS};
@@ -59,6 +66,8 @@ pub struct View<'a> {
     pub counting: bool,
     /// The file and its full index, shared with workers (once fully indexed).
     pub shared: Option<(&'a Arc<CsvSource>, &'a Arc<RowIndex>)>,
+    /// Recent searches, newest first.
+    pub history: &'a [String],
 }
 
 /// A visible column on screen.
@@ -79,7 +88,9 @@ struct Col {
 /// Draws the grid of `view` into the rest of `ui`.
 pub fn show(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
     grid.sync(view.source, view.index);
+    search::bar(ui, grid, view);
     strip::show(ui, grid, view);
+    results::panel(ui, grid, view);
     if grid.detail_open {
         let t = theme::tokens(ui);
         egui::Panel::right(egui::Id::unique(("cell-detail", view.file_id)))
@@ -244,8 +255,11 @@ fn table(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
     let mods = ui.input(|i| i.modifiers);
     let double = response.double_clicked();
 
+    // Out of the grid while its rows are borrowed; put back below.
+    let search = std::mem::take(&mut grid.search);
     let rows = grid.read_rows(view.source, view.index, first, count);
     let paint = Paint {
+        search: &search,
         ui,
         t: &t,
         font: &font,
@@ -263,6 +277,7 @@ fn table(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
         columns_drawn: cols.len(),
     };
     grid.drawn = out.drawn;
+    grid.search = search;
     if let Some(widths) = fit {
         grid.layout.fit(widths);
         ui.ctx().request_repaint();

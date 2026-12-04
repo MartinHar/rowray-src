@@ -9,7 +9,7 @@ are licensed under the SIL Open Font License 1.1 and the Ubuntu Font Licence 1.0
 
 ## Overview
 
-- MIT License (374 crates)
+- MIT License (378 crates)
 - Unicode License v3 (20 crates)
 - Apache License 2.0 (14 crates)
 - BSD 3-Clause "New" or "Revised" License (4 crates)
@@ -1950,6 +1950,9 @@ Used by:
 - bitflags 2.13.2
 - log 0.4.35
 - num-traits 0.2.19
+- regex-automata 0.4.19
+- regex-syntax 0.8.12
+- regex 1.13.2
 
 ```text
 Copyright (c) 2014 The Rust Project Developers
@@ -5830,6 +5833,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ## MIT License
 
 Used by:
+- aho-corasick 1.1.5
 - byteorder-lite 0.1.0
 - csv-core 0.1.13
 - memchr 2.8.3

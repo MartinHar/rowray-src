@@ -35,6 +35,10 @@ pub struct Tokens {
     pub warn: Color32,
     /// Error text.
     pub error: Color32,
+    /// Background of a cell that matches the search.
+    pub match_bg: Color32,
+    /// Background of the current search match.
+    pub match_current: Color32,
 }
 
 impl Tokens {
@@ -54,6 +58,8 @@ impl Tokens {
                 warn_bg: Color32::from_rgb(0x3d, 0x33, 0x1a),
                 warn: Color32::from_rgb(0xf2, 0xc1, 0x4e),
                 error: Color32::from_rgb(0xff, 0x7b, 0x72),
+                match_bg: Color32::from_rgb(0x3a, 0x36, 0x18),
+                match_current: Color32::from_rgb(0x59, 0x42, 0x06),
             }
         } else {
             Tokens {
@@ -69,6 +75,8 @@ impl Tokens {
                 warn_bg: Color32::from_rgb(0xfd, 0xf3, 0xd8),
                 warn: Color32::from_rgb(0x8a, 0x5a, 0x00),
                 error: Color32::from_rgb(0xc4, 0x2b, 0x1c),
+                match_bg: Color32::from_rgb(0xff, 0xf1, 0xa8),
+                match_current: Color32::from_rgb(0xff, 0xc8, 0x4a),
             }
         }
     }
@@ -166,7 +174,14 @@ mod tests {
     fn text_is_readable_in_both_themes() {
         for dark in [false, true] {
             let t = Tokens::new(dark);
-            for bg in [t.bg, t.panel, t.hover, t.selected] {
+            for bg in [
+                t.bg,
+                t.panel,
+                t.hover,
+                t.selected,
+                t.match_bg,
+                t.match_current,
+            ] {
                 assert!(contrast(t.text, bg) >= 7.0, "text on {bg:?}, dark {dark}");
                 assert!(contrast(t.muted, bg) >= 3.0, "muted on {bg:?}, dark {dark}");
             }

@@ -116,9 +116,9 @@ impl Matcher {
         self.cell.is_match(cell)
     }
 
-    /// Where `cell` matches (byte ranges, in order, not overlapping).
-    pub fn find_ranges(&self, cell: &[u8]) -> Vec<Range<usize>> {
-        self.cell.find_iter(cell).map(|m| m.range()).collect()
+    /// Where `cell` first matches (a byte range), if it does.
+    pub fn find_first(&self, cell: &[u8]) -> Option<Range<usize>> {
+        self.cell.find(cell).map(|m| m.range())
     }
 
     /// The field searched, or `None` for all.
@@ -381,13 +381,16 @@ mod tests {
     }
 
     #[test]
-    fn ranges() {
+    fn first_range() {
         let p = m("ab", SearchMode::Plain, false, false);
-        let r = p.find_ranges(b"xAbab");
-        assert_eq!(r, [1..3, 3..5]);
-        let e = m("x*", SearchMode::Regex, true, false);
-        let r = e.find_ranges(b"ab");
-        assert_eq!(r, [0..0, 1..1, 2..2]);
+        assert_eq!(p.find_first(b"xAbab"), Some(1..3));
+        assert_eq!(p.find_first(b"xa"), None);
+        let w = m("ab", SearchMode::Plain, false, true);
+        assert_eq!(w.find_first(b"abc ab"), Some(4..6));
+        assert_eq!(
+            m("x*", SearchMode::Regex, true, false).find_first(b"ab"),
+            Some(0..0)
+        );
     }
 
     #[test]

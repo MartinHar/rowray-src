@@ -144,6 +144,7 @@ impl RowrayApp {
         }
 
         ui::draw(ui, self, &mut actions);
+        self.save_search_history();
         for action in actions {
             self.apply(&ctx, action);
         }
@@ -152,6 +153,25 @@ impl RowrayApp {
         let cpu_ms = self.cpu_usage.take().map(|s| s * 1000.0);
         self.frame_stats
             .record(frame_start.elapsed().as_secs_f32() * 1000.0, cpu_ms);
+    }
+
+    /// Takes searches made (and Clear history) from the grids into the saved settings.
+    fn save_search_history(&mut self) {
+        let mut changed = false;
+        for file in &mut self.files {
+            let s = &mut file.grid.search;
+            if std::mem::take(&mut s.history_clear) {
+                self.settings.search_history.clear();
+                changed = true;
+            }
+            if let Some(text) = s.history_add.take() {
+                self.settings.add_search(&text);
+                changed = true;
+            }
+        }
+        if changed {
+            self.store.save(&self.settings);
+        }
     }
 
     /// The full CPU time of the previous frame, from eframe (for the debug overlay).

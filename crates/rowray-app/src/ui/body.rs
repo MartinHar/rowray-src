@@ -24,6 +24,7 @@ pub(super) fn draw(ui: &mut egui::Ui, app: &mut RowrayApp, actions: &mut Vec<Act
     let recent = app
         .active_file()
         .is_some_and(|f| app.settings.recent_files.contains(&f.path));
+    let history = &app.settings.search_history;
     let Some(file) = app.files.iter_mut().find(|f| f.id == id) else {
         empty(ui, actions);
         return;
@@ -65,6 +66,7 @@ pub(super) fn draw(ui: &mut egui::Ui, app: &mut RowrayApp, actions: &mut Vec<Act
         file_id: *id,
         counting: shared.is_none(),
         shared,
+        history,
     };
     grid::show(ui, grid, &view);
 }

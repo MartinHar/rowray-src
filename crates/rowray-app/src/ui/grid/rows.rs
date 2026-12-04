@@ -7,6 +7,7 @@ use rowray_core::Record;
 
 use super::{Col, Geometry, PAD, ROW_HEIGHT, TOOLTIP_BYTES, View};
 use crate::grid::cell::{detail_text, grid_text};
+use crate::grid::search::{Mark, SearchState};
 use crate::grid::selection::Selection;
 use crate::grid::{DrawnCell, ROW_CUT_MARK, broken_row, row_is_cut};
 use crate::theme;
@@ -27,6 +28,7 @@ pub(super) struct Paint<'a, 'u> {
     pub(super) g: &'a Geometry,
     pub(super) view: &'a View<'a>,
     pub(super) selection: &'a Selection,
+    pub(super) search: &'a SearchState,
 }
 
 impl Paint<'_, '_> {
@@ -101,8 +103,15 @@ impl Paint<'_, '_> {
                 let text_painter =
                     painter.with_clip_rect(cell_rect.shrink2(vec2(PAD, 0.0)).intersect(clip));
                 let at = pos2(cell_rect.left() + PAD, cell_rect.center().y);
-                if self.selection.contains(row, c.pos) {
-                    cell_painter.rect_filled(cell_rect, 0.0, t.selected);
+                let mark = self.search.mark(row, c.id);
+                let fill = match mark {
+                    Mark::Current => Some(t.match_current),
+                    _ if self.selection.contains(row, c.pos) => Some(t.selected),
+                    Mark::Hit => Some(t.match_bg),
+                    Mark::None => None,
+                };
+                if let Some(fill) = fill {
+                    cell_painter.rect_filled(cell_rect, 0.0, fill);
                 }
                 match rec.get(c.id) {
                     Some(field) => {
@@ -146,6 +155,14 @@ impl Paint<'_, '_> {
                     }
                 }
                 cell_painter.vline(cell_rect.right() - 0.5, cell_rect.y_range(), (1.0, t.line));
+                if mark == Mark::Current && cursor != Some((row, c.pos)) {
+                    cell_painter.rect_stroke(
+                        cell_rect.shrink(0.5),
+                        0.0,
+                        (1.5, t.warn),
+                        egui::StrokeKind::Inside,
+                    );
+                }
                 if cursor == Some((row, c.pos)) {
                     cell_painter.rect_stroke(
                         cell_rect.shrink(0.5),

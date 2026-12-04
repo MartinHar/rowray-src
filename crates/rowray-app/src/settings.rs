@@ -14,6 +14,10 @@ use serde_json::{Map, Value};
 
 /// Most recent files kept.
 pub const MAX_RECENT: usize = 15;
+/// Most searches kept in the history.
+pub const MAX_SEARCH_HISTORY: usize = 20;
+/// Longest search kept in the history, in characters.
+pub const MAX_SEARCH_CHARS: usize = 500;
 /// Sidebar width limits, in points.
 pub const SIDEBAR_WIDTH: std::ops::RangeInclusive<f32> = 160.0..=480.0;
 
@@ -55,6 +59,8 @@ pub struct Settings {
     pub sidebar_visible: bool,
     /// Sidebar width in points.
     pub sidebar_width: f32,
+    /// Recent searches, newest first (what the user typed, never file contents).
+    pub search_history: Vec<String>,
 }
 
 impl Default for Settings {
@@ -64,6 +70,7 @@ impl Default for Settings {
             recent_files: Vec::new(),
             sidebar_visible: true,
             sidebar_width: 220.0,
+            search_history: Vec::new(),
         }
     }
 }
@@ -74,6 +81,17 @@ impl Settings {
         self.recent_files.retain(|p| p != path);
         self.recent_files.insert(0, path.to_path_buf());
         self.recent_files.truncate(MAX_RECENT);
+    }
+
+    /// Puts `text` first in the search history (once), keeping at most
+    /// [`MAX_SEARCH_HISTORY`]. Empty or very long text isn't kept.
+    pub fn add_search(&mut self, text: &str) {
+        if text.is_empty() || text.chars().count() > MAX_SEARCH_CHARS {
+            return;
+        }
+        self.search_history.retain(|t| t != text);
+        self.search_history.insert(0, text.to_owned());
+        self.search_history.truncate(MAX_SEARCH_HISTORY);
     }
 
     /// Removes `path` from the recent list.
@@ -101,6 +119,13 @@ impl Settings {
                     && s.recent_files.len() < MAX_RECENT
                 {
                     s.recent_files.push(PathBuf::from(p));
+                }
+            }
+        }
+        if let Some(Value::Array(items)) = map.get("search_history") {
+            for item in items.iter().rev() {
+                if let Value::String(t) = item {
+                    s.add_search(t);
                 }
             }
         }
@@ -258,7 +283,25 @@ mod tests {
             ..Settings::default()
         };
         s.add_recent(Path::new("/a.csv"));
+        s.add_search("needle");
+        s.add_search("(?i)^x$");
         assert_eq!(Settings::from_json(&s.to_json()), s);
+    }
+
+    #[test]
+    fn search_history_is_newest_first_unique_and_capped() {
+        let mut s = Settings::default();
+        for i in 0..30 {
+            s.add_search(&format!("q{i}"));
+        }
+        s.add_search("q12");
+        s.add_search("");
+        s.add_search(&"x".repeat(MAX_SEARCH_CHARS + 1));
+        assert_eq!(s.search_history.len(), MAX_SEARCH_HISTORY);
+        assert_eq!(s.search_history[..2], ["q12", "q29"]);
+        assert_eq!(s.search_history.iter().filter(|t| *t == "q12").count(), 1);
+        let back = Settings::from_json(r#"{"search_history":["a",3,"b","a",""]}"#);
+        assert_eq!(back.search_history, ["a", "b"]);
     }
 
     #[test]
