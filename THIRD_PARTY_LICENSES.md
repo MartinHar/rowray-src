@@ -9,7 +9,7 @@ are licensed under the SIL Open Font License 1.1 and the Ubuntu Font Licence 1.0
 
 ## Overview
 
-- MIT License (368 crates)
+- MIT License (369 crates)
 - Unicode License v3 (20 crates)
 - Apache License 2.0 (14 crates)
 - BSD 3-Clause "New" or "Revised" License (4 crates)
@@ -5051,6 +5051,7 @@ Used by:
 - objc2-app-kit 0.3.2
 - objc2-core-foundation 0.3.2
 - objc2-core-graphics 0.3.2
+- objc2-core-services 0.3.2
 - objc2-core-text 0.3.2
 - objc2-encode 4.1.0
 - objc2-foundation 0.2.2

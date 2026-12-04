@@ -5,7 +5,7 @@ All notable changes to Rowray. Versions follow [Semantic Versioning](https://sem
 ## [Unreleased]
 ### Added
 - App shell: open files with the Open dialog (Cmd/Ctrl+O), drag & drop, the Recent list or the
-  command line; several files open at once in the sidebar (close with × or Cmd/Ctrl+W). Each file
+  command line, and on macOS from Finder (Open With / double-click, once Rowray is packaged as an app); several files open at once in the sidebar (close with × or Cmd/Ctrl+W). Each file
   opens and indexes on a worker with a progress bar and Cancel; the first rows' summary shows at
   once. A "changed on disk" banner offers Reload. Delimiter, encoding and header overrides in the
   toolbar. Light, dark and system theme; theme, recent files and sidebar saved in the OS config

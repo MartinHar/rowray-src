@@ -17,6 +17,8 @@ fn main() -> eframe::Result {
         .filter(|a| !a.to_string_lossy().starts_with("--"))
         .map(PathBuf::from)
         .collect();
+    // Before the event loop: files of the launch itself arrive as the first Apple Event.
+    rowray_app::open_requests::install();
     // Converted copies left by a Rowray that crashed or was killed. Off the UI thread; a
     // failure only means the files stay until the next start.
     let _ = std::thread::Builder::new()
