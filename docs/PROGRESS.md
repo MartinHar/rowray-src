@@ -9,16 +9,16 @@
 | Field | Value |
 |---|---|
 | **Current step** | 03 — File loading & detection |
-| **Status** | 🟦 In progress (waiting for Martin's answer on SIGBUS guard) |
-| **Current sub-task** | All plan items done and tested except the SIGBUS guard (question for Martin) |
-| **Next action** | Martin: answer the SIGBUS question, review step 03 test output |
+| **Status** | 🧪 Waiting for Martin's test (review the test output) |
+| **Current sub-task** | All plan items done and tested, SIGBUS guard included |
+| **Next action** | Martin reviews step 03 test output; then step 03 ✅ → step 04 |
 | **Last updated** | 2026-12-04 |
 | **Latest version** | none |
 | **CI on `main`** | ✅ green 2026-12-03 (run 47149808346); manual-only from now on (DECISIONS 005) |
 
 ## Blockers / questions for Martin
 <!-- - [ ] YYYY-MM-DD · Step NN · question or blocker · what you need from me -->
-- [ ] 2026-12-04 · Step 03 · Add a SIGBUS guard (as in Braceray, DECISIONS 028) so a file truncated by another program while open doesn't crash Rowray on macOS? Needs `unsafe` signal handling outside `mmap` and a direct `libc` dependency. · Yes / no / later (step 15)
+- [x] 2026-12-04 · Step 03 · Add a SIGBUS guard (as in Braceray, DECISIONS 028) so a file truncated by another program while open doesn't crash Rowray on macOS? Needs `unsafe` signal handling outside `mmap` and a direct `libc` dependency. · Yes / no / later (step 15) → Yes, now; added (DECISIONS 010).
 - [x] 2026-12-03 · Step 01 · May I create the private repo `MartinHar/rowray-src` and push `main`? → Yes; created and pushed. CI made manual-only, test locally (DECISIONS 005).
 
 ## Phase overview
@@ -26,7 +26,7 @@
 |---|---|---|---|---|---|---|
 | 01 | Project setup & CI | V1 | ✅ | 2026-12-03 | 2026-12-03 | `04d7c00` / Martin ✓ 2026-12-03 |
 | 02 | Test data generator | V1 | ✅ | 2026-12-04 | 2026-12-04 | `3ae2369` / Martin ✓ 2026-12-04 |
-| 03 | File loading & detection | V1 | 🟦 | 2026-12-04 | | |
+| 03 | File loading & detection | V1 | 🧪 | 2026-12-04 | | |
 | 04 | CSV parser & row index | V1 | ⬜ | | | |
 | 05 | App shell | V1 | ⬜ | | | |
 | 06 | Grid view | V1 | ⬜ | | | |
@@ -114,7 +114,7 @@
 **Known limitations:** Compare-pair file sizes are approximate (rows from a ~213 B/row estimate). The `numbers` table holds the expected readings from overview.md. The parser in step 07 must match it.
 
 ### Step 03 — File loading, encoding & delimiter detection
-**Status:** 🟦 · **Started:** 2026-12-04
+**Status:** 🧪 · **Started:** 2026-12-04
 **Plan**
 - [x] `error` (user-facing messages), `job` (`CancelToken`, `Progress`)
 - [x] `mmap`: read-only mapping, the only `unsafe` (`#![deny(unsafe_code)]` elsewhere)
@@ -125,14 +125,14 @@
 - [x] Tests: every gen-fixtures variant detected as its manifest says; source bytes and mtime unchanged; temp cleanup; cancel; change detection
 - [x] Fuzz target `load_any_bytes` (nightly `cargo fuzz`)
 - [x] App calls the stale temp cleanup at start
-- [ ] ❓ Ask Martin: SIGBUS guard for files truncated while mapped (Braceray DECISIONS 028) — needs `unsafe` signal handling + direct `libc`
+- [x] ❓ Ask Martin: SIGBUS guard for files truncated while mapped (Braceray DECISIONS 028) → yes; ported to `mmap/guard.rs`, `check_changed` reports `Truncated` after a fault (DECISIONS 010)
 **Acceptance criteria**
 - [x] Every fixture variant is detected correctly or gives a clear message. (`tests/open.rs::every_variant_is_detected_as_its_manifest_says`: all 20 variants match encoding, BOM, delimiter, header and line ending of `variants_manifest.json`; `empty.csv` → "This file is empty.", `binary.csv` → "This file looks like binary data, not CSV text."; converted UTF-16 LE/BE, Windows-1252 and BOM files are byte-identical to `comma_lf.csv`)
 - [x] Source files are never modified. (bytes and modified time compared before/after opening every variant; files opened read-only, mapped read-only)
 **Martin tests by hand**
 - [ ] None (core only). Review the test output.
-**Quality gates (last run):** 2026-12-04 · fmt ✓ · clippy ✓ · tests (core 37 + 2 ignored timing tests, workspace all pass) ✓ · deny ✓ (duplicate-version warnings only) · fuzz `load_any_bytes` ≈ 184 000 runs, no crash
-**Known limitations:** No SIGBUS guard yet (see question): on macOS, a file truncated by another program while open can crash Rowray when a row past the new end is read; `check_changed` reports `Truncated` so the app can offer a reload first. Non-UTF-8 files take ≈ 2.5 s per GB to convert before the first rows show (with progress). UTF-8 validity is sampled, not proven (DECISIONS 008). Windows-only behaviour (file locks, temp removal) is untested until a manual CI run.
+**Quality gates (last run):** 2026-12-04 · fmt ✓ · clippy ✓ · tests (core 43 + 2 ignored timing tests, workspace all pass) ✓ · Windows `cargo check` ✓ · deny ✓ (duplicate-version warnings only) · fuzz `load_any_bytes` ≈ 184 000 runs, no crash
+**Known limitations:** More than 256 mappings open at once are not guarded (logged). Non-UTF-8 files take ≈ 2.5 s per GB to convert before the first rows show (with progress). UTF-8 validity is sampled, not proven (DECISIONS 008). Windows-only behaviour (file locks, temp removal) is untested until a manual CI run.
 
 ## Session log
 <!-- Newest first -->
@@ -140,7 +140,8 @@
 **Done:** `error`, `job` (CancelToken, Progress), `mmap` (only `unsafe`, `#![deny(unsafe_code)]` elsewhere), `encoding`, `convert`, `temp` (lock-file temp copies + stale cleanup), `dialect`, `CsvSource::open` with overrides, warnings and change check; app removes stale temp copies at start; fuzz crate. DECISIONS 008–009.
 **Tests:** all four gates pass locally. Core: 21 unit + 11 integration + 5 doc tests; ignored timing tests: 1 GB opens in 2–3 ms, conversion 435 MB/s. Fuzz ≈ 184 000 runs, no crash.
 **Commits:** `380b2d1` feat, `719ef94` test, `5dbd2c0` test (fuzz), `03f5818` feat (app), plus this docs commit.
-**Next:** Martin answers the SIGBUS question and reviews the test output; then step 03 done → step 04.
+**Martin's answer:** SIGBUS guard yes, now → added (`ad868ba`), with a test that truncates an open file and reads past the cut. Security review of `temp.rs` → shared/linked temp folders refused (`af3ca40`).
+**Next:** Martin reviews the test output; then step 03 done → step 04.
 ### 2026-12-04 · Step 03 (started)
 **Done:** step 02 pushed (no CI run). Step 03 plan written below; core deps added. Design notes for the next session: UTF-8 checked on start/middle/end samples (not the whole file) so first rows stay < 1 s; non-UTF-8 is converted to a private temp file mapped from the same handle; header guess = first row has no number/date-like cell.
 **Open question for Martin:** SIGBUS guard (see step 03 plan, last item). Ask before writing it.

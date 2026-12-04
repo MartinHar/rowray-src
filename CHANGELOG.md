@@ -9,7 +9,9 @@ All notable changes to Rowray. Versions follow [Semantic Versioning](https://sem
   UTF-8 copy with progress and cancel, removed on close and at the next start after a crash;
   delimiter (`,` `;` tab `|`), header and line-ending detection with overrides; clear messages for
   missing, folder, permission, empty, binary and UTF-32 files; warning above 1.1 GB and for
-  replaced characters; change detection (modified, truncated, missing).
+  replaced characters; change detection (modified, truncated, missing). On macOS, a file cut short by
+  another program while open no longer crashes Rowray (reads past the cut see zeros, the file is
+  reported as truncated).
 - `load_any_bytes` fuzz target.
 - `gen-fixtures`: deterministic synthetic CSV data (`transactions` up to 1 GB, `variants/` for
   delimiter, encoding, header and broken-row detection, `compare/` pairs, number-rules table), each
