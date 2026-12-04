@@ -37,3 +37,7 @@ tracing = "0.1.44"
 [[bench]]
 name = "index"
 harness = false
+
+[[bench]]
+name = "stats"
+harness = false

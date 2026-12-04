@@ -33,3 +33,10 @@ path = "fuzz_targets/index_any_bytes.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "number_any_bytes"
+path = "fuzz_targets/number_any_bytes.rs"
+test = false
+doc = false
+bench = false
