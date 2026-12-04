@@ -8,3 +8,12 @@ authors.workspace = true
 # Freeware, not published to crates.io.
 publish = false
 description = "Synthetic CSV test data generator for Rowray"
+
+[dependencies]
+encoding_rs = "0.8.44"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+
+[dev-dependencies]
+csv = "1.4.0"
+rust_decimal = "1.43.0"

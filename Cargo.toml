@@ -20,3 +20,10 @@ strip = "symbols"
 inherits = "release"
 debug = true
 strip = "none"
+
+# Fixture tests generate and parse a few MB; keep them fast in debug/test builds.
+[profile.dev.package.gen-fixtures]
+opt-level = 3
+
+[profile.dev.package.csv-core]
+opt-level = 3
