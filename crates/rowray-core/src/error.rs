@@ -89,6 +89,13 @@ pub enum Error {
     #[error("The file changed on disk while it was being opened. Open it again.")]
     ChangedWhileReading,
 
+    /// The chosen delimiter can't separate fields.
+    #[error("A quote or line break can't be used as the delimiter. Choose another one.")]
+    BadDelimiter {
+        /// The refused byte.
+        delimiter: u8,
+    },
+
     /// The job was cancelled through its [`CancelToken`](crate::CancelToken).
     #[error("Cancelled.")]
     Cancelled,

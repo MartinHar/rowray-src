@@ -8,8 +8,10 @@ mod convert;
 mod dialect;
 mod encoding;
 mod error;
+mod index;
 pub mod job;
 mod mmap;
+mod record;
 mod source;
 mod temp;
 
@@ -17,7 +19,9 @@ pub use convert::{ConvertStats, convert_to_utf8};
 pub use dialect::{DELIMITERS, Dialect, LineEnding, detect_dialect};
 pub use encoding::{DetectedEncoding, TextEncoding, detect_encoding};
 pub use error::Error;
+pub use index::{BrokenKind, BrokenRecord, RowIndex};
 pub use job::{CancelToken, Progress};
+pub use record::{FieldParser, Record};
 pub use source::{CsvSource, FileChange, LARGE_FILE_BYTES, OpenOptions, Warning};
 pub use temp::{cleanup_stale_in, cleanup_stale_temp_files};
 

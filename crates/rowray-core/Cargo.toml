@@ -12,11 +12,17 @@ description = "Core engine of Rowray: loading, parsing, index, search, compare (
 [dependencies]
 csv-core = "0.1.13"
 encoding_rs = "0.8.44"
+memchr = "2.8.3"
 memmap2 = "0.9.12"
 thiserror = "2.0.21"
 
 [dev-dependencies]
+criterion = "0.8.2"
+csv = "1.4.0"
 gen-fixtures = { path = "../../tools/fixtures" }
+proptest = "1.12.0"
+serde = "1.0.229"
+serde_json = "1.0.154"
 
 [target."cfg(unix)".dependencies]
 libc = "0.2.191"
