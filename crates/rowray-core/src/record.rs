@@ -1,6 +1,6 @@
 //! On-demand field parsing of one record (architecture.md §3), with `csv-core`.
 
-use csv_core::{ReadRecordResult, Reader, ReaderBuilder};
+use csv_core::{ReadFieldResult, ReadRecordResult, Reader, ReaderBuilder};
 
 /// The fields of one record, unquoted (`""` read as `"`). Reuse one `Record` for many
 /// rows: its buffers keep their capacity, so parsing visible rows allocates nothing.
@@ -107,6 +107,70 @@ impl FieldParser {
     }
 }
 
+/// Fields at least this long may be handed over by [`FieldStream`] as too long (no bytes).
+pub const STREAM_FIELD_BYTES: usize = 256;
+
+/// Reads the fields of one record one at a time into a small fixed buffer, without
+/// storing the record: for work that looks at a few short fields of many rows (totals).
+/// Allocates nothing, however long the row; a field that doesn't fit is reported as too
+/// long. Keep one per thread and reuse it.
+#[derive(Debug)]
+pub struct FieldStream {
+    reader: Reader,
+    buf: [u8; STREAM_FIELD_BYTES],
+}
+
+impl FieldStream {
+    /// A stream for `delimiter`, with the same rules as [`FieldParser`].
+    pub fn new(delimiter: u8) -> Self {
+        FieldStream {
+            reader: ReaderBuilder::new().delimiter(delimiter).build(),
+            buf: [0; STREAM_FIELD_BYTES],
+        }
+    }
+
+    /// Calls `f(i, field)` for each field of the first record of `raw`, in order: the field
+    /// as stored (unquoted), or `None` if it is [`STREAM_FIELD_BYTES`] or longer. Stops
+    /// early when `f` returns `false`. Returns the number of fields handed over (all of
+    /// them unless stopped).
+    pub fn for_each(
+        &mut self,
+        raw: &[u8],
+        mut f: impl FnMut(usize, Option<&[u8]>) -> bool,
+    ) -> usize {
+        self.reader.reset();
+        let mut input = raw;
+        let (mut i, mut len, mut long) = (0, 0, false);
+        loop {
+            let out = if long {
+                &mut self.buf[..]
+            } else {
+                &mut self.buf[len..]
+            };
+            let (result, read, written) = self.reader.read_field(input, out);
+            input = &input[read..];
+            if !long {
+                len += written;
+            }
+            match result {
+                // An empty input tells `csv-core` the text ended; it then returns `Field`
+                // or `End`, so this loop stops.
+                ReadFieldResult::InputEmpty => {}
+                ReadFieldResult::OutputFull => long = true,
+                ReadFieldResult::Field { record_end } => {
+                    let field = (!long).then(|| &self.buf[..len]);
+                    i += 1;
+                    if !f(i - 1, field) || record_end {
+                        return i;
+                    }
+                    (len, long) = (0, false);
+                }
+                ReadFieldResult::End => return i,
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -152,5 +216,56 @@ mod tests {
         assert_eq!(r.len(), 1);
         assert_eq!(r.get(0), Some(&b"x"[..]));
         assert_eq!(r.get(1), None);
+    }
+
+    fn streamed(raw: &[u8], delimiter: u8) -> Vec<Option<Vec<u8>>> {
+        let mut s = FieldStream::new(delimiter);
+        let mut out = Vec::new();
+        let n = s.for_each(raw, |i, f| {
+            assert_eq!(i, out.len());
+            out.push(f.map(<[u8]>::to_vec));
+            true
+        });
+        assert_eq!(n, out.len());
+        out
+    }
+
+    #[test]
+    fn stream_matches_the_parser() {
+        let long = "y".repeat(STREAM_FIELD_BYTES + 10);
+        let raw = format!("a,\"q,\"\"x\"\"\",{long},,\"m\nl\"\nnext,row\n");
+        let got = streamed(raw.as_bytes(), b',');
+        let want: Vec<Option<Vec<u8>>> = vec![
+            Some(b"a".to_vec()),
+            Some(b"q,\"x\"".to_vec()),
+            None,
+            Some(Vec::new()),
+            Some(b"m\nl".to_vec()),
+        ];
+        assert_eq!(got, want);
+        assert!(streamed(b"\n\n", b',').is_empty());
+        assert_eq!(streamed(b"\r\nx;y", b';').len(), 2);
+        // Stops when asked.
+        let mut s = FieldStream::new(b',');
+        assert_eq!(s.for_each(b"1,2,3,4\n", |i, _| i < 1), 2);
+    }
+
+    proptest::proptest! {
+        #[test]
+        fn stream_equals_parser(raw in "[a\",\r\n;x]{0,40}", long in 0usize..2) {
+            let mut text = raw.into_bytes();
+            if long == 1 {
+                text.splice(0..0, std::iter::repeat_n(b'z', STREAM_FIELD_BYTES * 2));
+            }
+            let mut p = FieldParser::new(b',');
+            let mut r = Record::default();
+            p.parse(&text, &mut r);
+            let want: Vec<Option<Vec<u8>>> = r
+                .iter()
+                .map(|f| (f.len() < STREAM_FIELD_BYTES).then(|| f.to_vec()))
+                .collect();
+            let got = streamed(&text, b',');
+            proptest::prop_assert_eq!(got, want);
+        }
     }
 }

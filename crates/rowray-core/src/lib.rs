@@ -11,8 +11,10 @@ mod error;
 mod index;
 pub mod job;
 mod mmap;
+pub mod number;
 mod record;
 mod source;
+pub mod stats;
 mod temp;
 
 pub use convert::{ConvertStats, convert_to_utf8};
@@ -21,8 +23,10 @@ pub use encoding::{DetectedEncoding, TextEncoding, detect_encoding};
 pub use error::Error;
 pub use index::{BrokenKind, BrokenRecord, RowIndex};
 pub use job::{CancelToken, Progress};
-pub use record::{FieldParser, Record};
+pub use number::{Currency, Number, NumberFormat, Reading, read_number};
+pub use record::{FieldParser, FieldStream, Record, STREAM_FIELD_BYTES};
 pub use source::{CsvSource, FileChange, LARGE_FILE_BYTES, OpenOptions, Warning};
+pub use stats::{CellBlock, CellRef, Totals, compute_totals};
 pub use temp::{cleanup_stale_in, cleanup_stale_temp_files};
 
 /// Version of the core crate, shown in the app's About box.
