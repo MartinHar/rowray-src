@@ -8,3 +8,11 @@ authors.workspace = true
 # Freeware, not published to crates.io.
 publish = false
 description = "Core engine of Rowray: loading, parsing, index, search, compare (no UI)"
+
+[dependencies]
+encoding_rs = "0.8.44"
+memmap2 = "0.9.12"
+thiserror = "2.0.21"
+
+[dev-dependencies]
+gen-fixtures = { path = "../../tools/fixtures" }

@@ -9,9 +9,9 @@
 | Field | Value |
 |---|---|
 | **Current step** | 03 — File loading & detection |
-| **Status** | ⬜ Not started |
-| **Current sub-task** | — |
-| **Next action** | Start step 03 |
+| **Status** | 🟦 In progress |
+| **Current sub-task** | Plan written; deps added (`memmap2`, `encoding_rs`, `thiserror`; dev `gen-fixtures`); no code yet |
+| **Next action** | Resume step 03 from its first unticked plan item (`error`, `job`) |
 | **Last updated** | 2026-12-04 |
 | **Latest version** | none |
 | **CI on `main`** | ✅ green 2026-12-03 (run 47149808346); manual-only from now on (DECISIONS 005) |
@@ -25,7 +25,7 @@
 |---|---|---|---|---|---|---|
 | 01 | Project setup & CI | V1 | ✅ | 2026-12-03 | 2026-12-03 | `04d7c00` / Martin ✓ 2026-12-03 |
 | 02 | Test data generator | V1 | ✅ | 2026-12-04 | 2026-12-04 | `3ae2369` / Martin ✓ 2026-12-04 |
-| 03 | File loading & detection | V1 | ⬜ | | | |
+| 03 | File loading & detection | V1 | 🟦 | 2026-12-04 | | |
 | 04 | CSV parser & row index | V1 | ⬜ | | | |
 | 05 | App shell | V1 | ⬜ | | | |
 | 06 | Grid view | V1 | ⬜ | | | |
@@ -112,8 +112,33 @@
 **Quality gates (last run):** 2026-12-04 · fmt ✓ · clippy ✓ · tests (22 passed, 19 in gen-fixtures) ✓ · deny ✓ (duplicate-version warnings only)
 **Known limitations:** Compare-pair file sizes are approximate (rows from a ~213 B/row estimate). The `numbers` table holds the expected readings from overview.md. The parser in step 07 must match it.
 
+### Step 03 — File loading, encoding & delimiter detection
+**Status:** 🟦 · **Started:** 2026-12-04
+**Plan**
+- [ ] `error` (user-facing messages), `job` (`CancelToken`, `Progress`)
+- [ ] `mmap`: read-only mapping, the only `unsafe` (`#![deny(unsafe_code)]` elsewhere)
+- [ ] `encoding`: BOM; UTF-16 without BOM from NUL pattern; UTF-8 checked on start/middle/end samples; otherwise Windows-1252; binary = NULs / control bytes
+- [ ] Non-UTF-8 → chunked conversion to a private temp UTF-8 file (mapped from the same handle), removed on close; stale files of other runs removed at start; progress + cancel; replaced characters counted
+- [ ] `dialect`: delimiter `,` `;` tab `|` from a quote-aware sample (most consistent field count), header guess, line ending; overrides for encoding, delimiter, header
+- [ ] `CsvSource::open`: clear errors (missing, folder, permission, empty, binary), warning above 1 GB, change check (modified / truncated / missing)
+- [ ] Tests: every gen-fixtures variant detected as its manifest says; source bytes and mtime unchanged; temp cleanup; cancel; change detection
+- [ ] Fuzz target `load_any_bytes` (nightly `cargo fuzz`)
+- [ ] App calls the stale temp cleanup at start
+- [ ] ❓ Ask Martin: SIGBUS guard for files truncated while mapped (Braceray DECISIONS 028) — needs `unsafe` signal handling + direct `libc`
+**Acceptance criteria**
+- [ ] Every fixture variant is detected correctly or gives a clear message.
+- [ ] Source files are never modified.
+**Martin tests by hand**
+- [ ] None (core only). Review the test output.
+**Quality gates (last run):** —
+**Known limitations:** —
+
 ## Session log
 <!-- Newest first -->
+### 2026-12-04 · Step 03 (started)
+**Done:** step 02 pushed (no CI run). Step 03 plan written below; core deps added. Design notes for the next session: UTF-8 checked on start/middle/end samples (not the whole file) so first rows stay < 1 s; non-UTF-8 is converted to a private temp file mapped from the same handle; header guess = first row has no number/date-like cell.
+**Open question for Martin:** SIGBUS guard (see step 03 plan, last item). Ask before writing it.
+**Next:** continue step 03 in a new chat from the first unticked item.
 ### 2026-12-04 · Step 02
 **Done:** `gen-fixtures` (transactions, variants, compare pairs, `all`), manifests, README, 19 tests (determinism, golden 4 KB file, manifests recomputed with `csv` + `rust_decimal`, naive compare). DECISIONS 006–007.
 **Tests:** all four gates pass locally (CI not run, DECISIONS 005). 1 GB reference generated in 5.4 s; regenerated and identical with `cmp`.
