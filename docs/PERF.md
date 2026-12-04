@@ -11,3 +11,4 @@
 | 2026-12-04 | 04 | M3 Pro, 18 GB | 32 MiB transactions (bench, in memory) | `index/build 32 MiB` | 24.1 ms (1.30 GiB/s) |
 | 2026-12-04 | 04 | M3 Pro, 18 GB | 32 MiB transactions (bench) | `index/first 1000 records` | 141 µs |
 | 2026-12-04 | 04 | M3 Pro, 18 GB | 32 MiB transactions (bench) | `parse/60 visible rows` (one screen, middle of the file) | 8.9 µs |
+| 2026-12-04 | 06 | M3 Pro, 18 GB | `transactions_1g.csv` | Grid UI pass while scrolling (test harness, release, no GPU): 300 wheel steps, 300 jumps across the file, 100 sideways steps | p50 0.26 · p99 1.50 · max 4.29 ms (target frame p99 < 16 ms) |

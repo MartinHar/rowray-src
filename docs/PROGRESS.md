@@ -9,9 +9,9 @@
 | Field | Value |
 |---|---|
 | **Current step** | 06 — Grid view |
-| **Status** | ⬜ Not started |
+| **Status** | 🧪 Waiting for Martin's test |
 | **Current sub-task** | — |
-| **Next action** | Start step 06 (grid view): read the step file, write the plan |
+| **Next action** | Martin: hand test step 06; then step 07 (selection & status bar totals) |
 | **Last updated** | 2026-12-04 |
 | **Latest version** | none |
 | **CI on `main`** | ✅ green 2026-12-03 (run 47149808346); manual-only from now on (DECISIONS 005) |
@@ -30,7 +30,7 @@
 | 03 | File loading & detection | V1 | ✅ | 2026-12-04 | 2026-12-04 | `2440771` / Martin ✓ 2026-12-04 |
 | 04 | CSV parser & row index | V1 | ✅ | 2026-12-04 | 2026-12-04 | `6551f7f` / Martin ✓ 2026-12-04 |
 | 05 | App shell | V1 | ✅ | 2026-12-04 | 2026-12-04 | `6463bfa` / Martin ✓ 2026-12-04 |
-| 06 | Grid view | V1 | ⬜ | | | |
+| 06 | Grid view | V1 | 🧪 | 2026-12-04 | | |
 | 07 | Selection & status bar totals | V1 | ⬜ | | | |
 | 08 | Search | V1 | ⬜ | | | |
 | 09 | Sort & filter | V1 | ⬜ | | | |
@@ -50,13 +50,13 @@
 ## Performance targets tracker
 | Action | Target | Measured | Date | Machine |
 |---|---|---|---|---|
-| First rows visible | < 1 s | core only: open 2–3 ms + first 1000 rows 1–4 ms (UI in step 06) | 2026-12-04 | M3 Pro, 18 GB |
+| First rows visible | < 1 s | grid shows the first rows while indexing (open 2–3 ms + first 1000 rows 1–4 ms) | 2026-12-04 | M3 Pro, 18 GB |
 | Full indexing | < 10 s | 0.8–3.2 s | 2026-12-04 | M3 Pro, 18 GB |
 | Full-text search | < 3 s | | | |
 | Sort one column | < 5 s | | | |
 | Compare two 1 GB files | < 60 s | | | |
 | Peak memory in compare | < 1.5 GB | | | |
-| Scrolling frame p99 | < 16 ms | | | |
+| Scrolling frame p99 | < 16 ms | UI pass 1.50 ms (harness, no GPU); app check by Martin | 2026-12-04 | M3 Pro, 18 GB |
 | Download size | < 20 MB | | | |
 
 ## Step details
@@ -176,8 +176,36 @@
 **Quality gates (last run):** 2026-12-04 · fmt ✓ · clippy ✓ · tests (app 7 unit + 9 UI, shell tests 25× without a failure after fixing a test race) ✓ · deny ✓ · Windows `cargo check` of the app ✗ locally (mimalloc's C code needs Windows SDK headers to cross-compile; core checks fine) → needs a manual CI run before release
 **Known limitations:** Open With needs the real `.app` with document types (step 15); until then it works only from a bundle. No grid yet: the centre shows a summary. Override choices are not remembered per file.
 
+### Step 06 — Grid view
+**Status:** 🧪 · **Started:** 2026-12-04
+**Plan**
+- [x] Custom-painted grid (Braceray's table pattern), not `egui_extras` tables: scroll position kept in rows as `f64` (5 M rows × 22 px is past `f32` precision), own scrollbars, only visible rows parsed and only visible columns drawn
+- [x] `grid` state per open file: scroll, column layout (order, widths, hidden), frozen columns, cursor cell, detail pane, Go to row; reset when the file is re-opened with other settings
+- [x] Columns: header names as stored ("Column N" without a header); rows with too many fields get extra columns ("extra 1"…) so nothing is hidden
+- [x] Cells as stored: monospace, no trimming or reformatting; line breaks (↵), tabs (→), other control characters and invalid bytes (□) shown as marks in the grid (exact value in the detail pane); long cells cut (only the visible part laid out); rows over 256 KB read up to that length, with a note in the cells past it
+- [x] Row numbers (1-based data rows); broken rows marked (tinted row, bar and colour in the number column, tooltip with line and problem), "Next broken row". No ⚠ sign: egui's fonts don't have it (found by the UI test)
+- [x] Frozen header; freeze first N columns (header menu: Freeze up to this column / Unfreeze; strip shows "N columns frozen · Unfreeze")
+- [x] Column actions: drag edge to resize, double-click edge to auto-fit, drag header to reorder, header menu: Auto-fit, Auto-fit all, Hide, Show hidden column ▸ / Show all; widths first fitted to the first rows
+- [x] Cell detail pane (toggle with button or Space; double-click a cell): full value, selectable, column, row, line for broken rows, length; notes spaces at the ends, line breaks, invalid bytes
+- [x] Go to row (Cmd/Ctrl+G, accepts `1 234` / `1,234`, clear message when out of range); keyboard: arrows, Page Up/Down, Home/End, Cmd/Ctrl+Home/End (and Cmd+↑/↓ on macOS)
+- [x] Debug overlay (Cmd/Ctrl+Shift+D, from Braceray): UI and CPU frame time p50/p99/max, rows parsed, columns drawn
+- [x] Tests: 8 UI tests (`tests/grid.rs`: virtualization at top/middle/end of 100 000 rows and 300 columns, values as stored, freezing, hide/show/move/resize/auto-fit, Go to row + keyboard, broken rows, detail pane, header-only file); unit tests for layout, cell text, marks' glyphs, columns, broken-row lookup, row numbers; ignored timing test on the 1 GB file
+**Acceptance criteria** (copied from the step file)
+- [x] Frame p99 < 16 ms while scrolling the reference file. (UI pass in the test harness, release, 1 GB file: p50 0.26 · p99 1.50 · max 4.29 ms over 700 frames of wheel steps, jumps across the file and sideways scrolling. GPU time not included: Martin can confirm in the app with Cmd+Shift+D → "CPU frame")
+- [x] Values appear exactly as stored. (`values_appear_exactly_as_stored`: `007`, `00012345678901234567890`, `1.50`, `1,234.50`, dates, ` padded `, `-0`, `1e3`, empty, `TRUE`, quotes; unit test on cell text; seen in the 1 GB file: `08957710` keeps its zero)
+**Martin tests by hand**
+- [ ] Scroll the 1 GB file fast, to the end and sideways.
+- [ ] Check leading zeros and long IDs.
+**Quality gates (last run):** 2026-12-04 · fmt ✓ · clippy ✓ · tests (app 18 unit + 8 grid UI + 9 shell; core unchanged) ✓ · deny ✓. No bench run: no core parsing/search/sort/compare code changed.
+**Known limitations:** Layout (widths, order, hidden, frozen) isn't saved across restarts. Auto-fit measures only the rows on screen. One selected cell (range selection comes in step 07). The detail pane shows at most 256 KB of a value. Cells holding characters the bundled fonts lack show a placeholder box (egui's default fonts; a system-font fallback could come with step 15).
+
 ## Session log
 <!-- Newest first -->
+### 2026-12-04 · Step 06 (implementation)
+**Done:** `grid` (state, columns, layout, cell text), `ui::grid` (table, header, rows, scrollbars, keys, strip, detail pane), debug overlay; the grid replaces the file summary. DECISIONS 014. No new dependencies.
+**Tests:** all four gates pass. 8 grid UI tests, 18 app unit tests. Found by the tests: egui's fonts have no ⚠ or U+FFFD (now plain words and □, with a test that the marks have glyphs); a one-column empty value is a blank line (skipped, as in step 04). Frame-time test on the 1 GB file: UI p99 1.50 ms. Release app checked with the 1 GB file (rows, header, leading zeros), a 10 MB single-cell file and a binary file (clear error); broken-rows, empty and header-only files opened without a crash.
+**Note:** two window screenshots taken for the check caught another app's window instead of Rowray's; they were deleted at once and no more screen captures were taken.
+**Next:** Martin hand-tests; then step 07.
 ### 2026-12-04 · Step 05 (done)
 **Martin's test:** drag in, switch, close, restart, Recent: "seems good" ✓. Step 05 done.
 **Found in his screenshot and fixed:** `transactions_1g.csv` listed twice in Recent: a file opened from the command line kept its relative path. Now opened by its absolute path (symlinks kept, so `/var` isn't shown as `/private/var`); the "same file" key falls back to the absolute path when the file can't be resolved; relative Recent entries in old settings are dropped on load. Recent entries were centred → now left-aligned like open files. New unit test `canonical_key_is_always_absolute`; settings test covers a relative entry. No app-level test with a relative path: changing the working directory in parallel tests isn't safe. Checked in the release build: relative CLI path saved as absolute, old duplicate gone.

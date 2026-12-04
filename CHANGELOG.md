@@ -9,6 +9,15 @@ All notable changes to Rowray. Versions follow [Semantic Versioning](https://sem
   Relative entries left in old settings are dropped. Recent entries are aligned left.
 
 ### Added
+- Grid view: the rows of the file in a table that stays smooth on millions of rows (only the
+  rows and columns on screen are read and drawn). Row numbers; header row always visible;
+  freeze the first columns; resize (drag the edge), auto-fit (double-click the edge or the
+  header menu), hide, show and move columns (drag the header). Values are shown exactly as
+  stored; line breaks and tabs inside a cell show as marks, and the cell details pane
+  (Space) shows the full value with spaces at the ends, line breaks and length. Broken rows
+  are marked, with their line and problem, and "Next broken row"; extra fields get their own
+  columns. Go to row (Cmd/Ctrl+G); arrows, Page Up/Down, Home/End, Cmd/Ctrl+Home/End.
+  Debug overlay with frame times (Cmd/Ctrl+Shift+D).
 - App shell: open files with the Open dialog (Cmd/Ctrl+O), drag & drop, the Recent list or the
   command line, and on macOS from Finder (Open With / double-click, once Rowray is packaged as an app); several files open at once in the sidebar (close with × or Cmd/Ctrl+W). Each file
   opens and indexes on a worker with a progress bar and Cancel; the first rows' summary shows at
