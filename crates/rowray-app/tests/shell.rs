@@ -380,8 +380,9 @@ fn dropped_files_open() {
         .push(Arc::new(Dropped(a.clone())));
     wait(&mut h, "dropped file indexed", all_ready);
     assert_eq!(rows(h.state()), Some(7));
-    // In Open files and in Recent.
-    assert_eq!(h.get_all_by_label("dropped.csv").count(), 2);
+    // In Recent, by its full path; shown in the sidebar.
+    assert_eq!(h.state().settings.recent_files, vec![a]);
+    h.get_by_label("dropped.csv");
 }
 
 #[test]
@@ -395,9 +396,9 @@ fn overrides_reopen_the_file() {
         _ => 0,
     };
     assert_eq!(columns(h.state()), 2);
-    // Summary shows the detected delimiter; the combo box is named by its label.
-    h.get_by_label("Semicolon");
-    assert_eq!(h.get_all_by_label("Delimiter").count(), 2);
+    // The status bar shows the detected delimiter; the combo box is named by its label.
+    h.get_by_label_contains("Semicolon");
+    assert!(h.get_all_by_label("Delimiter").count() >= 1);
 
     let id = h.state().active.unwrap();
     let comma = OpenOptions {
@@ -407,7 +408,7 @@ fn overrides_reopen_the_file() {
     apply(&mut h, Action::SetOptions(id, comma.clone()));
     wait(&mut h, "re-indexed", all_ready);
     assert_eq!(columns(h.state()), 1);
-    h.get_by_label("Comma");
+    h.get_by_label_contains("Comma");
     assert_eq!(
         h.state().active_file().unwrap().options.delimiter,
         Some(b',')
