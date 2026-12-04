@@ -1,0 +1,77 @@
+{
+  "file": "transactions_4k.csv",
+  "seed": 42,
+  "bytes": 4296,
+  "rows": 20,
+  "columns": [
+    "id",
+    "txn_ref",
+    "account",
+    "trade_date",
+    "settle_time",
+    "symbol",
+    "side",
+    "quantity",
+    "price",
+    "amount",
+    "currency",
+    "fee",
+    "fx_rate",
+    "status",
+    "country",
+    "email",
+    "customer_name",
+    "note",
+    "tags",
+    "active"
+  ],
+  "delimiter": ",",
+  "line_ending": "lf",
+  "key_column": "id",
+  "rows_with_embedded_newline": 0,
+  "physical_lines": 21,
+  "sums": [
+    {
+      "column": "quantity",
+      "sum": "44863",
+      "numeric_count": 20,
+      "empty_count": 0
+    },
+    {
+      "column": "price",
+      "sum": "20918.5200",
+      "numeric_count": 20,
+      "empty_count": 0
+    },
+    {
+      "column": "amount",
+      "sum": "197186.79",
+      "numeric_count": 20,
+      "empty_count": 0
+    },
+    {
+      "column": "fee",
+      "sum": "450.33",
+      "numeric_count": 20,
+      "empty_count": 0
+    },
+    {
+      "column": "fx_rate",
+      "sum": "24.374702",
+      "numeric_count": 20,
+      "empty_count": 0
+    }
+  ],
+  "needles": [
+    {
+      "needle": "NEEDLE_RARE",
+      "cells": 1,
+      "cells_case_insensitive": 1
+    },
+    {
+      "needle": "needle_common",
+      "cells": 0,
+      "cells_case_insensitive": 0
+    }
+  ]
+}
