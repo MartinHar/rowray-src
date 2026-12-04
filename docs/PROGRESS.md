@@ -180,7 +180,7 @@
 <!-- Newest first -->
 ### 2026-12-04 · Step 05 (implementation)
 **Done:** app shell: `settings`, `open_file` (worker job, cancel, change check), `dialog` (async rfd + std `block_on`), `open_requests` queue, `theme`, `ui` (toolbar, sidebar, centre summary, status bar, drop overlay). Deps: `rfd`, `serde`, `serde_json`. DECISIONS 012.
-**Tests:** all four gates pass. 9 UI tests + 7 unit tests. One flaky test found and fixed (the test checked temp files before `Drop` finished deleting them; the app was fine). Release build opened the 1 GB file from the command line.
+**Tests:** all four gates pass. 9 UI tests + 7 unit tests. One flaky test found and fixed (the test checked temp files before `Drop` finished deleting them; the app was fine). Release build launched with the 1 GB file on the command line and its window appeared; its content was not checked by eye (left to Martin).
 **Commits:** `6463bfa` feat, plus this docs commit.
 **Next:** Martin hand-tests, answers the Open With question; then step 06 (grid view).
 ### 2026-12-04 · Step 04 (done)
