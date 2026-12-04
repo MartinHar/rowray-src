@@ -8,6 +8,16 @@ use rowray_app::{APP_NAME, MIN_WINDOW_SIZE, RowrayApp};
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 fn main() -> eframe::Result {
+    // Converted copies left by a Rowray that crashed or was killed. Off the UI thread; a
+    // failure only means the files stay until the next start.
+    let _ = std::thread::Builder::new()
+        .name("temp-cleanup".into())
+        .spawn(|| {
+            let removed = rowray_core::cleanup_stale_temp_files();
+            if removed > 0 {
+                tracing::info!("removed {removed} stale temporary files");
+            }
+        });
     let viewport = egui::ViewportBuilder::default()
         .with_title(APP_NAME)
         .with_app_id("rowray")

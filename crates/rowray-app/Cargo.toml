@@ -16,6 +16,7 @@ path = "src/main.rs"
 [dependencies]
 eframe = "0.38.0"
 mimalloc = "0.1.52"
+rowray-core = { version = "0.1.0", path = "../rowray-core" }
 tracing = "0.1.44"
 
 [dev-dependencies]
