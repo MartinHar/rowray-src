@@ -127,7 +127,7 @@
 - [x] App calls the stale temp cleanup at start
 - [ ] ❓ Ask Martin: SIGBUS guard for files truncated while mapped (Braceray DECISIONS 028) — needs `unsafe` signal handling + direct `libc`
 **Acceptance criteria**
-- [x] Every fixture variant is detected correctly or gives a clear message. (`tests/open.rs::every_variant_is_detected_as_its_manifest_says`: all 21 variants match encoding, BOM, delimiter, header and line ending of `variants_manifest.json`; `empty.csv` → "This file is empty.", `binary.csv` → "This file looks like binary data, not CSV text."; converted UTF-16 LE/BE, Windows-1252 and BOM files are byte-identical to `comma_lf.csv`)
+- [x] Every fixture variant is detected correctly or gives a clear message. (`tests/open.rs::every_variant_is_detected_as_its_manifest_says`: all 20 variants match encoding, BOM, delimiter, header and line ending of `variants_manifest.json`; `empty.csv` → "This file is empty.", `binary.csv` → "This file looks like binary data, not CSV text."; converted UTF-16 LE/BE, Windows-1252 and BOM files are byte-identical to `comma_lf.csv`)
 - [x] Source files are never modified. (bytes and modified time compared before/after opening every variant; files opened read-only, mapped read-only)
 **Martin tests by hand**
 - [ ] None (core only). Review the test output.
