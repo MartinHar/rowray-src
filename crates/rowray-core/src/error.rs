@@ -96,6 +96,21 @@ pub enum Error {
         delimiter: u8,
     },
 
+    /// A search with no text.
+    #[error("Type something to search for.")]
+    EmptySearch,
+
+    /// A search pattern that isn't a valid regular expression.
+    #[error("This regular expression isn't valid: {reason}.")]
+    BadRegex {
+        /// What is wrong, in a few words.
+        reason: String,
+    },
+
+    /// A search pattern too large to run.
+    #[error("This search is too large to run. Make the pattern shorter or simpler.")]
+    SearchTooBig,
+
     /// The job was cancelled through its [`CancelToken`](crate::CancelToken).
     #[error("Cancelled.")]
     Cancelled,

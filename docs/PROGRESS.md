@@ -9,9 +9,9 @@
 | Field | Value |
 |---|---|
 | **Current step** | 08 — Search |
-| **Status** | ⬜ Not started |
-| **Current sub-task** | — |
-| **Next action** | Start step 08 (search): read the step file, write the plan |
+| **Status** | 🟦 In progress |
+| **Current sub-task** | Core search engine |
+| **Next action** | Implement `rowray-core::search`, then the app search bar |
 | **Last updated** | 2026-12-04 |
 | **Latest version** | none |
 | **CI on `main`** | ✅ green 2026-12-03 (run 47149808346); manual-only from now on (DECISIONS 005) |
@@ -32,7 +32,7 @@
 | 05 | App shell | V1 | ✅ | 2026-12-04 | 2026-12-04 | `6463bfa` / Martin ✓ 2026-12-04 |
 | 06 | Grid view | V1 | ✅ | 2026-12-04 | 2026-12-04 | `de6d0d2` / Martin ✓ 2026-12-04 |
 | 07 | Selection & status bar totals | V1 | ✅ | 2026-12-04 | 2026-12-04 | `cda54e1` / Martin ✓ 2026-12-04 |
-| 08 | Search | V1 | ⬜ | | | |
+| 08 | Search | V1 | 🟦 | 2026-12-04 | | |
 | 09 | Sort & filter | V1 | ⬜ | | | |
 | 10 | Copy & export | V1 | ⬜ | | | |
 | 11 | Compare engine | V1 | ⬜ | | | |
@@ -218,6 +218,26 @@
 - [x] Try mixed text, blanks, `(50)`, and two currencies. (Martin ✓ 2026-12-04)
 **Quality gates (last run):** 2026-12-04 · fmt ✓ · clippy ✓ · tests (core 52 unit + 7 stats + ignored 1 GB timing; app 22 unit + 8 grid + 9 shell + 5 totals + ignored 1 GB timing; all workspace tests pass) ✓ · deny ✓ · bench `--quick`: index unchanged (1.34 GiB/s vs 1.30), new `stats` baseline in PERF.md · fuzz `number_any_bytes` 2.28 M runs in 3 min, no crash
 **Known limitations:** Column number formats aren't saved across restarts. A selection is lost when columns are moved, hidden or shown. Copying selected cells is step 10 (here only the totals are copied). Ranges added with Cmd/Ctrl-click are kept as a list: thousands of separate clicks would slow the totals' set-up (not the reading). `$` is always read as USD.
+
+### Step 08 — Search
+**Status:** 🟦 · **Started:** 2026-12-04
+**Plan**
+- [x] Core `search`: a query (text, plain / regex, match case, whole word, all columns or one) compiles to one `regex::bytes` matcher per cell (plain text escaped; case-insensitive = Unicode simple case folding; whole word = no letter, digit or `_` right before or after). Invalid regex → a clear one-line message
+- [x] Fast path: plain text without `"` is first looked for in each row's raw bytes; a row with no hit and no quote character is skipped unparsed (its cells are its raw bytes split at delimiters). Rows with a quote (`"ab"cd` reads as `abcd`), any row for a regex, and text with `"` are parsed and checked cell by cell
+- [x] Unit of result = a matching cell (a cell with two hits counts once, like the manifests). Exact count always; the first 1 000 000 matching cells are kept for next / previous, the list and highlights (the rest counted and the limit shown)
+- [x] All cores (`rayon`) over 4096-row chunks in batches, sent in file order as they finish (streaming), progress per chunk, cancel between chunks
+- [ ] App search bar above the grid: field (Cmd/Ctrl+F), Match case / Whole word / Regex toggles, column choice, count ("3 of 51 234"), previous / next, results list toggle, Stop while running. Enter searches (or next if unchanged), Shift+Enter previous, F3 / Shift+F3 anywhere; wraps at the ends
+- [ ] Highlights: matching cells tinted, the current one outlined; a match in a hidden column says so
+- [ ] Results list (virtualised): row, column, the cell text; click jumps
+- [ ] Search history: last 20 searches in the settings, a menu next to the field, "Clear history"
+- [ ] Search waits for the full index (starts by itself when counting ends)
+- [ ] Tests: unit tests of the matcher (modes, words, Unicode, bad regex); counts = manifest needles (case and no case, all columns and the note column); proptest against a slow reference (`csv` crate + naive matching) on random CSV; quotes, line breaks in cells, broken rows; cancel; streaming order; UI tests (type, Enter, F3 / Shift+F3, list click, invalid regex, toggles); ignored 1 GB timing test; bench `search`
+**Acceptance criteria** (copied from the step file)
+- [ ] Counts match fixture manifests.
+- [ ] Full search of the reference file < 3 s and cancellable.
+- [ ] An invalid regex shows a clear message.
+**Martin tests by hand**
+- [ ] Search for a common and a rare value; jump through results.
 
 ## Session log
 <!-- Newest first -->
