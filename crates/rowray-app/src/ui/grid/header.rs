@@ -1,11 +1,16 @@
 //! The header row: column names as stored; drag the right edge to resize (double-click it
-//! to fit), drag a header to move the column, right-click for auto-fit, freeze, hide and
-//! show.
+//! to fit), drag a header to move the column, click it to select the column (Shift and
+//! Cmd/Ctrl as for cells), right-click for auto-fit, freeze, hide, show and the column's
+//! number format.
 
 use eframe::egui::{self, Align2, CursorIcon, FontId, Rect, Role, Sense, pos2, vec2};
 
 use super::{Col, Geometry, PAD, View, fit_width};
+use rowray_core::NumberFormat;
+use rowray_core::stats::detect_formats;
+
 use crate::grid::cell::has_marks;
+use crate::grid::selection::{Kind, Mode, Selection};
 use crate::grid::{ColumnLayout, Columns, GridState};
 use crate::theme;
 
@@ -23,6 +28,12 @@ pub const HIDE: &str = "Hide column";
 pub const SHOW_HIDDEN: &str = "Show hidden column";
 /// Header menu (in [`SHOW_HIDDEN`]): show every column.
 pub const SHOW_ALL: &str = "Show all columns";
+/// Header menu: numbers in the column are detected.
+pub const FORMAT_AUTO: &str = "Numbers: detect";
+/// Header menu: numbers are written `1,234.56`.
+pub const FORMAT_DOT: &str = "Numbers: dot decimal (1,234.56)";
+/// Header menu: numbers are written `1.234,56`.
+pub const FORMAT_COMMA: &str = "Numbers: comma decimal (1.234,56)";
 /// Width of the resize grip at a header's right edge.
 const GRIP: f32 = 6.0;
 
@@ -43,194 +54,234 @@ pub(super) enum HeaderAction {
     Hide(usize),
     Show(usize),
     ShowAll,
+    /// Select the column at a visible position.
+    Select(usize, Mode),
+    /// Number format of a column id (`None`: detect).
+    Format(usize, Option<NumberFormat>),
 }
 
-/// Draws the header; returns what the user did.
-pub(super) fn show(
-    ui: &mut egui::Ui,
-    layout: &ColumnLayout,
-    columns: &Columns,
-    g: &Geometry,
-    cols: &[Col],
-    file_id: u64,
-) -> Option<HeaderAction> {
-    let t = theme::tokens(ui);
-    let rect = g.header;
-    let painter = ui.painter_at(rect);
-    painter.rect_filled(rect, 0.0, t.panel);
-    painter.hline(rect.x_range(), rect.bottom() - 0.5, (1.0, t.line));
-    painter.text(
-        pos2(rect.left() + g.num_w - PAD, rect.center().y),
-        Align2::RIGHT_CENTER,
-        "#",
-        font(),
-        t.muted,
-    );
-    let frozen_clip = Rect::from_min_max(
-        pos2(rect.left() + g.num_w, rect.top()),
-        pos2(g.view_left, rect.bottom()),
-    );
-    let scroll_clip = Rect::from_min_max(pos2(g.view_left, rect.top()), rect.max);
-    let drag_id = egui::Id::unique(("grid-header-drag", file_id));
-    let dragging: Option<usize> = ui.data(|d| d.get_temp(drag_id));
-    let mut action = None;
-    let mut drop_from = None;
-    for c in cols {
-        let clip = if c.frozen { frozen_clip } else { scroll_clip };
-        let cell = Rect::from_min_size(pos2(c.x, rect.top()), vec2(c.w, rect.height()));
-        let name = columns.name(c.id);
-        let r = ui.interact(
-            cell.intersect(clip),
-            egui::Id::unique(("grid-header", file_id, c.id)),
-            Sense::click_and_drag(),
+/// What the header needs to draw.
+pub(super) struct Header<'a, 'v> {
+    pub(super) layout: &'a ColumnLayout,
+    pub(super) columns: &'a Columns,
+    pub(super) g: &'a Geometry,
+    pub(super) cols: &'a [Col],
+    pub(super) view: &'a View<'v>,
+    pub(super) selection: &'a Selection,
+    pub(super) formats: &'a [Option<NumberFormat>],
+}
+
+impl Header<'_, '_> {
+    /// Draws the header; returns what the user did.
+    pub(super) fn show(&self, ui: &mut egui::Ui) -> Option<HeaderAction> {
+        let (columns, g, cols) = (self.columns, self.g, self.cols);
+        let file_id = self.view.file_id;
+        let t = theme::tokens(ui);
+        let rect = g.header;
+        let painter = ui.painter_at(rect);
+        painter.rect_filled(rect, 0.0, t.panel);
+        painter.hline(rect.x_range(), rect.bottom() - 0.5, (1.0, t.line));
+        painter.text(
+            pos2(rect.left() + g.num_w - PAD, rect.center().y),
+            Align2::RIGHT_CENTER,
+            "#",
+            font(),
+            t.muted,
         );
-        r.widget_info(|| egui::WidgetInfo::labeled(Role::ColumnHeader, true, name));
-        if r.hovered() || dragging == Some(c.pos) {
-            painter.with_clip_rect(clip).rect_filled(cell, 0.0, t.hover);
-        }
-        let color = if columns.is_extra(c.id) {
-            t.warn
-        } else {
-            t.text
-        };
-        // A name with line-break or tab marks needs the monospace font (it has them).
-        let name_font = if has_marks(name) {
-            FontId::monospace(13.0)
-        } else {
-            font()
-        };
-        ui.painter_at(cell.shrink2(vec2(PAD, 0.0)).intersect(clip))
-            .text(
-                pos2(cell.left() + PAD, cell.center().y),
-                Align2::LEFT_CENTER,
-                name,
-                name_font,
-                color,
+        let frozen_clip = Rect::from_min_max(
+            pos2(rect.left() + g.num_w, rect.top()),
+            pos2(g.view_left, rect.bottom()),
+        );
+        let scroll_clip = Rect::from_min_max(pos2(g.view_left, rect.top()), rect.max);
+        let drag_id = egui::Id::unique(("grid-header-drag", file_id));
+        let dragging: Option<usize> = ui.data(|d| d.get_temp(drag_id));
+        let mut action = None;
+        let mut drop_from = None;
+        for c in cols {
+            let clip = if c.frozen { frozen_clip } else { scroll_clip };
+            let cell = Rect::from_min_size(pos2(c.x, rect.top()), vec2(c.w, rect.height()));
+            let name = columns.name(c.id);
+            let r = ui.interact(
+                cell.intersect(clip),
+                egui::Id::unique(("grid-header", file_id, c.id)),
+                Sense::click_and_drag(),
             );
-        painter
-            .with_clip_rect(clip)
-            .vline(cell.right() - 0.5, cell.y_range(), (1.0, t.line));
-        let tip = if columns.is_extra(c.id) {
-            format!("{name}: a field only some broken rows have")
-        } else {
-            name.to_owned()
-        };
-        let r = r.on_hover_text(tip);
-        let grip = Rect::from_min_max(
-            pos2(cell.right() - GRIP, cell.top()),
-            pos2(cell.right() + 2.0, cell.bottom()),
-        )
-        .intersect(clip);
-        let gr = ui.interact(
-            grip,
-            egui::Id::unique(("grid-grip", file_id, c.id)),
-            Sense::click_and_drag(),
-        );
-        if gr.hovered() || gr.dragged() {
-            ui.ctx().set_cursor_icon(CursorIcon::ResizeHorizontal);
-        }
-        if gr.double_clicked() {
-            action = Some(HeaderAction::AutoFit(c.id));
-        } else if gr.dragged() {
-            action = Some(HeaderAction::Resize(c.id, c.w + gr.drag_delta().x));
-        }
-        if r.drag_started() && !gr.dragged() {
-            ui.data_mut(|d| d.insert_temp(drag_id, c.pos));
-        }
-        if r.drag_stopped()
-            && let Some(from) = dragging
-        {
-            drop_from = Some(from);
-        }
-        r.context_menu(|ui| {
-            if let Some(a) = menu(ui, layout, columns, c) {
-                action = Some(a);
+            r.widget_info(|| egui::WidgetInfo::labeled(Role::ColumnHeader, true, name));
+            if self.selection.column_selected(c.pos) {
+                painter
+                    .with_clip_rect(clip)
+                    .rect_filled(cell, 0.0, t.selected);
+            } else if r.hovered() || dragging == Some(c.pos) {
+                painter.with_clip_rect(clip).rect_filled(cell, 0.0, t.hover);
             }
-        });
-    }
-    // Moving a column: a line where it will land.
-    let pointer = ui.ctx().pointer_interact_pos();
-    let target = |p: egui::Pos2| {
-        cols.iter()
-            .find(|c| p.x >= c.x && p.x < c.x + c.w)
-            .or_else(|| {
-                if p.x < rect.left() + g.num_w {
-                    cols.first()
-                } else {
-                    cols.last()
+            let color = if columns.is_extra(c.id) {
+                t.warn
+            } else {
+                t.text
+            };
+            // A name with line-break or tab marks needs the monospace font (it has them).
+            let name_font = if has_marks(name) {
+                FontId::monospace(13.0)
+            } else {
+                font()
+            };
+            ui.painter_at(cell.shrink2(vec2(PAD, 0.0)).intersect(clip))
+                .text(
+                    pos2(cell.left() + PAD, cell.center().y),
+                    Align2::LEFT_CENTER,
+                    name,
+                    name_font,
+                    color,
+                );
+            painter
+                .with_clip_rect(clip)
+                .vline(cell.right() - 0.5, cell.y_range(), (1.0, t.line));
+            let tip = if columns.is_extra(c.id) {
+                format!("{name}: a field only some broken rows have")
+            } else {
+                name.to_owned()
+            };
+            let r = r.on_hover_text(tip);
+            let grip = Rect::from_min_max(
+                pos2(cell.right() - GRIP, cell.top()),
+                pos2(cell.right() + 2.0, cell.bottom()),
+            )
+            .intersect(clip);
+            let gr = ui.interact(
+                grip,
+                egui::Id::unique(("grid-grip", file_id, c.id)),
+                Sense::click_and_drag(),
+            );
+            if gr.hovered() || gr.dragged() {
+                ui.ctx().set_cursor_icon(CursorIcon::ResizeHorizontal);
+            }
+            if gr.double_clicked() {
+                action = Some(HeaderAction::AutoFit(c.id));
+            } else if gr.dragged() {
+                action = Some(HeaderAction::Resize(c.id, c.w + gr.drag_delta().x));
+            }
+            if r.clicked() {
+                let m = ui.input(|i| i.modifiers);
+                action = Some(HeaderAction::Select(
+                    c.pos,
+                    Mode::from_modifiers(m.shift, m.command),
+                ));
+            }
+            if r.drag_started() && !gr.dragged() {
+                ui.data_mut(|d| d.insert_temp(drag_id, c.pos));
+            }
+            if r.drag_stopped()
+                && let Some(from) = dragging
+            {
+                drop_from = Some(from);
+            }
+            r.context_menu(|ui| {
+                if let Some(a) = self.menu(ui, c) {
+                    action = Some(a);
                 }
-            })
-            .map(|c| (c.pos, c.x))
-    };
-    if dragging.is_some()
-        && ui.input(|i| i.pointer.primary_down())
-        && let Some((_, x)) = pointer.and_then(target)
-    {
-        ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
-        painter.vline(x, rect.y_range(), (2.0, t.accent));
-    }
-    if let Some(from) = drop_from {
-        ui.data_mut(|d| d.remove::<usize>(drag_id));
-        if let Some((to, _)) = pointer.and_then(target)
-            && to != from
-        {
-            action = Some(HeaderAction::Move(from, to));
+            });
         }
-    } else if dragging.is_some() && !ui.input(|i| i.pointer.primary_down()) {
-        ui.data_mut(|d| d.remove::<usize>(drag_id));
-    }
-    action
-}
-
-fn menu(
-    ui: &mut egui::Ui,
-    layout: &ColumnLayout,
-    columns: &Columns,
-    c: &Col,
-) -> Option<HeaderAction> {
-    let mut action = None;
-    ui.label(egui::RichText::new(columns.name(c.id)).strong());
-    ui.separator();
-    if ui.button(AUTO_FIT).clicked() {
-        action = Some(HeaderAction::AutoFit(c.id));
-    }
-    if ui.button(AUTO_FIT_ALL).clicked() {
-        action = Some(HeaderAction::AutoFitAll);
-    }
-    ui.separator();
-    let last = layout.visible().len().saturating_sub(1);
-    if c.pos < last && ui.button(FREEZE).clicked() {
-        action = Some(HeaderAction::Freeze(c.pos));
-    }
-    if layout.frozen() > 0 && ui.button(UNFREEZE).clicked() {
-        action = Some(HeaderAction::Unfreeze);
-    }
-    ui.separator();
-    if ui.add_enabled(last > 0, egui::Button::new(HIDE)).clicked() {
-        action = Some(HeaderAction::Hide(c.id));
-    }
-    let hidden = layout.hidden();
-    if !hidden.is_empty() {
-        ui.menu_button(SHOW_HIDDEN, |ui| {
-            egui::ScrollArea::vertical()
-                .max_height(320.0)
-                .show(ui, |ui| {
-                    for id in &hidden {
-                        if ui.button(columns.name(*id)).clicked() {
-                            action = Some(HeaderAction::Show(*id));
-                        }
+        // Moving a column: a line where it will land.
+        let pointer = ui.ctx().pointer_interact_pos();
+        let target = |p: egui::Pos2| {
+            cols.iter()
+                .find(|c| p.x >= c.x && p.x < c.x + c.w)
+                .or_else(|| {
+                    if p.x < rect.left() + g.num_w {
+                        cols.first()
+                    } else {
+                        cols.last()
                     }
-                });
-            ui.separator();
-            if ui.button(SHOW_ALL).clicked() {
-                action = Some(HeaderAction::ShowAll);
+                })
+                .map(|c| (c.pos, c.x))
+        };
+        if dragging.is_some()
+            && ui.input(|i| i.pointer.primary_down())
+            && let Some((_, x)) = pointer.and_then(target)
+        {
+            ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
+            painter.vline(x, rect.y_range(), (2.0, t.accent));
+        }
+        if let Some(from) = drop_from {
+            ui.data_mut(|d| d.remove::<usize>(drag_id));
+            if let Some((to, _)) = pointer.and_then(target)
+                && to != from
+            {
+                action = Some(HeaderAction::Move(from, to));
             }
-        });
+        } else if dragging.is_some() && !ui.input(|i| i.pointer.primary_down()) {
+            ui.data_mut(|d| d.remove::<usize>(drag_id));
+        }
+        action
     }
-    if action.is_some() {
-        ui.close();
+
+    fn menu(&self, ui: &mut egui::Ui, c: &Col) -> Option<HeaderAction> {
+        let (layout, columns) = (self.layout, self.columns);
+        let mut action = None;
+        ui.label(egui::RichText::new(columns.name(c.id)).strong());
+        ui.separator();
+        if ui.button(AUTO_FIT).clicked() {
+            action = Some(HeaderAction::AutoFit(c.id));
+        }
+        if ui.button(AUTO_FIT_ALL).clicked() {
+            action = Some(HeaderAction::AutoFitAll);
+        }
+        ui.separator();
+        let last = layout.visible().len().saturating_sub(1);
+        if c.pos < last && ui.button(FREEZE).clicked() {
+            action = Some(HeaderAction::Freeze(c.pos));
+        }
+        if layout.frozen() > 0 && ui.button(UNFREEZE).clicked() {
+            action = Some(HeaderAction::Unfreeze);
+        }
+        ui.separator();
+        if ui.add_enabled(last > 0, egui::Button::new(HIDE)).clicked() {
+            action = Some(HeaderAction::Hide(c.id));
+        }
+        let hidden = layout.hidden();
+        if !hidden.is_empty() {
+            ui.menu_button(SHOW_HIDDEN, |ui| {
+                egui::ScrollArea::vertical()
+                    .max_height(320.0)
+                    .show(ui, |ui| {
+                        for id in &hidden {
+                            if ui.button(columns.name(*id)).clicked() {
+                                action = Some(HeaderAction::Show(*id));
+                            }
+                        }
+                    });
+                ui.separator();
+                if ui.button(SHOW_ALL).clicked() {
+                    action = Some(HeaderAction::ShowAll);
+                }
+            });
+        }
+        ui.separator();
+        let chosen = self.formats.get(c.id).copied().flatten();
+        // Detected from the first rows: about 200 rows, only while the menu is open.
+        let detected = detect_formats(self.view.source, self.view.index, &[c.id])
+            .first()
+            .copied()
+            .unwrap_or_default();
+        let auto = ui
+            .radio(chosen.is_none(), FORMAT_AUTO)
+            .on_hover_text(format!("Detected: {}", detected.describe()));
+        if auto.clicked() {
+            action = Some(HeaderAction::Format(c.id, None));
+        }
+        for (f, label) in [
+            (NumberFormat::Dot, FORMAT_DOT),
+            (NumberFormat::Comma, FORMAT_COMMA),
+        ] {
+            if ui.radio(chosen == Some(f), label).clicked() {
+                action = Some(HeaderAction::Format(c.id, Some(f)));
+            }
+        }
+        if action.is_some() {
+            ui.close();
+        }
+        action
     }
-    action
 }
 
 /// Applies a header action. Fits measure the rows on screen (`first`, `count`).
@@ -262,20 +313,34 @@ pub(super) fn apply(
         HeaderAction::Move(from, to) => {
             grid.layout.move_visible(from, to);
             grid.cursor = None;
+            grid.selection.clear();
+        }
+        HeaderAction::Select(pos, mode) => {
+            let row = grid.cursor.map_or(first, |(r, _)| r);
+            grid.selection.click(Kind::Column, row, pos, mode);
+            grid.cursor = Some((row, pos));
+        }
+        HeaderAction::Format(id, f) => {
+            if let Some(slot) = grid.formats.get_mut(id) {
+                *slot = f;
+            }
         }
         HeaderAction::Freeze(pos) => grid.layout.set_frozen(pos + 1),
         HeaderAction::Unfreeze => grid.layout.set_frozen(0),
         HeaderAction::Hide(id) => {
             grid.layout.set_hidden(id, true);
             grid.cursor = None;
+            grid.selection.clear();
         }
         HeaderAction::Show(id) => {
             grid.layout.set_hidden(id, false);
             grid.cursor = None;
+            grid.selection.clear();
         }
         HeaderAction::ShowAll => {
             grid.layout.show_all();
             grid.cursor = None;
+            grid.selection.clear();
         }
     }
 }

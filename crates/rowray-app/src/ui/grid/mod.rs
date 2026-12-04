@@ -11,18 +11,26 @@ mod rows;
 
 use rows::Paint;
 mod scrollbar;
+mod skipped;
 mod strip;
+
+use std::sync::Arc;
 
 use eframe::egui::{self, FontId, Rect, Role, Sense, pos2, vec2};
 use rowray_core::{CsvSource, Record, RowIndex};
 
 use crate::grid::cell::grid_text;
+use crate::grid::selection::{Kind, Mode};
 use crate::grid::{ColumnLayout, Columns, DrawStats, GridState};
 use crate::theme;
 use crate::ui::format_count;
 
 pub use detail::{DETAIL_EMPTY, DETAIL_MAX_BYTES};
-pub use header::{AUTO_FIT, AUTO_FIT_ALL, FREEZE, HIDE, SHOW_ALL, SHOW_HIDDEN, UNFREEZE};
+pub use header::{
+    AUTO_FIT, AUTO_FIT_ALL, FORMAT_AUTO, FORMAT_COMMA, FORMAT_DOT, FREEZE, HIDE, SHOW_ALL,
+    SHOW_HIDDEN, UNFREEZE,
+};
+pub use skipped::SKIPPED_TITLE;
 pub use strip::{DETAILS_LABEL, GOTO_HINT, GOTO_LABEL, NEXT_BROKEN, SHOW_ALL_COLUMNS};
 
 /// Height of a row and of the header.
@@ -49,6 +57,8 @@ pub struct View<'a> {
     pub file_id: u64,
     /// The full index isn't ready yet.
     pub counting: bool,
+    /// The file and its full index, shared with workers (once fully indexed).
+    pub shared: Option<(&'a Arc<CsvSource>, &'a Arc<RowIndex>)>,
 }
 
 /// A visible column on screen.
@@ -84,6 +94,28 @@ pub fn show(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
             .show(ui, |ui| detail::show(ui, grid, view));
     }
     table(ui, grid, view);
+    update_totals(ui.ctx(), grid, view);
+    skipped::window(ui.ctx(), grid, view);
+}
+
+/// Brings the totals of the selection up to date (from two selected cells on).
+fn update_totals(ctx: &egui::Context, grid: &mut GridState, view: &View<'_>) {
+    let total = view.index.row_count();
+    let several = grid
+        .selection
+        .has_several_cells(total, grid.layout.visible().len());
+    if !several {
+        grid.totals.clear();
+        grid.skipped_open = false;
+        return;
+    }
+    let Some((source, index)) = view.shared else {
+        grid.totals.wait();
+        return;
+    };
+    let blocks = grid.selection.blocks(grid.layout.visible(), total);
+    grid.totals
+        .update(ctx, source, index, blocks, &grid.formats);
 }
 
 /// Geometry of one frame.
@@ -198,11 +230,18 @@ fn table(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
     let layout = grid.layout.clone();
     let cols = on_screen(&layout, &g, grid.scroll_x);
     let cursor = grid.cursor;
+    let selection = grid.selection.clone();
     let record = grid.record_cells;
     let hover = response.hover_pos();
-    let press = (response.clicked() || response.drag_started())
-        .then(|| response.interact_pointer_pos())
-        .flatten();
+    // A click selects on release; a drag from where the button went down.
+    let press = if response.drag_started() {
+        ui.input(|i| i.pointer.press_origin())
+    } else if response.clicked() {
+        response.interact_pointer_pos()
+    } else {
+        None
+    };
+    let mods = ui.input(|i| i.modifiers);
     let double = response.double_clicked();
 
     let rows = grid.read_rows(view.source, view.index, first, count);
@@ -213,6 +252,7 @@ fn table(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
         char_w,
         g: &g,
         view,
+        selection: &selection,
     };
     let out = paint.rows(rows, first, offset, &cols, cursor, hover, record);
     let fit = (!layout.is_fitted() && !rows.is_empty())
@@ -236,18 +276,36 @@ fn table(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
     if let Some(p) = press
         && let Some((row, pos)) = cell_at(p, &g, first, offset, &cols, total)
     {
-        let pos = if p.x < g.body.left() + g.num_w {
+        let on_numbers = p.x < g.body.left() + g.num_w;
+        let pos = if on_numbers {
             cursor.map_or(0, |(_, c)| c)
         } else {
             pos
-        };
-        grid.cursor = Some((row, pos.min(n_visible.saturating_sub(1))));
+        }
+        .min(n_visible.saturating_sub(1));
+        let kind = if on_numbers { Kind::Row } else { Kind::Cell };
+        let mode = Mode::from_modifiers(mods.shift, mods.command);
+        grid.selection.click(kind, row, pos, mode);
+        grid.cursor = Some((row, pos));
+        grid.selecting = response.drag_started();
         if double {
             grid.detail_open = true;
         }
     }
+    if grid.selecting {
+        drag_select(ui, grid, &response, &g, first, offset, &cols, total);
+    }
 
-    let action = header::show(ui, &layout, &columns, &g, &cols, view.file_id);
+    let header = header::Header {
+        layout: &layout,
+        columns: &columns,
+        g: &g,
+        cols: &cols,
+        view,
+        selection: &selection,
+        formats: &grid.formats,
+    };
+    let action = header.show(ui);
     if let Some(action) = action {
         header::apply(ui, grid, view, &columns, action, first, count, char_w);
     }
@@ -264,6 +322,48 @@ fn table(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
             rect.top()..=g.body.bottom(),
             (2.0, t.line),
         );
+    }
+}
+
+/// Stretches the selection while the button is held; past the top or bottom edge the
+/// grid scrolls a row per frame.
+#[allow(clippy::too_many_arguments)]
+fn drag_select(
+    ui: &egui::Ui,
+    grid: &mut GridState,
+    response: &egui::Response,
+    g: &Geometry,
+    first: u64,
+    offset: f32,
+    cols: &[Col],
+    total: u64,
+) {
+    if !response.dragged() {
+        grid.selecting = false;
+        return;
+    }
+    let Some(p) = response.interact_pointer_pos() else {
+        return;
+    };
+    if p.y < g.body.top() {
+        grid.scroll = (grid.scroll - 1.0).max(0.0);
+        ui.ctx().request_repaint();
+    } else if p.y > g.body.bottom() {
+        grid.scroll += 1.0;
+        ui.ctx().request_repaint();
+    }
+    let inside = pos2(
+        p.x.clamp(g.body.left() + 1.0, g.body.right() - 1.0),
+        p.y.clamp(g.body.top() + 1.0, g.body.bottom() - 1.0),
+    );
+    if let Some((row, pos)) = cell_at(inside, g, first, offset, cols, total) {
+        grid.selection.drag_to(row, pos);
+        let pos = if inside.x < g.body.left() + g.num_w {
+            grid.cursor.map_or(pos, |(_, c)| c)
+        } else {
+            pos
+        };
+        grid.cursor = Some((row, pos));
     }
 }
 

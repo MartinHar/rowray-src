@@ -53,9 +53,9 @@ pub(super) fn draw(ui: &mut egui::Ui, app: &mut RowrayApp, actions: &mut Vec<Act
     let OpenFile {
         state, grid, id, ..
     } = file;
-    let (source, index, counting) = match &*state {
-        FileState::Indexing { source, first } => (source, first, true),
-        FileState::Ready { source, index, .. } => (source, &**index, false),
+    let (source, index, shared) = match &*state {
+        FileState::Indexing { source, first } => (source, first, None),
+        FileState::Ready { source, index, .. } => (source, &**index, Some((source, index))),
         _ => return,
     };
     warnings(ui, source);
@@ -63,7 +63,8 @@ pub(super) fn draw(ui: &mut egui::Ui, app: &mut RowrayApp, actions: &mut Vec<Act
         source,
         index,
         file_id: *id,
-        counting,
+        counting: shared.is_none(),
+        shared,
     };
     grid::show(ui, grid, &view);
 }

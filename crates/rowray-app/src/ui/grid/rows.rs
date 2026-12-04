@@ -7,6 +7,7 @@ use rowray_core::Record;
 
 use super::{Col, Geometry, PAD, ROW_HEIGHT, TOOLTIP_BYTES, View};
 use crate::grid::cell::{detail_text, grid_text};
+use crate::grid::selection::Selection;
 use crate::grid::{DrawnCell, ROW_CUT_MARK, broken_row, row_is_cut};
 use crate::theme;
 use crate::ui::format_count;
@@ -25,6 +26,7 @@ pub(super) struct Paint<'a, 'u> {
     pub(super) char_w: f32,
     pub(super) g: &'a Geometry,
     pub(super) view: &'a View<'a>,
+    pub(super) selection: &'a Selection,
 }
 
 impl Paint<'_, '_> {
@@ -60,7 +62,9 @@ impl Paint<'_, '_> {
                 painter.rect_filled(row_rect, 0.0, t.panel);
             }
             let num_rect = Rect::from_min_size(row_rect.min, vec2(g.num_w, ROW_HEIGHT));
-            if cursor.is_some_and(|(r, _)| r == row) {
+            if self.selection.row_selected(row) {
+                painter.rect_filled(num_rect, 0.0, t.accent.gamma_multiply(0.35));
+            } else if cursor.is_some_and(|(r, _)| r == row) {
                 painter.rect_filled(num_rect, 0.0, t.selected);
             }
             if broken.is_some() {
@@ -97,6 +101,9 @@ impl Paint<'_, '_> {
                 let text_painter =
                     painter.with_clip_rect(cell_rect.shrink2(vec2(PAD, 0.0)).intersect(clip));
                 let at = pos2(cell_rect.left() + PAD, cell_rect.center().y);
+                if self.selection.contains(row, c.pos) {
+                    cell_painter.rect_filled(cell_rect, 0.0, t.selected);
+                }
                 match rec.get(c.id) {
                     Some(field) => {
                         let max = ((c.w - 2.0 * PAD) / self.char_w).max(0.0) as usize + 1;
@@ -113,6 +120,7 @@ impl Paint<'_, '_> {
                                 column: c.id,
                                 text: shown.text.clone(),
                                 x: c.x,
+                                y: top,
                             });
                         }
                         text_painter.text(

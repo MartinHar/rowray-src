@@ -25,6 +25,7 @@ pub use index::{BrokenKind, BrokenRecord, RowIndex};
 pub use job::{CancelToken, Progress};
 pub use number::{Currency, Number, NumberFormat, Reading, read_number};
 pub use record::{FieldParser, FieldStream, Record, STREAM_FIELD_BYTES};
+pub use rust_decimal::Decimal;
 pub use source::{CsvSource, FileChange, LARGE_FILE_BYTES, OpenOptions, Warning};
 pub use stats::{CellBlock, CellRef, Totals, compute_totals};
 pub use temp::{cleanup_stale_in, cleanup_stale_temp_files};

@@ -2,10 +2,12 @@
 //!
 //! Arrows move one cell; Page Up / Down one screen; Home / End to the first / last column;
 //! Cmd/Ctrl+Home / End (and Cmd+↑ / ↓ on macOS) to the first / last row; Space shows or
-//! hides the cell details; Cmd/Ctrl+G opens Go to row.
+//! hides the cell details; Cmd/Ctrl+G opens Go to row. With Shift the moves stretch the
+//! selection; Cmd/Ctrl+A selects everything; Esc selects only the cursor's cell.
 
 use eframe::egui::{self, Key, Modifiers};
 
+use crate::grid::selection::{Kind, Mode};
 use crate::grid::{GoTo, GridState};
 
 /// The grid takes keys when no text field has them and no menu is open.
@@ -31,9 +33,12 @@ pub(super) fn keyboard(
     total: u64,
     cols: usize,
 ) {
-    let mut moves: Vec<Move> = Vec::new();
+    // (move, stretch the selection)
+    let mut moves: Vec<(Move, bool)> = Vec::new();
     let mut toggle_detail = false;
     let mut goto = false;
+    let mut all = false;
+    let mut escape = false;
     ctx.input_mut(|i| {
         let page = i64::try_from(page).unwrap_or(1);
         let plain: [(Key, Move); 8] = [
@@ -54,18 +59,32 @@ pub(super) fn keyboard(
         ];
         // Command keys first, so Cmd+↑ isn't taken as a plain ↑.
         for (key, m) in command {
+            while i.consume_key(Modifiers::COMMAND | Modifiers::SHIFT, key) {
+                moves.push((m, true));
+            }
             while i.consume_key(Modifiers::COMMAND, key) {
-                moves.push(m);
+                moves.push((m, false));
             }
         }
         for (key, m) in plain {
+            while i.consume_key(Modifiers::SHIFT, key) {
+                moves.push((m, true));
+            }
             while i.consume_key(Modifiers::NONE, key) {
-                moves.push(m);
+                moves.push((m, false));
             }
         }
         toggle_detail = i.consume_key(Modifiers::NONE, Key::Space);
         goto = i.consume_key(Modifiers::COMMAND, Key::G);
+        all = i.consume_key(Modifiers::COMMAND, Key::A);
+        escape = i.consume_key(Modifiers::NONE, Key::Escape);
     });
+    if all {
+        grid.selection.select_all();
+    }
+    if escape && let Some((r, c)) = grid.cursor {
+        grid.selection.click(Kind::Cell, r, c, Mode::Replace);
+    }
     if toggle_detail {
         grid.detail_open = !grid.detail_open;
     }
@@ -80,7 +99,7 @@ pub(super) fn keyboard(
     }
     let last_row = total - 1;
     let last_col = cols - 1;
-    for m in moves {
+    for (m, stretch) in moves {
         let (r, c) = grid
             .cursor
             .unwrap_or((grid.scroll.floor().max(0.0) as u64, 0));
@@ -93,6 +112,14 @@ pub(super) fn keyboard(
             Move::FirstCol => (r, 0),
             Move::LastCol => (r, last_col),
         };
+        if stretch {
+            if grid.selection.is_empty() {
+                grid.selection.click(Kind::Cell, r, c, Mode::Replace);
+            }
+            grid.selection.click(Kind::Cell, nr, nc, Mode::Extend);
+        } else {
+            grid.selection.click(Kind::Cell, nr, nc, Mode::Replace);
+        }
         grid.cursor = Some((nr, nc));
         grid.scroll_to = Some(nr);
         grid.scroll_to_col = Some(nc);

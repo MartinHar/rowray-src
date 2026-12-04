@@ -5,12 +5,16 @@
 
 pub mod cell;
 pub mod layout;
+pub mod selection;
+pub mod totals;
 
 use std::sync::Arc;
 
-use rowray_core::{BrokenRecord, CsvSource, FieldParser, Record, RowIndex};
+use rowray_core::{BrokenRecord, CsvSource, FieldParser, NumberFormat, Record, RowIndex};
 
 pub use layout::ColumnLayout;
+pub use selection::Selection;
+pub use totals::{TotalsJob, TotalsStatus};
 
 /// Bytes of one row parsed for the grid. A longer row (one huge cell, or an unclosed
 /// quote that runs to the end of the file) shows its first part; the cells past it show
@@ -128,6 +132,8 @@ pub struct DrawnCell {
     pub text: String,
     /// Left edge on screen.
     pub x: f32,
+    /// Top edge on screen.
+    pub y: f32,
 }
 
 /// One file's grid.
@@ -148,6 +154,16 @@ pub struct GridState {
     pub scroll_to: Option<u64>,
     /// Bring this visible column position into view on the next frame.
     pub scroll_to_col: Option<usize>,
+    /// The selected cells.
+    pub selection: Selection,
+    /// A drag that selects is under way.
+    pub selecting: bool,
+    /// Number format chosen per column id (`None`: detected).
+    pub formats: Vec<Option<NumberFormat>>,
+    /// Totals of the selection.
+    pub totals: TotalsJob,
+    /// The list of skipped cells is shown.
+    pub skipped_open: bool,
     /// The cell detail pane is shown.
     pub detail_open: bool,
     /// The Go to row field, while shown.
@@ -172,6 +188,7 @@ impl GridState {
         }
         let columns = Columns::new(source, index);
         self.layout.ensure_len(columns.len());
+        self.formats.resize(columns.len(), None);
         self.columns = Some(Arc::new(columns));
         self.columns_of = of;
         let total = index.row_count();

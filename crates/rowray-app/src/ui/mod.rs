@@ -16,6 +16,7 @@ use crate::theme;
 
 pub use body::{CANCEL_LABEL, EMPTY_HINT, RELOAD_LABEL};
 pub use sidebar::{OPEN_FILES_HEADING, RECENT_HEADING};
+pub use status::{MIXED_CURRENCIES, SKIPPED_LABEL, SUM_LABEL, TOTALS_CANCEL};
 pub use toolbar::OPEN_LABEL;
 
 /// Draws the whole window.
@@ -109,7 +110,21 @@ pub fn format_bytes(bytes: u64) -> String {
 
 /// `5111750` → `5 111 750` (thin, unambiguous grouping in any locale).
 pub fn format_count(n: u64) -> String {
-    let digits = n.to_string();
+    group_digits(&n.to_string())
+}
+
+/// A decimal with its whole part grouped like [`format_count`]; the decimals are shown
+/// exactly (`-1234567.50` → `-1 234 567.50`).
+pub fn format_decimal(d: &rowray_core::Decimal) -> String {
+    let s = d.to_string();
+    let (sign, rest) = s.strip_prefix('-').map_or(("", s.as_str()), |r| ("-", r));
+    match rest.split_once('.') {
+        Some((int, frac)) => format!("{sign}{}.{frac}", group_digits(int)),
+        None => format!("{sign}{}", group_digits(rest)),
+    }
+}
+
+fn group_digits(digits: &str) -> String {
     let mut out = String::with_capacity(digits.len() + digits.len() / 3);
     for (i, c) in digits.chars().enumerate() {
         if i > 0 && (digits.len() - i).is_multiple_of(3) {
@@ -146,5 +161,9 @@ mod tests {
         assert_eq!(format_count(999), "999");
         assert_eq!(format_count(5_111_750), "5\u{202f}111\u{202f}750");
         assert_eq!(delimiter_name(b'\t'), "Tab");
+        let d = |s: &str| format_decimal(&s.parse().unwrap());
+        assert_eq!(d("-1234567.50"), "-1\u{202f}234\u{202f}567.50");
+        assert_eq!(d("999"), "999");
+        assert_eq!(d("0.000001"), "0.000001");
     }
 }

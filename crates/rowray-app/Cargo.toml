@@ -24,6 +24,7 @@ tracing = "0.1.44"
 
 [dev-dependencies]
 egui_kittest = "0.38.0"
+gen-fixtures = { path = "../../tools/fixtures" }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6.5"
