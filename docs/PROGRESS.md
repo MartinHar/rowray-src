@@ -8,10 +8,10 @@
 ## Current status
 | Field | Value |
 |---|---|
-| **Current step** | 04 — CSV parser & row index |
-| **Status** | 🧪 Waiting for Martin's check |
-| **Current sub-task** | — |
-| **Next action** | Martin checks the numbers in PERF.md; then step 04 done → step 05 |
+| **Current step** | 05 — App shell |
+| **Status** | 🟦 In progress |
+| **Current sub-task** | plan |
+| **Next action** | write step 05 plan, then implement |
 | **Last updated** | 2026-12-04 |
 | **Latest version** | none |
 | **CI on `main`** | ✅ green 2026-12-03 (run 47149808346); manual-only from now on (DECISIONS 005) |
@@ -27,8 +27,8 @@
 | 01 | Project setup & CI | V1 | ✅ | 2026-12-03 | 2026-12-03 | `04d7c00` / Martin ✓ 2026-12-03 |
 | 02 | Test data generator | V1 | ✅ | 2026-12-04 | 2026-12-04 | `3ae2369` / Martin ✓ 2026-12-04 |
 | 03 | File loading & detection | V1 | ✅ | 2026-12-04 | 2026-12-04 | `2440771` / Martin ✓ 2026-12-04 |
-| 04 | CSV parser & row index | V1 | 🧪 | 2026-12-04 | | |
-| 05 | App shell | V1 | ⬜ | | | |
+| 04 | CSV parser & row index | V1 | ✅ | 2026-12-04 | 2026-12-04 | `6551f7f` / Martin ✓ 2026-12-04 |
+| 05 | App shell | V1 | 🟦 | 2026-12-04 | | |
 | 06 | Grid view | V1 | ⬜ | | | |
 | 07 | Selection & status bar totals | V1 | ⬜ | | | |
 | 08 | Search | V1 | ⬜ | | | |
@@ -44,7 +44,7 @@
 | 18 | Masking in reports | V2 | ⬜ | | | |
 | 19 | Command line (optional) | Last | ⬜ | | | |
 
-**V1:** 3 / 15 · **V2:** 0 / 3 · **Optional:** 0 / 1
+**V1:** 4 / 15 · **V2:** 0 / 3 · **Optional:** 0 / 1
 
 ## Performance targets tracker
 | Action | Target | Measured | Date | Machine |
@@ -135,7 +135,7 @@
 **Known limitations:** More than 256 mappings open at once are not guarded (logged). Non-UTF-8 files take ≈ 2.5 s per GB to convert before the first rows show (with progress). UTF-8 validity is sampled, not proven (DECISIONS 008). Windows-only behaviour (file locks, temp removal) is untested until a manual CI run.
 
 ### Step 04 — CSV parser & row index
-**Status:** 🧪 · **Started:** 2026-12-04
+**Status:** ✅ · **Started:** 2026-12-04 · **Finished:** 2026-12-04
 **Plan**
 - [x] `index`: one pass over the bytes with the same rules as `csv-core` (quotes only special at a field start, `""` inside quotes, `\r`, `\n`, `\r\n` end a record, blank lines skipped). `Vec<u64>` of record starts; `memchr` jumps through quoted text
 - [x] Broken records flagged, never dropped: too many / too few fields (against the header, or the most common count of the first 100 records without a header) and unterminated quote, with the 1-based line where the record starts
@@ -149,12 +149,15 @@
 - [x] Reference file indexed in < 10 s; first rows available in < 1 s. (release, M3 Pro: full index 0.8 s warm, 1.2–3.2 s on first touch; first 1000 rows indexed and parsed in 0.9–4 ms; 5 111 750 rows, none broken, as the manifest says)
 - [x] Results recorded in PERF.md.
 **Martin tests by hand**
-- [ ] None (core only). Check the numbers in PERF.md. (Optional: `cargo test --release -p rowray-core --test index -- --ignored --nocapture` prints the 1 GB timings on your Mac.)
+- [x] None (core only). Check the numbers in PERF.md. (Martin confirmed 2026-12-04: all good) (Optional: `cargo test --release -p rowray-core --test index -- --ignored --nocapture` prints the 1 GB timings on your Mac.)
 **Quality gates (last run):** 2026-12-04 · fmt ✓ · clippy ✓ · tests (core 65 + 3 ignored timing tests, workspace all pass) ✓ · deny ✓ · bench `--quick` ✓ (first run, baseline in PERF.md) · fuzz `index_any_bytes` 1.07 M runs ✓
 **Known limitations:** No row cache yet (one screen parses in ≈ 9 µs; a cache can come with the grid in step 06 if needed). Line numbers are stored only for broken rows. A single record longer than 4 MiB is scanned without a cancel check in between (still ≈ 1 GB/s).
 
 ## Session log
 <!-- Newest first -->
+### 2026-12-04 · Step 04 (done)
+**Martin's check:** PERF.md numbers fine ✓. Step 04 done.
+**Next:** step 05 — app shell.
 ### 2026-12-04 · Step 04 (implementation)
 **Done:** `index` (scanner + `RowIndex`, prefix index, broken records with lines), `record` (`FieldParser`, reusable `Record`), `Error::BadDelimiter`; oracle + proptest tests; `criterion` bench; fuzz target `index_any_bytes`. DECISIONS 011.
 **Tests:** all four gates pass. 1 GB: full index 0.8–3.2 s (page cache dependent), first 1000 rows 1–4 ms. Bench: 1.30 GiB/s, one screen parsed in 8.9 µs. Fuzz 1.07 M runs clean. Tried read-ahead hints (`madvise` sequential / will-need): no reliable gain, not kept.
