@@ -2,12 +2,21 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use eframe::egui;
-use rowray_app::{APP_NAME, MIN_WINDOW_SIZE, RowrayApp};
+use std::path::PathBuf;
+
+use rowray_app::{APP_NAME, AppConfig, MIN_WINDOW_SIZE, RowrayApp};
 
 #[global_allocator]
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 fn main() -> eframe::Result {
+    // `rowray [file…]`: every argument that isn't a flag is opened. macOS sends Finder's
+    // "Open With" as an Apple Event instead (see `open_requests`).
+    let files: Vec<PathBuf> = std::env::args_os()
+        .skip(1)
+        .filter(|a| !a.to_string_lossy().starts_with("--"))
+        .map(PathBuf::from)
+        .collect();
     // Converted copies left by a Rowray that crashed or was killed. Off the UI thread; a
     // failure only means the files stay until the next start.
     let _ = std::thread::Builder::new()
@@ -31,6 +40,6 @@ fn main() -> eframe::Result {
     eframe::run_native(
         APP_NAME,
         options,
-        Box::new(|_cc| Ok(Box::new(RowrayApp::new()))),
+        Box::new(move |_cc| Ok(Box::new(RowrayApp::new(AppConfig::with_files(files))))),
     )
 }

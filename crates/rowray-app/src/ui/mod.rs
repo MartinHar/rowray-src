@@ -1,0 +1,148 @@
+//! Drawing: toolbar, sidebar, status bar and the centre. Widgets push [`Action`]s; the app
+//! applies them after the frame.
+
+mod body;
+mod sidebar;
+mod status;
+mod toolbar;
+
+use eframe::egui;
+
+use crate::app::{Action, RowrayApp};
+use crate::settings::SIDEBAR_WIDTH;
+use crate::theme;
+
+pub use body::{CANCEL_LABEL, EMPTY_HINT, RELOAD_LABEL};
+pub use sidebar::{OPEN_FILES_HEADING, RECENT_HEADING};
+pub use toolbar::OPEN_LABEL;
+
+/// Draws the whole window.
+pub fn draw(ui: &mut egui::Ui, app: &mut RowrayApp, actions: &mut Vec<Action>) {
+    let t = theme::tokens(ui);
+    let bar = egui::Frame::new()
+        .fill(t.panel)
+        .inner_margin(egui::Margin::symmetric(10, 6));
+    egui::Panel::top("toolbar")
+        .frame(bar)
+        .show(ui, |ui| toolbar::draw(ui, app, actions));
+    egui::Panel::bottom("status")
+        .frame(bar)
+        .show(ui, |ui| status::draw(ui, app));
+    if app.settings.sidebar_visible {
+        let panel = egui::Panel::left("sidebar")
+            .resizable(true)
+            .default_size(app.settings.sidebar_width)
+            .size_range(SIDEBAR_WIDTH)
+            .frame(
+                egui::Frame::new()
+                    .fill(t.panel)
+                    .inner_margin(egui::Margin::symmetric(8, 10)),
+            )
+            .show(ui, |ui| sidebar::draw(ui, app, actions));
+        let width = panel.response.rect.width().round();
+        let dragging = ui.input(|i| i.pointer.any_down());
+        if !dragging && (width - app.settings.sidebar_width).abs() >= 1.0 {
+            app.settings.sidebar_width = width;
+            app.store().save(&app.settings);
+        }
+    }
+    egui::CentralPanel::default()
+        .frame(egui::Frame::new().fill(t.bg).inner_margin(16))
+        .show(ui, |ui| body::draw(ui, app, actions));
+    drop_overlay(ui);
+}
+
+/// Dims the window while files are dragged over it.
+fn drop_overlay(ui: &egui::Ui) {
+    let hovering = ui.input(|i| !i.raw.hovered_files.is_empty());
+    if !hovering {
+        return;
+    }
+    let t = theme::tokens(ui);
+    let rect = ui.ctx().content_rect();
+    let painter = ui.ctx().layer_painter(egui::LayerId::new(
+        egui::Order::Foreground,
+        egui::Id::unique("drop-overlay"),
+    ));
+    painter.rect_filled(rect, 0.0, t.bg.gamma_multiply(0.85));
+    painter.rect_stroke(
+        rect.shrink(8.0),
+        theme::ROUNDING,
+        egui::Stroke::new(2.0, t.accent),
+        egui::StrokeKind::Inside,
+    );
+    painter.text(
+        rect.center(),
+        egui::Align2::CENTER_CENTER,
+        "Drop to open",
+        egui::FontId::proportional(20.0),
+        t.text,
+    );
+}
+
+/// Human-readable size: `512 B`, `1.4 MB`, `1.07 GB` (decimal units, as Finder and Explorer
+/// show them).
+pub fn format_bytes(bytes: u64) -> String {
+    const UNITS: [&str; 4] = ["KB", "MB", "GB", "TB"];
+    if bytes < 1000 {
+        return format!("{bytes} B");
+    }
+    let mut v = bytes as f64;
+    let mut unit = "B";
+    for u in UNITS {
+        if v < 1000.0 {
+            break;
+        }
+        v /= 1000.0;
+        unit = u;
+    }
+    if v < 10.0 {
+        format!("{v:.2} {unit}")
+    } else if v < 100.0 {
+        format!("{v:.1} {unit}")
+    } else {
+        format!("{v:.0} {unit}")
+    }
+}
+
+/// `5111750` → `5 111 750` (thin, unambiguous grouping in any locale).
+pub fn format_count(n: u64) -> String {
+    let digits = n.to_string();
+    let mut out = String::with_capacity(digits.len() + digits.len() / 3);
+    for (i, c) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            out.push('\u{202f}');
+        }
+        out.push(c);
+    }
+    out
+}
+
+/// Name of a delimiter for the UI.
+pub fn delimiter_name(d: u8) -> String {
+    match d {
+        b',' => "Comma".to_owned(),
+        b';' => "Semicolon".to_owned(),
+        b'\t' => "Tab".to_owned(),
+        b'|' => "Pipe".to_owned(),
+        other => format!("{:?}", other as char),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sizes_and_counts() {
+        assert_eq!(format_bytes(0), "0 B");
+        assert_eq!(format_bytes(999), "999 B");
+        assert_eq!(format_bytes(1_500), "1.50 KB");
+        assert_eq!(format_bytes(105_000_000), "105 MB");
+        assert_eq!(format_bytes(1_073_741_917), "1.07 GB");
+        assert_eq!(format_count(0), "0");
+        assert_eq!(format_count(999), "999");
+        assert_eq!(format_count(5_111_750), "5\u{202f}111\u{202f}750");
+        assert_eq!(delimiter_name(b'\t'), "Tab");
+    }
+}

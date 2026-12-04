@@ -9,7 +9,7 @@ are licensed under the SIL Open Font License 1.1 and the Ubuntu Font Licence 1.0
 
 ## Overview
 
-- MIT License (361 crates)
+- MIT License (368 crates)
 - Unicode License v3 (20 crates)
 - Apache License 2.0 (14 crates)
 - BSD 3-Clause "New" or "Revised" License (4 crates)
@@ -4708,6 +4708,36 @@ SOFTWARE.
 ## MIT License
 
 Used by:
+- rfd 0.18.0
+
+```text
+MIT License
+
+Copyright (c) 2020 Bilal Elmoussaoui
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+```
+
+## MIT License
+
+Used by:
 - android-properties 0.2.2
 
 ```text
@@ -4798,6 +4828,7 @@ SOFTWARE.
 ## MIT License
 
 Used by:
+- rfd 0.18.0
 - sctk-adwaita 0.10.1
 
 ```text
@@ -4997,6 +5028,7 @@ Used by:
 - accesskit_windows 0.35.2
 - block2 0.5.1
 - block2 0.6.2
+- dispatch2 0.3.1
 - dispatch 0.2.0
 - dpi 0.1.2
 - ecolor 0.38.0
@@ -5027,6 +5059,7 @@ Used by:
 - objc2-quartz-core 0.3.2
 - objc2-ui-kit 0.2.2
 - objc2-ui-kit 0.3.2
+- objc2-uniform-type-identifiers 0.3.2
 - objc2 0.5.3
 - objc2 0.6.5
 - profiling 1.0.18
@@ -5448,6 +5481,7 @@ Used by:
 - fastrand 2.5.0
 - futures-lite 2.7.0
 - hermit-abi 0.5.3
+- itoa 1.0.19
 - khronos-egl 6.0.0
 - linux-raw-sys 0.12.1
 - linux-raw-sys 0.4.15
@@ -5474,6 +5508,7 @@ Used by:
 - serde 1.0.229
 - serde_core 1.0.229
 - serde_derive 1.0.229
+- serde_json 1.0.154
 - serde_repr 0.1.21
 - simd_cesu8 1.2.0
 - smol_str 0.2.2
@@ -5487,6 +5522,7 @@ Used by:
 - x11-dl 2.21.0
 - zbus-lockstep-macros 0.5.2
 - zbus-lockstep 0.5.2
+- zmij 1.0.23
 - zvariant_utils 4.2.0
 
 ```text
