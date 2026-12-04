@@ -8,10 +8,10 @@
 ## Current status
 | Field | Value |
 |---|---|
-| **Current step** | 07 — Selection & status bar totals |
-| **Status** | 🧪 Waiting for Martin's test |
+| **Current step** | 08 — Search |
+| **Status** | ⬜ Not started |
 | **Current sub-task** | — |
-| **Next action** | Martin: hand test step 07; then step 08 (search) |
+| **Next action** | Start step 08 (search): read the step file, write the plan |
 | **Last updated** | 2026-12-04 |
 | **Latest version** | none |
 | **CI on `main`** | ✅ green 2026-12-03 (run 47149808346); manual-only from now on (DECISIONS 005) |
@@ -31,7 +31,7 @@
 | 04 | CSV parser & row index | V1 | ✅ | 2026-12-04 | 2026-12-04 | `6551f7f` / Martin ✓ 2026-12-04 |
 | 05 | App shell | V1 | ✅ | 2026-12-04 | 2026-12-04 | `6463bfa` / Martin ✓ 2026-12-04 |
 | 06 | Grid view | V1 | ✅ | 2026-12-04 | 2026-12-04 | `de6d0d2` / Martin ✓ 2026-12-04 |
-| 07 | Selection & status bar totals | V1 | 🧪 | 2026-12-04 | | |
+| 07 | Selection & status bar totals | V1 | ✅ | 2026-12-04 | 2026-12-04 | `cda54e1` / Martin ✓ 2026-12-04 |
 | 08 | Search | V1 | ⬜ | | | |
 | 09 | Sort & filter | V1 | ⬜ | | | |
 | 10 | Copy & export | V1 | ⬜ | | | |
@@ -45,7 +45,7 @@
 | 18 | Masking in reports | V2 | ⬜ | | | |
 | 19 | Command line (optional) | Last | ⬜ | | | |
 
-**V1:** 6 / 15 · **V2:** 0 / 3 · **Optional:** 0 / 1
+**V1:** 7 / 15 · **V2:** 0 / 3 · **Optional:** 0 / 1
 
 ## Performance targets tracker
 | Action | Target | Measured | Date | Machine |
@@ -200,7 +200,7 @@
 **Known limitations:** Layout (widths, order, hidden, frozen) isn't saved across restarts. Auto-fit measures only the rows on screen. One selected cell (range selection comes in step 07). The detail pane shows at most 256 KB of a value. Cells holding characters the bundled fonts lack show a placeholder box (egui's default fonts; a system-font fallback could come with step 15).
 
 ### Step 07 — Selection & status bar totals
-**Status:** 🧪 · **Started:** 2026-12-04
+**Status:** ✅ · **Started:** 2026-12-04 · **Finished:** 2026-12-04
 **Plan**
 - [x] Core `number`: one parser for the rules table (`1,234.56` / `1.234,56` by column format, `$` `€` … and ISO codes before or after, `(50)`, `12%`, exponent, leading-zero integers and anything past `rust_decimal` precision → text); exact `Decimal`, never floats. Column format detected from the first 200 rows (`detect_formats`)
 - [x] Core `stats`: totals of a set of cell blocks (rows × fields): count, numeric count, sum, average, min, max, empty, skipped (first 1000 listed), missing fields of broken rows, percent cells, currencies seen. Overlapping blocks split into row segments so each cell counts once. Fields read with a streaming `csv-core` reader (`FieldStream`, no allocation; a huge field is text). `rayon` over 32 768-row chunks, progress + cancel per chunk; a sum `Decimal` would round is reported, not shown
@@ -214,13 +214,16 @@
 - [x] A full-column sum on 5 million rows never freezes the UI. (Runs on a worker; 1 GB file in the app, release: 0.18 s per column, slowest frame meanwhile 1.4 ms; debug UI test on 16 MiB: frames keep coming, Stop works, a new selection replaces the job)
 - [x] Overlapping selections count each cell once. (proptest against a naive set of cells, 64 cases with up to 5 overlapping blocks and short/long rows; UI test: Shift-range + Cmd-added overlapping range + Cmd-added whole column)
 **Martin tests by hand**
-- [ ] Compare a few selections with Excel or a calculator.
-- [ ] Try mixed text, blanks, `(50)`, and two currencies.
+- [x] Compare a few selections with Excel or a calculator. (Martin ✓ 2026-12-04)
+- [x] Try mixed text, blanks, `(50)`, and two currencies. (Martin ✓ 2026-12-04)
 **Quality gates (last run):** 2026-12-04 · fmt ✓ · clippy ✓ · tests (core 52 unit + 7 stats + ignored 1 GB timing; app 22 unit + 8 grid + 9 shell + 5 totals + ignored 1 GB timing; all workspace tests pass) ✓ · deny ✓ · bench `--quick`: index unchanged (1.34 GiB/s vs 1.30), new `stats` baseline in PERF.md · fuzz `number_any_bytes` 2.28 M runs in 3 min, no crash
 **Known limitations:** Column number formats aren't saved across restarts. A selection is lost when columns are moved, hidden or shown. Copying selected cells is step 10 (here only the totals are copied). Ranges added with Cmd/Ctrl-click are kept as a list: thousands of separate clicks would slow the totals' set-up (not the reading). `$` is always read as USD.
 
 ## Session log
 <!-- Newest first -->
+### 2026-12-04 · Step 07 (done)
+**Martin's test:** selections compared with a calculator, mixed text, blanks, `(50)` and two currencies: "all is good" ✓. Step 07 done.
+**Next:** step 08 — search.
 ### 2026-12-04 · Step 07 (implementation)
 **Done:** core `number` (rules table parser, format vote), `FieldStream` (streaming field reader), `stats` (segments, totals, rayon chunks, cancel/progress); app `grid::selection`, `grid::totals` (inline or worker job), selection painting and mouse/keyboard, status bar totals with copy, skipped-cells window, number format in the header menu. Deps: `rust_decimal`, `rayon` (core); `gen-fixtures` dev-dep (app). DECISIONS 015.
 **Tests:** all four gates pass. 1 GB: full-column sums equal the manifest, 0.14–0.19 s; in the app 0.18 s with frames ≤ 1.4 ms. Totals UI tests 8× in a row without a failure. Bench: index unchanged; `stats` baseline added. Fuzz `number_any_bytes` 2.28 M runs clean. THIRD_PARTY_LICENSES.md regenerated.
