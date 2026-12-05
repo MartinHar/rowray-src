@@ -16,6 +16,8 @@ All notable changes to Rowray. Versions follow [Semantic Versioning](https://sem
   and borderless encoding, delimiter and header chips in the status bar, totals at the right.
 
 ### Fixed
+- The selection totals no longer overlap the encoding, delimiter and header chips when the
+  window is narrow: they move to a second status-bar line.
 - A file opened from the command line with a relative path is saved in Recent as a full path,
   so it no longer shows twice and still opens when Rowray is started from another folder.
   Relative entries left in old settings are dropped. Recent entries are aligned left.

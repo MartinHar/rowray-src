@@ -13,7 +13,7 @@ use egui_kittest::kittest::Queryable as _;
 use rowray_app::grid::{GridState, TotalsStatus};
 use rowray_app::open_file::FileState;
 use rowray_app::ui::grid::{FORMAT_COMMA, SKIPPED_TITLE};
-use rowray_app::ui::{MIXED_CURRENCIES, SKIPPED_LABEL, SUM_LABEL, TOTALS_CANCEL};
+use rowray_app::ui::{HEADER_LABEL, MIXED_CURRENCIES, SKIPPED_LABEL, SUM_LABEL, TOTALS_CANCEL};
 use rowray_app::{AppConfig, RowrayApp};
 use rowray_core::{Decimal, Totals};
 
@@ -395,4 +395,42 @@ fn reference_file_column_total_keeps_frames_short() {
         assert_eq!(t.sum, dec(&want.sum));
         assert!(max < Duration::from_millis(16), "{max:?}");
     }
+}
+
+/// Rects of the header chip and the sum in the status bar.
+fn header_and_sum(h: &Harness<'_, RowrayApp>) -> (egui::Rect, egui::Rect) {
+    let header = h.get_by_label(HEADER_LABEL).rect();
+    let sum = h.get_by_label_contains(&format!("{SUM_LABEL} ")).rect();
+    (header, sum)
+}
+
+#[test]
+fn totals_move_to_a_second_line_instead_of_overlapping() {
+    let dir = TempDir::new("narrow");
+    let mut h = open(dir.file("n.csv", &numbered(30)));
+    click_cell(&mut h, 0, 2, Modifiers::NONE);
+    click_cell(&mut h, 9, 2, Modifiers::SHIFT);
+    totals(&mut h);
+    h.run_steps(3);
+    // Wide: one line, the totals right of the chips.
+    let (header, sum) = header_and_sum(&h);
+    assert!(
+        (header.center().y - sum.center().y).abs() < 2.0,
+        "{header:?} {sum:?}"
+    );
+    assert!(sum.left() > header.right());
+    // Narrow: the totals wrap below, never drawn over the chips.
+    h.set_size(egui::vec2(900.0, 800.0));
+    h.run_steps(4);
+    let (header, sum) = header_and_sum(&h);
+    assert!(!header.intersects(sum), "{header:?} {sum:?}");
+    assert!(sum.top() >= header.bottom() - 1.0, "{header:?} {sum:?}");
+    // Wide again: back on one line.
+    h.set_size(egui::vec2(1400.0, 800.0));
+    h.run_steps(4);
+    let (header, sum) = header_and_sum(&h);
+    assert!(
+        (header.center().y - sum.center().y).abs() < 2.0,
+        "{header:?} {sum:?}"
+    );
 }

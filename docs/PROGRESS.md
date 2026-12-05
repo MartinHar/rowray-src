@@ -38,7 +38,7 @@ Run `cargo run -p rowray-app --release -- fixtures-data/transactions_1g.csv` and
 | 2 | Right-click **symbol** → Filter by this column…, choose **equals**, type `AAPL`, Enter. Right-click **amount** → Sort descending. | One strip line: filter icon, the chip **symbol · equals · AAPL ×**, + Add condition, Aa, "Showing 231 503 of 5 111 750 rows · sorted by amount (largest first)", **Clear filter and sort** at the right. Filter shows **1**, Sort shows **1**. `symbol` has a small filter icon, `amount` an indigo ↓. |
 | 3 | Cmd+F, type `AAPL`, Enter. | The count sits **inside** the field (`1 / 231 503`); ↑ ↓, the list icon (results), Aa, ab, .* and the history chevron are inside it too. |
 | 4 | Look at `price`, `amount`, `quantity`. | Numbers are right-aligned and their decimal points line up. |
-| 5 | Look at the status bar; click the **amount** header. | `5 111 750 rows`, `Row … of 5 111 750`, columns and size, then **UTF-8 ⌄ · Comma ⌄ · Header ✓** without boxes; the totals at the right edge (Sum, Count, Numeric, Average, Min, Max, Skipped) with the numbers in bold. |
+| 5 | Look at the status bar; click the **amount** header. Then select price rows 1–10 and make the window narrower. | `5 111 750 rows`, `Row … of 5 111 750`, columns and size, then **UTF-8 ⌄ · Comma ⌄ · Header ✓** without boxes; the totals at the right edge (Sum, Count, Numeric, Average, Min, Max, Skipped) with the numbers in bold. When they don't fit next to Header ✓ they move to a second line at the right; nothing is drawn on top of anything (fixed 2026-12-05 after your screenshot). |
 | 6 | Settings → Dark. | Same layout in dark; everything readable. |
 | 7 | Make the window narrow (about 1000 pt wide). | Go to row…, Show spaces and Cell details move to a second toolbar line; nothing overlaps. |
 
@@ -319,6 +319,7 @@ Report "looks right", or the row number and what still differs from the mockup.
 - [x] Grid: 25 pt rows, no zebra, thin lines; "Row" numbers; bold header names with inline type badge and accent sort arrow; numbers right-aligned in monospace (equal slots for SF digits left gaps)
 - [x] Columns panel (accent checkboxes, hint), status bar (borderless chips, totals at the right), tabs (icons); drawn icons
 - [x] Screenshots side by side with the mockup (light, dark, Home, grid, filtered + sorted); all gates; 1 GB scroll p99 0.70 ms, max 0.74 ms; totals / search / sort frames ≤ 3.2 ms
+- [x] Fix (Martin's screenshot 2026-12-05): with a selection's totals and a window too narrow for one line, the totals were drawn over "Header ✓". Now they go to a second status-bar line when they don't fit (test `totals_move_to_a_second_line_instead_of_overlapping`, fails without the fix)
 **Quality gates (last run):** 2026-12-05 · fmt ✅ · clippy ✅ · test ✅ · deny ✅ (`scripts/ci-local.sh`)
 **Known limitations:**
 - Headings are larger but not bold: egui's built-in font has one weight (DECISIONS 018).
@@ -327,6 +328,11 @@ Report "looks right", or the row number and what still differs from the mockup.
 
 ## Session log
 <!-- Newest first -->
+### 2026-12-05 · Step 09b (status bar overlap)
+- Martin's screenshot: the totals (Sum …) were drawn over "Header ✓" when the window was too narrow for one status line.
+- Done: the status bar remembers the totals' width and puts them on a second line at the right when they don't fit; new test (fails on the old code). All gates green.
+- Next: Martin re-checks row 5 and finishes the 09b look test.
+
 ### 2026-12-05 · Step 09b (1:1 with the mockup)
 - Done: system fonts at runtime (bold headings), compact search field, Filter / Sort with counts, filter chips on a strip shown only when needed, grid restyle (25 pt rows, bold headers with inline type, mono right-aligned numbers), status bar chips and right-aligned totals (one pass: no jump), Home and tabs with drawn icons, columns panel with accent checkboxes (DECISIONS 018 notes).
 - Tests: all gates green; 1 GB scroll p99 0.70 ms. Compared screenshots with the mockup (light / dark / Home / filtered + sorted).

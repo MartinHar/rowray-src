@@ -26,21 +26,26 @@ pub const DELIMITER_LABEL: &str = "Delimiter";
 pub const HEADER_LABEL: &str = "Header row";
 
 pub(super) fn draw(ui: &mut egui::Ui, app: &mut RowrayApp, actions: &mut Vec<Action>) {
+    let n_files = app.files.len();
+    let file = app
+        .active
+        .and_then(|id| app.files.iter_mut().find(|f| f.id == id));
+    let Some(file) = file else {
+        let text = match n_files {
+            0 => "No file open".to_owned(),
+            1 => "1 file open".to_owned(),
+            n => format!("{n} files open"),
+        };
+        ui.horizontal(|ui| ui.weak(text));
+        return;
+    };
+    // Width the totals took last frame: when the row has less room left, they go on a
+    // second line instead of being drawn over the encoding, delimiter and header chips.
+    let width_id = egui::Id::unique("status-totals-width");
+    let need = ui.data(|d| d.get_temp::<f32>(width_id)).unwrap_or(0.0);
+    let mut wrapped = false;
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 10.0;
-        let file = app
-            .active
-            .and_then(|id| app.files.iter_mut().find(|f| f.id == id));
-        let Some(file) = file else {
-            let n = app.files.len();
-            let text = match n {
-                0 => "No file open".to_owned(),
-                1 => "1 file open".to_owned(),
-                n => format!("{n} files open"),
-            };
-            ui.weak(text);
-            return;
-        };
         let t = theme::tokens(ui);
         match &file.state {
             FileState::Opening => {
@@ -74,11 +79,38 @@ pub(super) fn draw(ui: &mut egui::Ui, app: &mut RowrayApp, actions: &mut Vec<Act
         if file.state.source().is_some() {
             overrides(ui, file, actions);
         }
-        // The totals keep to the right edge.
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            super::totals_bar::draw(ui, &mut file.grid);
-        });
+        // The totals keep to the right edge, with a gap before the chips.
+        if ui.available_width() >= need + TOTALS_GAP {
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                totals(ui, file, width_id, need);
+            });
+        } else {
+            wrapped = true;
+        }
     });
+    if wrapped {
+        let size = egui::vec2(ui.available_width(), ui.spacing().interact_size.y);
+        let layout = egui::Layout::right_to_left(egui::Align::Center);
+        ui.allocate_ui_with_layout(size, layout, |ui| {
+            ui.spacing_mut().item_spacing.x = 10.0;
+            totals(ui, file, width_id, need);
+        });
+    }
+}
+
+/// Space kept free between the chips and the totals.
+const TOTALS_GAP: f32 = 24.0;
+
+/// Draws the totals in a right-to-left `ui` and remembers how wide they were.
+fn totals(ui: &mut egui::Ui, file: &mut OpenFile, width_id: egui::Id, before: f32) {
+    let right = ui.max_rect().right();
+    super::totals_bar::draw(ui, &mut file.grid);
+    let width = right - ui.min_rect().left();
+    if (width - before).abs() > 0.5 {
+        ui.data_mut(|d| d.insert_temp(width_id, width));
+        // Lay out again at once with the new width, so a wrong line shows for no frame.
+        ui.ctx().request_repaint();
+    }
 }
 
 /// Encoding, delimiter and header row: the detected (or chosen) value is shown; "Auto"
