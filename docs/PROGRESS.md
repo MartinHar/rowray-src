@@ -10,14 +10,16 @@
 |---|---|
 | **Current step** | 15 — Hardening & release v1.0.0 (steps 13 and 14 🧪 wait for Martin's hand tests) |
 | **Status** | 🟦 step 15 in progress; 🧪 steps 13 and 14 wait for Martin's tests |
-| **Current sub-task** | crash log, icon, About |
-| **Next action** | Claude builds step 15 up to the release-candidate tag, then asks Martin before the public repo, tag or release; Martin runs the step 13 and 14 hand tests when he can |
+| **Current sub-task** | waiting for Martin: public repo, release-candidate tag |
+| **Next action** | Martin answers the step 15 questions (public repo, version 1.0.0, push + tag `v1.0.0-rc.1`); runs the step 13 and 14 hand tests when he can |
 | **Last updated** | 2026-12-05 |
 | **Latest version** | none |
 | **CI on `main`** | ✅ green 2026-12-03 (run 47149808346); manual-only from now on (DECISIONS 005) |
 
 ## Blockers / questions for Martin
 <!-- - [ ] YYYY-MM-DD · Step NN · question or blocker · what you need from me -->
+- [ ] 2026-12-05 · Step 15 · May I (1) push `main` to `rowray-src`, (2) set the version to 1.0.0 and push a tag `v1.0.0-rc.1` (runs the release workflow: about 3 macOS + 1 Windows + 2 Linux jobs, macOS minutes count 10×), (3) create the public repo `MartinHar/rowray` and sync its README/docs, (4) publish the rc there as a pre-release? · yes / some / not yet
+- [ ] 2026-12-05 · Step 15 · A screenshot for the public README (`packaging/public-repo/images/screenshot.png`, synthetic data only)? I can't capture the screen. · send one / skip
 - [x] 2026-12-04 · Step 08 · Search history is saved in the settings file across restarts; a search may be a value from a file (ID, name). Keep it saved / only while Rowray runs / off? · your choice → keep only while Rowray runs; done 2026-12-05 (DECISIONS 016)
 - [x] 2026-12-04 · Step 05 · macOS Finder "Open With" / double-click needs an Apple Event handler written with `unsafe` objc2 calls (Braceray's `open_requests.rs`, ported as is) and `objc2` deps. OK to add? · Yes, now / later (step 15) / no → "whenever you think best" → added now (DECISIONS 013)
 - [x] 2026-12-04 · Step 03 · Add a SIGBUS guard (as in Braceray, DECISIONS 028) so a file truncated by another program while open doesn't crash Rowray on macOS? Needs `unsafe` signal handling outside `mmap` and a direct `libc` dependency. · Yes / no / later (step 15) → Yes, now; added (DECISIONS 010).
@@ -82,11 +84,11 @@ then move the test out of this list. -->
 | First rows visible | < 1 s | grid shows the first rows while indexing (open 2–3 ms + first 1000 rows 1–4 ms) | 2026-12-04 | M3 Pro, 18 GB |
 | Full indexing | < 10 s | 0.8–3.2 s | 2026-12-04 | M3 Pro, 18 GB |
 | Full-text search | < 3 s | 0.17–0.36 s plain text, 0.65–1.5 s regex, 2.0 s worst case (`0`, 30 M cells) | 2026-12-04 | M3 Pro, 18 GB |
-| Sort one column | < 5 s | | | |
+| Sort one column | < 5 s | 0.28–0.57 s (one column), 0.97 s (two) | 2026-12-05 | M3 Pro, 18 GB |
 | Compare two 1 GB files | < 60 s | 1.3–2.2 s | 2026-12-05 | M3 Pro, 18 GB |
 | Peak memory in compare | < 1.5 GB | 307 MB heap (mappings excluded) | 2026-12-05 | M3 Pro, 18 GB |
 | Scrolling frame p99 | < 16 ms | UI pass 1.50 ms (harness, no GPU); app check by Martin. Compare results on the 1 GB pair: p99 1.67–1.82 ms | 2026-12-05 | M3 Pro, 18 GB |
-| Download size | < 20 MB | | | |
+| Download size | < 20 MB | macOS universal dmg 12.6 MB (local build); Windows zip measured on the first release run | 2026-12-05 | M3 Pro, 18 GB |
 
 ## Step details
 
@@ -377,15 +379,15 @@ then move the test out of this list. -->
 ### Step 15 — Hardening & release v1.0.0
 **Status:** 🟦 · **Started:** 2026-12-05
 **Plan** (Braceray's crash handler, icon tool, About dialog, release workflow and public-repo scripts, adapted)
-- [ ] Crash handling: panic hook writes a local crash log (version, OS, thread, location, message, backtrace) and a second process shows "Rowray hit a bug" with the log's path; "Open issue on GitHub" only on the user's click. Text in quotes or backticks in the message is removed (a Rust panic can quote a string, e.g. a slice error), so no cell value reaches the log
-- [ ] Icon: SVG (rows on a dark tile with a scan beam), `tools/icon` renders PNG / `.ico` / `.icns` (outputs committed); window and Dock icon; Windows `.exe` icon and version info (`build.rs`, `winresource`)
-- [ ] About Rowray (Settings menu): icon, version, tagline, license, project link, privacy line, third-party licenses viewer
-- [ ] macOS bundle: `Info.plist` with CSV / TSV / TXT document types (Alternate, I-001), `make-app.sh` (ad-hoc signed); Windows `README.txt`
-- [ ] Release workflow on tag `v*`: Windows x64 zip, macOS universal dmg, SHA256SUMS, notes from CHANGELOG; LICENSE and THIRD_PARTY_LICENSES.md in every download
-- [ ] `packaging/public-repo/` (README, SECURITY.md, issue templates, images), `scripts/publish-release.sh`, `scripts/sync-public-repo.sh`
-- [ ] User README with install steps for unsigned apps
-- [ ] Fuzz: add targets for the file check and compare; every target 10 minutes, no crash
-- [ ] Measure every target (sort and download size still open in the tracker); audit: no network calls, no cell values in logs
+- [x] Crash handling: panic hook writes a local crash log (version, OS, thread, location, message, backtrace) and a second process shows "Rowray hit a bug" with the log's path; "Open issue on GitHub" only on the user's click. Text in quotes or backticks in the message is removed (a Rust panic can quote a string, e.g. a slice error), so no cell value reaches the log
+- [x] Icon: SVG (rows on a dark tile with a scan beam), `tools/icon` renders PNG / `.ico` / `.icns` (outputs committed); window and Dock icon; Windows `.exe` icon and version info (`build.rs`, `winresource`)
+- [x] About Rowray (Settings menu): icon, version, tagline, license, project link, privacy line, third-party licenses viewer
+- [x] macOS bundle: `Info.plist` with CSV / TSV / TXT document types (Alternate, I-001), `make-app.sh` (ad-hoc signed); Windows `README.txt`
+- [x] Release workflow on tag `v*`: Windows x64 zip, macOS universal dmg, SHA256SUMS, notes from CHANGELOG; LICENSE and THIRD_PARTY_LICENSES.md in every download
+- [x] `packaging/public-repo/` (README, SECURITY.md, issue templates, images), `scripts/publish-release.sh`, `scripts/sync-public-repo.sh`
+- [x] User README with install steps for unsigned apps
+- [x] Fuzz: add targets for the file check and compare; every target 10 minutes, no crash
+- [x] Measure every target (sort and download size still open in the tracker); audit: no network calls, no cell values in logs (Windows zip size on the first release run)
 - [ ] Version 1.0.0, CHANGELOG
 - [ ] **Ask Martin** before creating the public repo `MartinHar/rowray`, pushing, tagging (release candidate) or publishing
 **Acceptance criteria** (copied from the step file)
@@ -393,6 +395,15 @@ then move the test out of this list. -->
 - [ ] The public repo has downloads and docs only, no code.
 **Martin tests by hand**
 - [ ] Download from the public repo and install on a Mac and a Windows machine.
+**Release checklist** (testing-strategy.md)
+- [x] Quality gates pass; fuzz targets run 10 minutes each with no crashes (load 80 313 runs, index 1 551 276, number 2 439 380, check 80 178, compare 6 129: slow because each run writes two files; no crash, no artifact)
+- [x] Performance targets measured and written to `docs/PERF.md` (all in the tracker; Windows zip size waits for the release run)
+- [ ] Downloads launch on a clean Mac (Apple Silicon) and Windows machine (local dmg: universal, ad-hoc signed, launches; clean machines are Martin's test)
+- [x] No network calls; no cell values in logs (no HTTP code or crate; no log subscriber; the crash log removes quoted text; the issue page opens only on click)
+- [x] LICENSE and THIRD_PARTY_LICENSES.md included in every download (release workflow; local dmg checked)
+- [ ] Source code is not in the public repo (sync script refuses code files; checked once the repo exists)
+**Results:** app `crash` (+ tests), `ui/about`, icons and `tools/icon`, `build.rs`; `packaging/macos`, `packaging/windows`, `packaging/public-repo`; `release.yml`; `scripts/publish-release.sh`, `scripts/sync-public-repo.sh`; fuzz `check_any_bytes`, `compare_any_bytes`. Found on the way: the × on tabs never closed them (fixed, `b4fae65`); UI tests that gave up while a worker ran under load (fixed). DECISIONS 024.
+**Quality gates (last run):** 2026-12-05 · fmt ✅ · clippy ✅ · test ✅ · deny ✅
 
 ### Step 14 — QA checks & column profile
 **Status:** 🧪 · **Started:** 2026-12-05
@@ -457,6 +468,14 @@ then move the test out of this list. -->
 
 ## Session log
 <!-- Newest first -->
+### 2026-12-05 · Step 15 (implementation)
+- Martin: "CONTINUE" → step 15 built while steps 13 and 14 wait for hand tests.
+- Built: crash log without cell values + dialog, icon + `tools/icon`, About Rowray, `.exe` resources, macOS bundle with CSV document types (I-001), release workflow, public-repo files and scripts, two fuzz targets. Local universal dmg 12.6 MB, launches. Fuzz 10 min × 5, no crash. DECISIONS 024.
+- Security review flag: release workflow used an unpinned third-party action → pinned to a commit.
+- Martin's mid-step reports: compare result columns can't be resized / text cut off → backlog I-003 (after step 15); the tab × didn't close tabs → fixed (`b4fae65`) with real-click UI tests.
+- Flaky UI tests under load (view, totals): `run()` gave up while a worker ran → wait properly; 8/8 under load.
+- Commits: `50ab598` (crash, icon, About), `a44e9e2` (packaging, fuzz), `b4fae65` (tab ×), plus this docs commit.
+- Next: Martin answers the step 15 questions; hand tests for steps 13 and 14.
 ### 2026-12-05 · Step 14 (implementation)
 - Martin: "continue, I will test later" → step 13 stays 🧪; built step 14.
 - Core: file check + column profile in one pass (1 GB: 1.17 s), KMV unique counts, row-set filter; generator `health.csv` with a manifest. App: Health view (Data | Health switch), findings with Show rows, column profile, Stop / Check again.
