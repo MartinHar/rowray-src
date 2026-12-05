@@ -111,6 +111,7 @@ fn tab(
         egui::Stroke::NONE
     };
     let mut close = false;
+    let mut close_rect = None;
     let r = egui::Frame::new()
         .fill(fill)
         .stroke(stroke)
@@ -146,18 +147,28 @@ fn tab(
                     None => label,
                 };
                 let clicked = label.clicked();
-                if file.is_some()
-                    && kit::icon_button(ui, kit::Icon::Close, &format!("Close {name}"), true)
-                        .on_hover_text(format!("Close {name}"))
-                        .clicked()
-                {
-                    close = true;
+                if file.is_some() {
+                    let button =
+                        kit::icon_button(ui, kit::Icon::Close, &format!("Close {name}"), true)
+                            .on_hover_text(format!("Close {name}"));
+                    close |= button.clicked();
+                    close_rect = Some(button.rect);
                 }
                 clicked
             })
             .inner
         });
+    // The whole tab is clickable. Registered after the × it lies on top of it and gets
+    // its clicks, so a click on the × is read from the pointer position here.
     let whole = r.response.interact(Sense::click());
+    let on_close = close_rect.is_some_and(|rect| {
+        whole
+            .interact_pointer_pos()
+            .is_some_and(|p| rect.contains(p))
+    });
+    if whole.clicked() && on_close {
+        close = true;
+    }
     // The middle button closes a file tab, as in browsers.
     if file.is_some() && whole.middle_clicked() {
         close = true;

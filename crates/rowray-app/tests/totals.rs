@@ -106,7 +106,9 @@ fn click_at(h: &mut Harness<'_, RowrayApp>, pos: egui::Pos2, modifiers: Modifier
     h.event(button(true));
     h.run();
     h.event(button(false));
-    h.run();
+    // One frame, not `run()`: the release may start a totals worker, which repaints until
+    // it is done (longer than `run()` allows on a busy machine); callers wait for it.
+    h.step();
     h.event(Event::ModifiersChanged(Modifiers::NONE));
     h.run_steps(2);
 }

@@ -65,6 +65,7 @@ All notable changes to Rowray. Versions follow [Semantic Versioning](https://sem
   and borderless encoding, delimiter and header chips in the status bar, totals at the right.
 
 ### Fixed
+- The × on a file or comparison tab now closes it (the click went to the tab itself).
 - The selection totals no longer overlap the encoding, delimiter and header chips when the
   window is narrow: they move to a second status-bar line.
 - A file opened from the command line with a relative path is saved in Recent as a full path,
