@@ -179,3 +179,19 @@ fn cancel_stops_the_check() {
         Err(Error::Cancelled)
     ));
 }
+
+#[test]
+fn very_wide_files_stay_within_the_budget() {
+    let n = MAX_PROFILE_COLUMNS + 10;
+    let header: Vec<String> = (0..n).map(|i| format!("c{i}")).collect();
+    let row = vec!["1"; n].join(",");
+    let text = format!("{}\n{row}\n{row}\n", header.join(","));
+    let c = run(text.as_bytes(), false);
+    assert_eq!(c.columns.len(), MAX_PROFILE_COLUMNS);
+    assert_eq!(c.not_profiled, 10);
+    // Counters of every worker and column, at most twice the limit each, fit the budget.
+    let workers =
+        rayon::current_num_threads().clamp(1, UNIQUE_BUDGET / (MAX_PROFILE_COLUMNS * UNIQUE_MIN));
+    assert!(workers * MAX_PROFILE_COLUMNS * c.unique_limit <= UNIQUE_BUDGET);
+    assert_eq!(c.columns[3].unique.count, 1);
+}

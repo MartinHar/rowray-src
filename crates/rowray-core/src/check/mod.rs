@@ -31,6 +31,9 @@ const UNIQUE_MIN: usize = 64;
 const UNIQUE_MAX: usize = 65_536;
 /// Rows per unit of work (cancel and progress between units).
 const CHUNK_ROWS: usize = 16_384;
+/// Most columns profiled (the grid shows as many). The rest are counted in
+/// [`FileCheck::not_profiled`], so a header of a million names can't use up memory.
+pub const MAX_PROFILE_COLUMNS: usize = 16_384;
 
 /// How a line ends.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -183,6 +186,8 @@ pub struct FileCheck {
     /// One profile per expected column (the header's count). Extra fields of broken rows
     /// aren't profiled; those rows are findings.
     pub columns: Vec<ColumnProfile>,
+    /// Columns past [`MAX_PROFILE_COLUMNS`], not profiled.
+    pub not_profiled: u64,
     /// Distinct values counted exactly per column; past this the count is estimated.
     pub unique_limit: usize,
 }
@@ -214,8 +219,14 @@ pub fn check_file(
     let n = index.row_count();
     let n32 = u32::try_from(n).map_err(|_| Error::TooManyRows)?;
     progress.reset(n.max(1));
-    let ncols = usize::try_from(index.expected_fields()).unwrap_or(usize::MAX);
-    let workers = rayon::current_num_threads().max(1);
+    let expected = index.expected_fields();
+    let ncols =
+        usize::try_from(expected).map_or(MAX_PROFILE_COLUMNS, |n| n.min(MAX_PROFILE_COLUMNS));
+    // Every worker keeps a counter per column: fewer workers for very wide files, so the
+    // counters together stay within the budget even at their smallest.
+    let workers = rayon::current_num_threads()
+        .min(UNIQUE_BUDGET / (ncols.max(1) * UNIQUE_MIN))
+        .max(1);
     let unique_limit =
         (UNIQUE_BUDGET / workers.saturating_mul(ncols).max(1)).clamp(UNIQUE_MIN, UNIQUE_MAX);
     let formats: Vec<NumberFormat> = (0..ncols)
@@ -314,6 +325,7 @@ pub fn check_file(
         line_ends,
         header_names,
         columns,
+        not_profiled: expected.saturating_sub(ncols as u64),
         unique_limit,
     })
 }
