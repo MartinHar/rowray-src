@@ -23,6 +23,9 @@ pub(super) struct Joined {
     pub added: Vec<u32>,
     pub dup_a: Vec<Duplicate>,
     pub dup_b: Vec<Duplicate>,
+    /// Removed (added) rows whose key B (A) has too, on fewer rows.
+    pub extra_a: Vec<u32>,
+    pub extra_b: Vec<u32>,
 }
 
 impl Joined {
@@ -32,6 +35,8 @@ impl Joined {
         self.added.append(&mut other.added);
         self.dup_a.append(&mut other.dup_a);
         self.dup_b.append(&mut other.dup_b);
+        self.extra_a.append(&mut other.extra_a);
+        self.extra_b.append(&mut other.extra_b);
     }
 }
 
@@ -150,12 +155,20 @@ impl Merge<'_, '_> {
             for (x, y) in in_a.iter().zip(in_b) {
                 self.out.pairs.push((x.2, y.2));
             }
-            self.out
-                .removed
-                .extend(in_a.iter().skip(in_b.len()).map(|r| r.2));
-            self.out
-                .added
-                .extend(in_b.iter().skip(in_a.len()).map(|r| r.2));
+            let extra_a = in_a.iter().skip(in_b.len()).map(|r| r.2);
+            let extra_b = in_b.iter().skip(in_a.len()).map(|r| r.2);
+            if in_b.is_empty() {
+                self.out.removed.extend(extra_a);
+            } else {
+                self.out.removed.extend(extra_a.clone());
+                self.out.extra_a.extend(extra_a);
+            }
+            if in_a.is_empty() {
+                self.out.added.extend(extra_b);
+            } else {
+                self.out.added.extend(extra_b.clone());
+                self.out.extra_b.extend(extra_b);
+            }
             for (list, rows) in [(&mut self.out.dup_a, in_a), (&mut self.out.dup_b, in_b)] {
                 if let [first, _, ..] = rows {
                     list.push(Duplicate {

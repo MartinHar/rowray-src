@@ -158,6 +158,11 @@ pub struct Comparison {
     pub duplicates_a: Vec<Duplicate>,
     /// Keys found more than once in B.
     pub duplicates_b: Vec<Duplicate>,
+    /// Removed rows (sorted) whose key B has too, but on fewer rows: the rows past B's
+    /// count are left over. Every other removed row's key is not in B at all.
+    pub extra_a: Vec<u32>,
+    /// Added rows (sorted) whose key A has too, on fewer rows.
+    pub extra_b: Vec<u32>,
     /// Data rows of A whose key is empty: not matched, not in [`rows`](Self::rows).
     pub empty_keys_a: Vec<u32>,
     /// Data rows of B whose key is empty.
@@ -351,6 +356,10 @@ fn run(
     joined.dup_b.sort_unstable_by_key(|d| d.first_row);
     result.duplicates_a = joined.dup_a;
     result.duplicates_b = joined.dup_b;
+    joined.extra_a.sort_unstable();
+    joined.extra_b.sort_unstable();
+    result.extra_a = joined.extra_a;
+    result.extra_b = joined.extra_b;
     progress.add(progress.total());
     Ok(result)
 }

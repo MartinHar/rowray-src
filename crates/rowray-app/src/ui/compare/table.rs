@@ -17,8 +17,9 @@ use crate::ui::grid::scrollbar;
 
 /// Accessible name of the table.
 pub const TABLE_LABEL: &str = "Differences";
-const ROW_H: f32 = 25.0;
-const HEADER_H: f32 = 29.0;
+/// Height of a row and of the header (tests point at rows with them).
+pub const ROW_H: f32 = 25.0;
+pub const HEADER_H: f32 = 29.0;
 const RULER_W: f32 = 14.0;
 const PAD: f32 = 8.0;
 const FONT: f32 = 12.5;
@@ -118,6 +119,9 @@ pub(super) fn draw(ui: &mut egui::Ui, t: &Tokens, done: &mut Done, id: u64) {
         let (ink, tint) = status_colors(t, row.status());
         if matches!(row.status(), Status::Added | Status::Removed) {
             body.rect_filled(row_rect, 0.0, tint);
+            if hover.is_some_and(|h| row_rect.contains(h) && geo.body.contains(h)) {
+                tooltip = super::explain::unmatched(done, &row);
+            }
         }
         if done.view.cursor == Some(pos) {
             body.rect_filled(row_rect, 0.0, t.selected);

@@ -102,6 +102,8 @@ fn removed_rows_keep_their_place_in_a() {
             (Unchanged, Some(2), Some(3), vec![]),
         ]
     );
+    // Keys found in one file only.
+    assert!(c.extra_a.is_empty() && c.extra_b.is_empty());
 }
 
 #[test]
@@ -118,6 +120,11 @@ fn duplicates_pair_in_order_and_empty_keys_are_listed() {
             (Unchanged, Some(4), Some(3), vec![]),
             (Added, None, Some(4), vec![]),
         ]
+    );
+    // Both left-over rows have their key in the other file, on fewer rows.
+    assert_eq!(
+        (c.extra_a.as_slice(), c.extra_b.as_slice()),
+        (&[2][..], &[4][..])
     );
     assert_eq!(
         c.duplicates_a,

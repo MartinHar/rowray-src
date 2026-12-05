@@ -2,6 +2,7 @@
 //! headline, counts with a proportion bar, filters, one table of old → new values and a
 //! difference ruler). Status is always written as a symbol and a word, never colour alone.
 
+mod explain;
 mod options;
 mod results;
 mod setup;
@@ -25,7 +26,7 @@ pub use setup::{
     ADD_KEY, BY_KEY, BY_ROW, CHOOSE_FILE, COMPARE_BUTTON, SETUP_HEADING, SHOW_RESULTS,
     STOP_COMPARE, SWAP,
 };
-pub use table::TABLE_LABEL;
+pub use table::{HEADER_H, ROW_H, TABLE_LABEL};
 
 /// Draws the comparison shown.
 pub fn draw(ui: &mut egui::Ui, app: &mut RowrayApp, _actions: &mut Vec<Action>) {

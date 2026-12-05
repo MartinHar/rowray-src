@@ -12,6 +12,9 @@ All notable changes to Rowray. Versions follow [Semantic Versioning](https://sem
   removed or are the same, with a bar and the warnings; filter by status or by changed
   column, jump to the next or previous difference (F7 / Shift+F7), and read old and new
   values side by side in one table, with a ruler showing where the differences are.
+  Hovering an added or removed row says which file and row it comes from and why it has no
+  partner: its key is not in the other file, or the key is on more rows of this file than
+  of the other.
 - Compare engine: matches the rows of two files by one or
   more key columns or by row number, pairs columns by name in any order or by position with
   renamed columns, and finds added, removed and changed rows and the changed cells. Options:

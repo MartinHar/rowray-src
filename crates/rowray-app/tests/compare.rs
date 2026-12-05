@@ -13,8 +13,8 @@ use egui_kittest::kittest::Queryable as _;
 use gen_fixtures::manifest::CompareManifest;
 use rowray_app::compare::{CompareDoc, KeyState, Show};
 use rowray_app::ui::compare::{
-    ALL_ROWS, BEFORE_YOU_START, BY_ROW, COMPARE_BUTTON, DIFFERENCES_ONLY, NEXT_DIFFERENCE,
-    PREVIOUS_DIFFERENCE, SETUP_HEADING, TABLE_LABEL, status_label,
+    ALL_ROWS, BEFORE_YOU_START, BY_ROW, COMPARE_BUTTON, DIFFERENCES_ONLY, HEADER_H,
+    NEXT_DIFFERENCE, PREVIOUS_DIFFERENCE, ROW_H, SETUP_HEADING, TABLE_LABEL, status_label,
 };
 use rowray_app::{Action, AppConfig, RowrayApp};
 use rowray_core::compare::Status;
@@ -413,4 +413,62 @@ fn scrolling_the_reference_results_stays_under_16_ms() {
         at(1.0)
     );
     assert!(at(0.99) < 16.0);
+}
+
+#[test]
+fn hovering_an_added_or_removed_row_says_why() {
+    let dir = TempDir::new("why");
+    let (a, b) = (dir.0.join("a.csv"), dir.0.join("b.csv"));
+    // Key 2 twice in A, once in B: A's second row 2 is left over. Key 3 only in A, 6 only in B.
+    std::fs::write(
+        &a,
+        "id,name,amount\n1,Anna,10\n2,Ben,20\n3,Cara,30\n4,Dan,40\n5,Eve,50\n2,Ben,20\n",
+    )
+    .unwrap();
+    std::fs::write(
+        &b,
+        "id,amount,name\n1,10,Anna\n2,25,Ben\n4,40,Dan\n5,50,Eve\n6,60,Finn\n",
+    )
+    .unwrap();
+    let mut h = compare_tab(&a, &b);
+    doc_mut(&mut h).setup.keys = vec![0];
+    h.run_steps(2);
+    run(&mut h);
+    let table = h.get_by_label(TABLE_LABEL).rect();
+    let cases = [
+        (
+            Status::Removed,
+            2,
+            "− Removed: only in A\nRow 3 of a.csv\nNo row of b.csv has id = 3.",
+        ),
+        (
+            Status::Removed,
+            5,
+            "− Removed: left over in A\nRow 6 of a.csv\nid = 2 is on more rows of a.csv than of b.csv.",
+        ),
+        (
+            Status::Added,
+            4,
+            "+ Added: only in B\nRow 5 of b.csv\nNo row of a.csv has id = 6.",
+        ),
+    ];
+    for (status, row, want) in cases {
+        let done = doc(&h).done.as_ref().unwrap();
+        let pos = (0..done.view.len())
+            .find(|&p| {
+                let r = done.view.row(&done.comparison, p).unwrap();
+                let at = if status == Status::Added {
+                    r.b()
+                } else {
+                    r.a()
+                };
+                r.status() == status && at == Some(row)
+            })
+            .unwrap();
+        let y = table.top() + HEADER_H + (pos as f32 + 0.5) * ROW_H;
+        h.hover_at(egui::pos2(table.left() + 400.0, y));
+        // Tooltips wait for the pointer to rest.
+        h.run_steps(60);
+        assert!(shown(&h, |t| t.starts_with(want)), "no tooltip: {want}");
+    }
 }
