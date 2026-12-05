@@ -11,7 +11,7 @@
 | **Current step** | 09 — Sort & filter (08 also waits for Martin's hand test) |
 | **Status** | 🧪 Waiting for Martin's test |
 | **Current sub-task** | Martin tests steps 08 and 09 by hand |
-| **Next action** | Martin: run "Manual tests for Martin" (steps 08 and 09) and report |
+| **Next action** | Martin: run "Manual tests for Martin" (steps 08 and 09) and report; then step 09b (Split Desk redesign) |
 | **Last updated** | 2026-12-05 |
 | **Latest version** | none |
 | **CI on `main`** | ✅ green 2026-12-03 (run 47149808346); manual-only from now on (DECISIONS 005) |
@@ -84,6 +84,7 @@ Report "all good", or the step and row number and what you saw.
 | 07 | Selection & status bar totals | V1 | ✅ | 2026-12-04 | 2026-12-04 | `cda54e1` / Martin ✓ 2026-12-04 |
 | 08 | Search | V1 | 🧪 | 2026-12-04 | | `d2def1a` / waiting |
 | 09 | Sort & filter | V1 | 🧪 | 2026-12-05 | | `3e715c0` / waiting |
+| 09b | Split Desk redesign (DECISIONS 018) | V1 | ⬜ | | | |
 | 10 | Copy & export | V1 | ⬜ | | | |
 | 11 | Compare engine | V1 | ⬜ | | | |
 | 12 | Compare view | V1 | ⬜ | | | |
@@ -95,7 +96,7 @@ Report "all good", or the step and row number and what you saw.
 | 18 | Masking in reports | V2 | ⬜ | | | |
 | 19 | Command line (optional) | Last | ⬜ | | | |
 
-**V1:** 7 / 15 · **V2:** 0 / 3 · **Optional:** 0 / 1
+**V1:** 7 / 16 · **V2:** 0 / 3 · **Optional:** 0 / 1
 
 ## Performance targets tracker
 | Action | Target | Measured | Date | Machine |
@@ -313,6 +314,11 @@ Report "all good", or the step and row number and what you saw.
 
 ## Session log
 <!-- Newest first -->
+### 2026-12-05 · Design directions
+- Built `docs/design/rowray-design-versions.html`: five design directions, each with 8 screens covering every V1 and V2 feature, 12 general UX improvements and a feature matrix. No code changed.
+- Martin chose **4. Split Desk**; new step 09b after the 08/09 hand tests; bold sans headings; columns panel, show spaces, type badges and status-bar overrides included (DECISIONS 018). Step file `docs/specs/steps/09b-split-desk-redesign.md`.
+- Next: Martin hand-tests 08 and 09, then step 09b.
+
 ### 2026-12-05 · Step 09 (implementation)
 **Done:** core `view` (`date` ISO reader, `filter`, `sort`, `build_view`); search and totals take an optional row view; app `grid::view` (state, worker, Stop), grid rows as view positions with the file's row numbers, header sort menu and arrows, filter bar, strip summary and notes, Go to row through the view, totals and search following the view. No new dependencies. DECISIONS 017.
 **Tests:** all four gates pass. proptest vs a slow reference; fixture checks (filtered totals, decimal order with ties, search in a view, dates in UTC); cancel; 3 UI tests; 1 GB: sorts 0.28–0.97 s, filters 0.18–0.22 s, in the app 0.6 s with frames ≤ 4 ms. Found while testing: the proportional font has no ↑ ↓ (arrows drawn in monospace, words in the strip); the filter bar's drop-downs had no accessible names (the harness check caught it; hover texts added). Expected values for Martin's test computed from the 1 GB file with a separate Python script.

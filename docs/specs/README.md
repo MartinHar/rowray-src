@@ -26,6 +26,7 @@
 | 07 | Selection & status bar totals | V1 |
 | 08 | Search | V1 |
 | 09 | Sort & filter | V1 |
+| 09b | Split Desk redesign | V1 |
 | 10 | Copy & export | V1 |
 | 11 | Compare engine | V1 |
 | 12 | Compare view | V1 |

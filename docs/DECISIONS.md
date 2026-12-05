@@ -100,3 +100,14 @@ Rust + egui; no index cache (re-indexing 1 GB should be fast enough); number rul
 - **What follows the view**: totals add the selected positions' cells (a large selection still goes to a worker; its size is estimated as rows × the average row length, since the rows are scattered); search searches the rows shown in view order and runs again by itself when the view changes; the selection, the cursor and the scroll position reset to the top.
 - **Not kept**: filter and sort are per open file and not saved across restarts (like the column layout).
 - The fonts: the proportional font has no arrows (`↑ ↓`), so header arrows are drawn in the monospace font and the strip says "largest first", "A to Z", "oldest first"; a test checks the glyphs.
+
+## 018 · 2026-12-05 · Design · Split Desk redesign
+**Decision (Martin, product):**
+- Of five design directions (`docs/design/rowray-design-versions.html`), Martin chose **4. Split Desk**: document tabs with a Home tab, a compare-first Home screen (File A / File B slots, saved comparisons), a file toolbar with a Data / Health / Group / Rules switch, a columns panel on the left, overrides in the status bar, and compare results as one table with old → new values, a proportion bar and a difference ruler.
+- **When**: a new step **09b** right after Martin's hand tests of 08 and 09, before step 10. Steps 10–18 are built straight in this style.
+- **Headings**: the built-in sans, bold and larger. No serif font is bundled (no license or size cost).
+- **Included in 09b**: columns panel, Show spaces toggle, column type badges, overrides moved to the status bar (theme moves to Settings).
+- **Not shown before it exists**: Health, Group, Rules, File B, saved comparisons, Copy / Export and "Compare with…" appear in the steps that build them; no disabled placeholders.
+
+**Decision (Claude, technical; Martin can change):**
+- **Column layout saved per file**: order, hidden and pinned columns are kept in `settings.json` for the 50 most recent files, by path, with the header names. Header names are not cell values, so the "don't store file contents" rule is kept. If the header no longer matches, the default layout is used.

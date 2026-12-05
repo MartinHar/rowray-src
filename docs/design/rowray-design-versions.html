@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rowray — five design directions</title>
+<style>
+/* ---------- Page (the document around the mockups) ---------- */
+:root{--p-bg:#eceef1;--p-ink:#1c1f24;--p-muted:#5d636d;--p-line:#d3d7dd;--p-card:#fff;--p-acc:#2b59c3}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--p-bg);color:var(--p-ink);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}
+.page{max-width:1360px;margin:0 auto;padding:36px 28px 80px}
+h1{font-size:30px;line-height:1.15;margin:0 0 8px;letter-spacing:-.01em}
+h2{font-size:21px;margin:56px 0 12px}
+h3{font-size:16px;margin:0 0 6px}
+p{margin:0 0 10px;max-width:78ch}
+.lead{color:var(--p-muted);font-size:16px}
+.pick{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:26px 0 14px}
+.pick button{all:unset;cursor:pointer;background:var(--p-card);border:1px solid var(--p-line);border-radius:10px;padding:12px 14px;display:flex;gap:12px;align-items:flex-start}
+.pick button:focus-visible,.scr button:focus-visible{outline:2px solid var(--p-acc);outline-offset:2px}
+.pick button[aria-selected=true]{border-color:var(--p-ink);box-shadow:inset 0 0 0 1px var(--p-ink)}
+.pick .sw{width:34px;height:34px;border-radius:8px;flex:none;border:1px solid rgba(0,0,0,.12)}
+.pick b{display:block;font-size:15px}
+.pick small{color:var(--p-muted);font-size:12.5px;line-height:1.35;display:block}
+.scr{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.scr button{all:unset;cursor:pointer;padding:6px 12px;border-radius:999px;font-size:13.5px;color:var(--p-muted);border:1px solid transparent}
+.scr button[aria-selected=true]{background:var(--p-ink);color:#fff}
+.scr button:hover:not([aria-selected=true]){border-color:var(--p-line)}
+.stage{width:100%;position:relative;border-radius:12px;overflow:hidden;box-shadow:0 1px 2px rgba(20,25,35,.08),0 12px 40px rgba(20,25,35,.14)}
+.stage>.app{transform-origin:0 0;position:absolute;left:0;top:0}
+.notes{display:grid;grid-template-columns:1.3fr 1fr 1fr 1fr;gap:22px;margin-top:22px;background:var(--p-card);border:1px solid var(--p-line);border-radius:12px;padding:20px 22px}
+.notes ul{margin:0;padding-left:18px}.notes li{margin:0 0 5px}
+.notes .idea p{font-size:15px}
+.meter{display:flex;gap:3px;margin:2px 0 10px}.meter i{width:18px;height:6px;border-radius:3px;background:var(--p-line)}.meter i.on{background:var(--p-ink)}
+.k{color:var(--p-muted);font-size:13px}
+.cards{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.cards div{background:var(--p-card);border:1px solid var(--p-line);border-radius:10px;padding:14px 16px}
+.cards p{font-size:14px;color:var(--p-muted);margin:0}
+table.matrix{border-collapse:collapse;width:100%;background:var(--p-card);font-size:13.5px;border:1px solid var(--p-line)}
+.matrix th,.matrix td{border-bottom:1px solid var(--p-line);padding:7px 10px;text-align:left;vertical-align:top}
+.matrix thead th{background:#f6f7f9;position:sticky;top:0}
+.matrix tr.grp td{background:#f6f7f9;font-weight:600}
+.matrix td.ph{color:var(--p-muted);white-space:nowrap}
+
+/* ---------- Mockup tokens and shared components ---------- */
+.app{width:1280px;height:790px;display:flex;flex-direction:column;overflow:hidden;background:var(--bg);color:var(--text);font:13px/1.35 var(--font);position:relative}
+.app *{box-sizing:border-box}
+.row{display:flex;align-items:center;gap:8px}
+.col{display:flex;flex-direction:column}
+.grow{flex:1;min-width:0}
+.muted{color:var(--muted)}
+.mono{font-family:var(--mono)}
+.btn{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:var(--r);border:1px solid var(--line);background:var(--ctl);color:var(--text);font-size:12.5px;white-space:nowrap}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn.sm{height:22px;padding:0 7px;font-size:12px}
+.field{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 8px;border-radius:var(--r);border:1px solid var(--line);background:var(--input);color:var(--text);font-size:12.5px;white-space:nowrap}
+.field.focus{border-color:var(--accent);box-shadow:0 0 0 2px var(--ring)}
+.kbd{font:11px var(--mono);padding:1px 5px;border-radius:4px;border:1px solid var(--line);color:var(--muted);background:var(--panel)}
+.chk{width:13px;height:13px;border-radius:3px;border:1px solid var(--muted);display:inline-block;vertical-align:-2px;position:relative}
+.chk.on{background:var(--accent);border-color:var(--accent)}
+.chk.on::after{content:"";position:absolute;left:3.5px;top:1px;width:3px;height:6px;border:solid var(--on-accent);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--ctl)}
+.seg span{padding:0 10px;height:24px;display:flex;align-items:center;font-size:12.5px;border-left:1px solid var(--line);white-space:nowrap}
+.seg span:first-child{border-left:0}
+.seg span.on{background:var(--accent);color:var(--on-accent)}
+.ico{width:15px;height:15px;flex:none;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.tag{display:inline-flex;align-items:center;gap:4px;padding:0 6px;height:18px;border-radius:4px;font-size:11px;background:var(--hover);color:var(--muted);white-space:nowrap}
+.sect{font-size:11.5px;font-weight:600;color:var(--muted);margin:14px 0 6px}
+.sect:first-child{margin-top:2px}
+.hr{height:1px;background:var(--line);margin:10px 0}
+.err{color:var(--del-ink)}
+.warnline{display:flex;gap:8px;align-items:center;background:var(--warn-bg);color:var(--warn);padding:6px 10px;border-radius:var(--r);font-size:12.5px}
+
+/* grid */
+.gridwrap{flex:1;min-height:0;overflow:hidden;position:relative;background:var(--bg)}
+table.grid{border-collapse:separate;border-spacing:0;font-family:var(--gridfont);font-size:var(--gridsize);white-space:nowrap;table-layout:fixed}
+.grid th,.grid td{height:var(--rowh);padding:0 8px;border-right:1px solid var(--gline);border-bottom:1px solid var(--gline);overflow:hidden;text-overflow:ellipsis;max-width:200px}
+.grid thead th{position:sticky;top:0;background:var(--head);font-weight:600;text-align:left;z-index:2;font-family:var(--font);font-size:12.5px;color:var(--text);height:calc(var(--rowh) + 4px)}
+.grid thead th .ty{font-weight:400;color:var(--muted);font-size:10.5px;margin-left:5px;font-family:var(--mono)}
+.grid thead th .so{color:var(--accent);margin-left:4px;font-weight:700}
+.grid thead th .fi{color:var(--accent);margin-left:3px}
+.grid td.rn,.grid th.rn{background:var(--head);color:var(--muted);text-align:right;font-family:var(--mono);font-size:11.5px;position:sticky;left:0;z-index:1;width:76px}
+.grid thead th.rn{z-index:3}
+.grid td.n{text-align:right;font-variant-numeric:tabular-nums}
+.grid tr:nth-child(even) td{background:var(--zebra)}
+.grid tr:nth-child(even) td.rn{background:var(--head)}
+.grid td.sel,.grid tr:nth-child(even) td.sel{background:var(--sel)}
+.grid th.sel{background:var(--sel-head);color:var(--text)}
+.grid td.m{background:var(--match)!important}
+.grid td.mc{background:var(--matchcur)!important;box-shadow:inset 0 0 0 2px var(--matchring)}
+.grid td.cur{box-shadow:inset 0 0 0 2px var(--accent)}
+.grid td.empty::after{content:"empty";color:var(--muted);font-style:italic;font-size:11px;font-family:var(--font)}
+.ws{color:var(--muted);opacity:.85}
+/* diff */
+.grid td.add,.grid tr:nth-child(even) td.add{background:var(--add-bg)}
+.grid td.del,.grid tr:nth-child(even) td.del{background:var(--del-bg);color:var(--muted)}
+.grid td.chg,.grid tr:nth-child(even) td.chg{background:var(--chg-bg);box-shadow:inset 0 -2px 0 var(--chg-ink)}
+.grid td.st{font-family:var(--font);font-size:11.5px;width:96px}
+.st-add{color:var(--add-ink)}.st-del{color:var(--del-ink)}.st-chg{color:var(--chg-ink)}.st-same{color:var(--muted)}
+.old{text-decoration:line-through;color:var(--muted);margin-right:5px}
+.arrow{color:var(--muted);margin:0 4px}
+/* bars */
+.statusbar{height:28px;display:flex;align-items:center;gap:14px;padding:0 12px;font-size:12px;border-top:1px solid var(--line);background:var(--panel);color:var(--muted);white-space:nowrap}
+.statusbar b{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}
+.statusbar .chipbtn{padding:2px 6px;border-radius:4px}
+.statusbar .chipbtn:hover{background:var(--hover)}
+.strip{display:flex;align-items:center;gap:10px;white-space:nowrap;overflow:hidden;padding:6px 12px;border-bottom:1px solid var(--line);background:var(--panel);font-size:12.5px}
+.cond{flex:none;display:inline-flex;align-items:center;gap:0;border:1px solid var(--line);border-radius:var(--r);background:var(--input);height:26px;overflow:hidden}
+.cond span{padding:0 8px;border-right:1px solid var(--line);height:100%;display:flex;align-items:center}
+.cond span:last-child{border-right:0}
+.pill{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 9px;border-radius:999px;font-size:12px;border:1px solid var(--line);background:var(--ctl);white-space:nowrap}
+.pill.on{border-color:var(--accent);color:var(--accent);background:var(--ring)}
+/* generic table */
+table.tbl{border-collapse:collapse;width:100%;font-size:12.5px}
+.tbl th{font-weight:600;text-align:left;color:var(--muted);font-size:11.5px;padding:6px 10px;border-bottom:1px solid var(--line);background:var(--panel);white-space:nowrap}
+.tbl td{padding:6px 10px;border-bottom:1px solid var(--gline);white-space:nowrap}
+.tbl td.n,.tbl th.n{text-align:right;font-variant-numeric:tabular-nums}
+.tbl tr.hl td{background:var(--sel)}
+.tbl tfoot td{font-weight:600;border-top:1px solid var(--line);background:var(--panel)}
+/* overlays */
+.scrim{position:absolute;inset:0;background:var(--scrim);display:flex;align-items:flex-start;justify-content:center;padding-top:70px;z-index:20}
+.dialog{background:var(--panel2);border:1px solid var(--line);border-radius:calc(var(--r) + 4px);box-shadow:0 20px 60px rgba(0,0,0,.28);width:640px;overflow:hidden}
+.dialog .dh{padding:14px 18px;border-bottom:1px solid var(--line);font-weight:600;font-size:14px;display:flex;align-items:center}
+.dialog .db{padding:14px 18px}
+.dialog .df{padding:12px 18px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:8px;background:var(--panel)}
+.opt{display:flex;gap:10px;align-items:flex-start;padding:8px 0}
+.opt .grow small{display:block;color:var(--muted);font-size:12px}
+.radio{width:14px;height:14px;border-radius:50%;border:1px solid var(--muted);flex:none;margin-top:1px}
+.radio.on{border:4px solid var(--accent)}
+.bar{height:6px;border-radius:3px;background:var(--hover);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent)}
+.sumbar{display:flex;height:10px;border-radius:5px;overflow:hidden}
+.sumbar i{display:block;height:100%}
+.empty-ill{border:1.5px dashed var(--line);border-radius:calc(var(--r) + 6px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--muted);text-align:center}
+
+/* ---------- V1 Native Calm ---------- */
+.v1{--font:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;--gridfont:var(--font);--gridsize:12.5px;--rowh:24px;--r:6px;
+--bg:#fff;--panel:#f5f5f7;--panel2:#fff;--ctl:#fff;--input:#fff;--line:#dcdce0;--gline:#ececef;--head:#f7f7f9;--zebra:#fbfbfc;--hover:#ebebef;--text:#1d1d1f;--muted:#6e6e73;--accent:#006ae0;--on-accent:#fff;--ring:rgba(0,106,224,.14);--sel:#d6e6fb;--sel-head:#c4daf7;--match:#fff1a8;--matchcur:#ffc84a;--matchring:#b77f00;--warn-bg:#fdf3d8;--warn:#8a5a00;
+--add-bg:#e3f6e8;--add-ink:#1a7f37;--del-bg:#fde8e8;--del-ink:#c42b1c;--chg-bg:#fff4d6;--chg-ink:#a86a00;--scrim:rgba(30,30,35,.28)}
+.v1 .title{height:34px;display:flex;align-items:center;justify-content:center;background:#ececef;border-bottom:1px solid var(--line);font-size:12.5px;font-weight:600;color:#4a4a4f;position:relative}
+.v1 .lights{position:absolute;left:12px;display:flex;gap:7px}.v1 .lights i{width:12px;height:12px;border-radius:50%;background:#ff5f57}.v1 .lights i:nth-child(2){background:#febc2e}.v1 .lights i:nth-child(3){background:#28c840}
+.v1 .tb{height:44px;display:flex;align-items:center;gap:10px;padding:0 12px;border-bottom:1px solid var(--line);background:var(--panel)}
+.v1 .side{width:220px;border-right:1px solid var(--line);background:var(--panel);padding:10px 8px;font-size:12.5px;overflow:hidden}
+.v1 .side .it{display:flex;align-items:center;gap:7px;padding:5px 8px;border-radius:5px;white-space:nowrap;overflow:hidden}
+.v1 .side .it.on{background:var(--sel)}
+.v1 .side .it small{margin-left:auto;color:var(--muted)}
+.v1 .insp{width:270px;border-left:1px solid var(--line);background:var(--panel);padding:12px 14px;overflow:hidden;font-size:12.5px}
+.v1 .kv{display:flex;justify-content:space-between;padding:3px 0}.v1 .kv b{font-weight:600;font-variant-numeric:tabular-nums}
+
+/* ---------- V2 Workbench (dark) ---------- */
+.v2{--font:"Segoe UI",-apple-system,BlinkMacSystemFont,system-ui,sans-serif;--mono:"JetBrains Mono","SF Mono",Menlo,Consolas,monospace;--gridfont:var(--mono);--gridsize:12px;--rowh:22px;--r:4px;
+--bg:#17191d;--panel:#1f2227;--panel2:#23262c;--ctl:#2a2e35;--input:#14161a;--line:#33373f;--gline:#24272d;--head:#1f2227;--zebra:#1a1c20;--hover:#2c3038;--text:#d9dce2;--muted:#8b919c;--accent:#e8a33d;--on-accent:#1a1208;--ring:rgba(232,163,61,.16);--sel:#3a3020;--sel-head:#4a3b22;--match:#3d3a16;--matchcur:#6b5310;--matchring:#e8c040;--warn-bg:#3a3018;--warn:#f0c45a;
+--add-bg:#173022;--add-ink:#5fd38d;--del-bg:#3a1c1e;--del-ink:#ff8a80;--chg-bg:#2f2a17;--chg-ink:#f0c45a;--scrim:rgba(0,0,0,.5)}
+.v2 .act{width:52px;background:#121418;border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;padding-top:8px;gap:2px}
+.v2 .act span{width:52px;height:46px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--muted);font-size:9.5px;gap:3px;border-left:2px solid transparent}
+.v2 .act span.on{color:var(--text);border-left-color:var(--accent)}
+.v2 .act .ico{width:18px;height:18px}
+.v2 .pane{width:250px;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;font-size:12.5px}
+.v2 .pane .ph{height:34px;display:flex;align-items:center;padding:0 12px;font-size:11.5px;font-weight:600;color:var(--muted);border-bottom:1px solid var(--line)}
+.v2 .tabs{height:34px;display:flex;background:#121418;border-bottom:1px solid var(--line)}
+.v2 .tabs span{display:flex;align-items:center;gap:7px;padding:0 14px;border-right:1px solid var(--line);color:var(--muted);font-size:12.5px;white-space:nowrap}
+.v2 .tabs span.on{background:var(--bg);color:var(--text);box-shadow:inset 0 2px 0 var(--accent)}
+.v2 .bottom{height:200px;border-top:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column}
+.v2 .bottom .bt{display:flex;gap:18px;padding:0 14px;height:32px;align-items:center;font-size:11.5px;color:var(--muted);border-bottom:1px solid var(--line)}
+.v2 .bottom .bt span.on{color:var(--text);box-shadow:inset 0 -2px 0 var(--accent);height:100%;display:flex;align-items:center}
+.v2 .statusbar{background:#2b2418;color:#e9d2a8;border-top-color:#3d331f}
+.v2 .statusbar b{color:#fff3dc}
+.v2 .li{padding:5px 12px;display:flex;gap:8px;align-items:center;white-space:nowrap;overflow:hidden}
+.v2 .li.on{background:var(--hover)}
+
+/* ---------- V3 Inspector ---------- */
+.v3{--font:"Avenir Next","Segoe UI Variable","Segoe UI",system-ui,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;--gridfont:var(--font);--gridsize:12.5px;--rowh:26px;--r:8px;
+--bg:#fbfcfc;--panel:#f1f4f4;--panel2:#fff;--ctl:#fff;--input:#fff;--line:#d5dddd;--gline:#e7ecec;--head:#f1f4f4;--zebra:#fbfcfc;--hover:#e5ebeb;--text:#17292a;--muted:#5b6f70;--accent:#0f766e;--on-accent:#fff;--ring:rgba(15,118,110,.13);--sel:#d3ece8;--sel-head:#bfe2dc;--match:#fdf0b5;--matchcur:#f9d25e;--matchring:#a07700;--warn-bg:#fbf1d9;--warn:#7d5600;
+--add-bg:#ddf3e6;--add-ink:#16794a;--del-bg:#fbe4e2;--del-ink:#b4321f;--chg-bg:#fdf1d6;--chg-ink:#9a6200;--scrim:rgba(20,40,40,.25)}
+.v3 .top{height:56px;display:flex;align-items:center;gap:12px;padding:0 16px;border-bottom:1px solid var(--line);background:var(--panel2)}
+.v3 .omni{flex:1;max-width:560px;height:34px;border-radius:10px;border:1px solid var(--line);background:var(--panel);display:flex;align-items:center;gap:8px;padding:0 12px;color:var(--muted);font-size:13px}
+.v3 .omni.focus{background:#fff;border-color:var(--accent);box-shadow:0 0 0 3px var(--ring);color:var(--text)}
+.v3 .lens{display:flex;gap:6px;align-items:center;padding:8px 16px;border-bottom:1px solid var(--line);background:var(--panel2)}
+.v3 .side{width:330px;border-left:1px solid var(--line);background:var(--panel2);display:flex;flex-direction:column}
+.v3 .itabs{display:flex;border-bottom:1px solid var(--line);padding:0 10px}
+.v3 .itabs span{padding:10px 9px;font-size:12.5px;color:var(--muted)}
+.v3 .itabs span.on{color:var(--accent);box-shadow:inset 0 -2px 0 var(--accent);font-weight:600}
+.v3 .ib{padding:14px 16px;overflow:hidden;flex:1}
+.v3 .big{font-size:26px;font-weight:600;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.v3 .stat{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px;margin-top:12px}
+.v3 .stat div small{display:block;color:var(--muted);font-size:11.5px}.v3 .stat div b{font-size:14px;font-variant-numeric:tabular-nums}
+.v3 .rec{display:grid;grid-template-columns:110px 1fr;font-size:12.5px}
+.v3 .rec div{padding:5px 0;border-bottom:1px solid var(--gline);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.v3 .rec div:nth-child(odd){color:var(--muted)}
+
+/* ---------- V4 Split desk (compare-first) ---------- */
+.v4{--font:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;--serif:"Iowan Old Style","Charter","Georgia",serif;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;--gridfont:var(--font);--gridsize:12.5px;--rowh:25px;--r:5px;
+--bg:#ffffff;--panel:#f3f3f7;--panel2:#fff;--ctl:#fff;--input:#fff;--line:#d6d6e0;--gline:#ebebf1;--head:#f6f6fa;--zebra:#ffffff;--hover:#e9e9f1;--text:#1b1b2b;--muted:#636378;--accent:#4338ca;--on-accent:#fff;--ring:rgba(67,56,202,.13);--sel:#e0defb;--sel-head:#cfccf6;--match:#fff1a8;--matchcur:#ffc84a;--matchring:#b77f00;--warn-bg:#fdf0d5;--warn:#7f5200;
+--add-bg:#dcf5e5;--add-ink:#11703b;--del-bg:#fde4e6;--del-ink:#b4232f;--chg-bg:#fff2cc;--chg-ink:#8f5b00;--scrim:rgba(25,25,45,.3)}
+.v4 .dtabs{height:40px;display:flex;align-items:flex-end;gap:2px;padding:0 10px;background:#e7e7ef;border-bottom:1px solid var(--line)}
+.v4 .dtabs span{height:32px;display:flex;align-items:center;gap:8px;padding:0 14px;border-radius:7px 7px 0 0;color:var(--muted);font-size:12.5px;white-space:nowrap}
+.v4 .dtabs span.on{background:var(--bg);color:var(--text);border:1px solid var(--line);border-bottom-color:var(--bg);margin-bottom:-1px}
+.v4 .tb{height:44px;display:flex;align-items:center;gap:10px;padding:0 14px;border-bottom:1px solid var(--line)}
+.v4 h4{font-family:var(--serif);font-weight:600;font-size:22px;margin:0;letter-spacing:-.005em}
+.v4 .slot{flex:1;height:250px}
+.v4 .ruler{width:16px;border-left:1px solid var(--line);background:var(--panel);position:relative}
+.v4 .ruler i{position:absolute;left:3px;right:3px;height:3px;border-radius:1px}
+.v4 .colpane{width:210px;border-right:1px solid var(--line);background:var(--panel);padding:10px;font-size:12.5px}
+.v4 .colpane .ci{display:flex;align-items:center;gap:7px;padding:4px 4px;border-radius:4px}
+.v4 .colpane .ci .tag{margin-left:auto}
+
+/* ---------- V5 Query line ---------- */
+.v5{--font:system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"SF Mono","Cascadia Code",Menlo,Consolas,monospace;--gridfont:var(--font);--gridsize:12.5px;--rowh:25px;--r:7px;
+--bg:#f7f8f6;--panel:#eef0ec;--panel2:#fff;--ctl:#fff;--input:#fff;--line:#d6dad2;--gline:#e6e9e3;--head:#eef0ec;--zebra:#f7f8f6;--hover:#e3e7df;--text:#161a14;--muted:#5f675a;--accent:#b4235a;--on-accent:#fff;--ring:rgba(180,35,90,.12);--sel:#f6dbe6;--sel-head:#efc6d6;--match:#fff0a6;--matchcur:#ffc94d;--matchring:#a87400;--warn-bg:#fbf0d5;--warn:#7b5400;
+--add-bg:#dff2df;--add-ink:#1f6e2a;--del-bg:#f9e0e0;--del-ink:#a8261d;--chg-bg:#fbf0cf;--chg-ink:#8a5c00;--scrim:rgba(22,26,20,.32)}
+.v5 .qtop{padding:12px 16px 10px;border-bottom:1px solid var(--line);background:var(--panel2)}
+.v5 .q{display:flex;align-items:center;gap:6px;min-height:40px;border:1.5px solid var(--text);border-radius:10px;padding:5px 8px;background:#fff;flex-wrap:nowrap;overflow:hidden}
+.v5 .st{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:7px;background:var(--panel);font-size:12.5px;white-space:nowrap;border:1px solid var(--line)}
+.v5 .st em{font-style:normal;color:var(--accent);font-weight:600;font-family:var(--mono);font-size:11.5px}
+.v5 .st.src{background:var(--text);color:#fff;border-color:var(--text)}.v5 .st.src em{color:#f5b8cf}
+.v5 .sep{color:var(--muted)}
+.v5 .drawer{border-top:1px solid var(--line);background:var(--panel2);padding:10px 16px;display:flex;gap:28px;align-items:center}
+.v5 .drawer div small{display:block;color:var(--muted);font-size:11px}.v5 .drawer div b{font-size:15px;font-variant-numeric:tabular-nums}
+.v5 .pal{width:620px;background:#fff;border-radius:12px;border:1px solid var(--line);box-shadow:0 24px 70px rgba(0,0,0,.25);overflow:hidden}
+.v5 .pal .pi{display:flex;align-items:center;gap:10px;padding:7px 14px;font-size:13px}
+.v5 .pal .pi.on{background:var(--sel)}
+.v5 .pal .pi .kbd{margin-left:auto}
+.v5 .pal .pg{padding:8px 14px 2px;font-size:11.5px;color:var(--muted);font-weight:600}
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>Rowray: five design directions</h1>
+  <p class="lead">Each direction is a full app mockup with every V1 and V2 feature: viewing, search, sort and filter, totals, copy and export, compare with reports and profiles, QA checks, group by, validation rules and masking. Pick a version, then click through its screens. Below the mockup: the idea, what it improves, the trade-offs, and how much work it is in egui. The data is made up; the layout is what matters.</p>
+
+  <div class="pick" role="tablist" aria-label="Design version" id="pick"></div>
+  <div class="scr" role="tablist" aria-label="Screen" id="scr"></div>
+  <div class="stage" id="stage"></div>
+  <div class="notes" id="notes"></div>
+
+  <h2>UX improvements for any version</h2>
+  <p class="lead">From a review of the current app (steps 05–09). They don't depend on which direction you pick, and every mockup already includes them.</p>
+  <div class="cards" id="improve"></div>
+
+  <h2>Where each feature lives</h2>
+  <p class="lead">The full V1 and V2 feature list, and where each one sits in each version. "Now" marks features that already exist in the build.</p>
+  <div id="matrix"></div>
+</div>
+
+<script>
+/* ================= Data ================= */
+function rng(s){return function(){s=(s*1664525+1013904223)>>>0;return s/4294967296}}
+const R0=rng(7);
+const SYMS=['AAPL','MSFT','NVDA','AMZN','GOOG','TSLA','META'];
+function fmt2(n){const s=Math.abs(n).toFixed(2);return (n<0?'-':'')+s}
+function grp(n){return String(n).replace(/\B(?=(\d{3})+(?!\d))/g,' ')}
+const COLS=[['id','ID'],['trade_date','date'],['settle_time','time'],['symbol','Aa'],['side','Aa'],['qty','123'],['price','1.0'],['amount','1.0'],['currency','Aa'],['account','ID'],['note','Aa']];
+const NUM=new Set(['qty','price','amount']);
+// View: AAPL only, sorted by amount desc (matches the step 09 hand test top row)
+const VIEW=[];(function(){let amt=99998.24;const ids=[1850934,2311208,733514,4901122,1201876,3388045,640219,2977430,4410018,100008,1555302,2846611,3920774,812449,4077361,2190553,3601938,1033870,4766205,2450097,3172644,566381,1902245,4310872,2766419,931557];
+ids.forEach((id,i)=>{const q=Math.round(10+R0()*900);const pr=(amt/q).toFixed(4);VIEW.push({rn:id-100000,id:String(id),trade_date:'2026-11-'+String(10+Math.floor(R0()*18)).padStart(2,'0'),settle_time:String(9+Math.floor(R0()*8)).padStart(2,'0')+':'+String(Math.floor(R0()*60)).padStart(2,'0')+':'+String(Math.floor(R0()*60)).padStart(2,'0'),symbol:'AAPL',side:R0()>.5?'BUY':'SELL',qty:String(q),price:pr,amount:fmt2(amt),currency:i===7?'EUR':'USD',account:'ACC-'+String(Math.floor(R0()*9000)+1000).padStart(6,'0'),note:id===100008?'NEEDLE_RARE batch reconcile':(i===4?'  manual fix ':['','settled T+1','partial fill','client 0047','re-booked','—'][Math.floor(R0()*6)])});amt-=R0()*7.3})})();
+// Compare data
+const DCOLS=['id','symbol','qty','price','amount','status'];
+const DIFF=[
+ {s:'chg',a:['100231','AAPL','120','231.0400','27724.80','FILLED'],b:['100231','AAPL','120','231.0400','27724.80','SETTLED'],c:[5]},
+ {s:'same',a:['100232','MSFT','40','418.2200','16728.80','SETTLED']},
+ {s:'chg',a:['100233','NVDA','300','141.1200','42336.00','SETTLED'],b:['100233','NVDA','300','141.2500','42375.00','SETTLED'],c:[3,4]},
+ {s:'del',a:['100234','TSLA','15','352.5600','5288.40','CANCELLED']},
+ {s:'same',a:['100235','AMZN','80','207.9100','16632.80','SETTLED']},
+ {s:'add',b:['100236','META','25','574.3300','14358.25','FILLED']},
+ {s:'same',a:['100237','GOOG','60','171.2000','10272.00','SETTLED']},
+ {s:'chg',a:['100238','AAPL','200','229.8800','45976.00','FILLED'],b:['100238','AAPL','2000','229.8800','459760.00','FILLED'],c:[2,4]},
+ {s:'same',a:['100239','MSFT','10','417.0500','4170.50','SETTLED']},
+ {s:'same',a:['100240','NVDA','95','140.7700','13373.15','SETTLED']},
+ {s:'add',b:['100241','AAPL','70','230.1000','16107.00','NEW']},
+ {s:'chg',a:['100242','TSLA','12','351.0000','4212.00','FILLED'],b:['100242','TSLA','21','351.0000','7371.00','FILLED'],c:[2,4]},
+ {s:'same',a:['100243','AMZN','33','208.4000','6877.20','SETTLED']},
+ {s:'same',a:['100244','GOOG','150','170.9900','25648.50','SETTLED']},
+ {s:'del',a:['100245','META','5','575.0000','2875.00','FILLED']},
+ {s:'same',a:['100246','AAPL','44','230.5000','10142.00','SETTLED']},
+ {s:'same',a:['100247','MSFT','21','416.6600','8749.86','SETTLED']},
+ {s:'chg',a:['100248','NVDA','500','139.9000','69950.00','FILLED'],b:['100248','NVDA','500','139.9000','69950.50','FILLED'],c:[4]},
+ {s:'same',a:['100249','AMZN','64','209.0000','13376.00','SETTLED']},
+ {s:'same',a:['100250','GOOG','18','172.4400','3103.92','SETTLED']},
+];
+const STLABEL={add:'+ Added',del:'− Removed',chg:'~ Changed',same:'= Same'};
+const CMP={a:'orders_2026-11-30.csv',b:'orders_2026-12-01.csv',same:'1 204 388',chg:'3 912',add:'1 077',del:'864',warn:'2 duplicate keys in B'};
+const TOT={sum:'1 492 076 248.97',count:'231 503',num:'231 503',avg:'6 445.18',min:'-99 995.05',max:'99 998.24',skip:'0'};
+
+/* ================= Helpers ================= */
+const IC={
+search:'<circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/>',
+filter:'<path d="M2 3h12l-4.5 5.5V13l-3 1.5V8.5z"/>',
+sort:'<path d="M5 3v10M2.5 10.5 5 13l2.5-2.5M11 13V3M8.5 5.5 11 3l2.5 2.5"/>',
+cmp:'<rect x="1.5" y="2.5" width="5" height="11" rx="1"/><rect x="9.5" y="2.5" width="5" height="11" rx="1"/>',
+check:'<path d="M8 1.5 14 4v4c0 3.5-2.6 5.6-6 6.5C4.6 13.6 2 11.5 2 8V4z"/><path d="m5.5 8 2 2 3-3.5"/>',
+group:'<rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/>',
+rule:'<path d="M3 4h7M3 8h10M3 12h5"/><path d="m11 11 1.5 1.5L15 10"/>',
+exp:'<path d="M8 10V2M5 5l3-3 3 3"/><path d="M3 9v4.5h10V9"/>',
+copy:'<rect x="5" y="5" width="9" height="9" rx="1.5"/><path d="M11 5V3a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h2"/>',
+file:'<path d="M4 1.5h5l3.5 3.5v9.5H4z"/><path d="M9 1.5V5h3.5"/>',
+gear:'<circle cx="8" cy="8" r="2.2"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/>',
+plus:'<path d="M8 3v10M3 8h10"/>',x:'<path d="m4 4 8 8M12 4l-8 8"/>',
+down:'<path d="m4 6 4 4 4-4"/>',side:'<rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11"/>',
+up:'<path d="m4 10 4-4 4 4"/>',next:'<path d="m6 3 5 5-5 5"/>',prev:'<path d="m10 3-5 5 5 5"/>',
+clock:'<circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/>',star:'<path d="m8 2 1.8 3.8 4.2.5-3.1 2.9.8 4.1L8 11.3l-3.7 2 .8-4.1L2 6.3l4.2-.5z"/>',
+eye:'<path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/>',
+cols:'<rect x="2" y="2.5" width="12" height="11" rx="1"/><path d="M6 2.5v11M10 2.5v11"/>',
+cmd:'<path d="M5.5 2.5a2 2 0 1 0 0 4h5a2 2 0 1 0 0-4v11a2 2 0 1 0 0-4h-5a2 2 0 1 0 0 4z"/>',
+mask:'<rect x="2" y="5" width="12" height="7" rx="1.5"/><path d="M5 8.5h.01M8 8.5h.01M11 8.5h.01"/>',
+row:'<rect x="2" y="2" width="12" height="12" rx="1.5"/><path d="M2 6h12M6 6v8"/>',
+};
+const ic=(n,c='')=>`<svg class="ico ${c}" viewBox="0 0 16 16" aria-hidden="true">${IC[n]}</svg>`;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function showWs(v){ // QA aid: visible leading/trailing spaces
+  const m=v.match(/^(\s*)(.*?)(\s*)$/);if(!m[1]&&!m[3])return esc(v);
+  return `<span class="ws">${'·'.repeat(m[1].length)}</span>${esc(m[2])}<span class="ws">${'·'.repeat(m[3].length)}</span>`;}
+
+/* ================= Shared renderers ================= */
+function grid(o={}){
+  const cols=o.cols||COLS, rows=o.rows||VIEW;
+  let h='<table class="grid"><thead><tr><th class="rn">Row</th>';
+  cols.forEach(([c,t])=>{const s=o.sort&&o.sort[c];h+=`<th class="${o.selCol===c?'sel':''}" style="width:${c==='note'?190:c==='account'?110:c==='settle_time'?92:c==='id'?84:86}px">${c}${o.types!==false?`<span class="ty">${t}</span>`:''}${s?`<span class="so">${s}</span>`:''}${o.filt&&o.filt.includes(c)?`<span class="fi">${ic('filter')}</span>`.replace('class="ico ','class="ico " style="width:11px;height:11px;vertical-align:-1px" '):''}</th>`});
+  h+='</tr></thead><tbody>';
+  rows.slice(0,o.n||30).forEach((r,i)=>{h+=`<tr><td class="rn">${grp(r.rn)}</td>`;cols.forEach(([c])=>{let cl=[];if(NUM.has(c))cl.push('n');if(o.selCol===c)cl.push('sel');
+    if(o.match&&r[c]&&r[c].includes('NEEDLE'))cl.push('mc');if(o.cur&&o.cur[0]===i&&o.cur[1]===c)cl.push('cur');if(r[c]==='')cl.push('empty');
+    h+=`<td class="${cl.join(' ')}">${c==='note'?showWs(r[c]):esc(r[c])}</td>`});h+='</tr>'});
+  return h+'</tbody></table>';
+}
+function diffGrid(mode,o={}){ // mode: 'side' | 'unified'
+  let rows=o.only?DIFF.filter(d=>o.only.includes(d.s)):DIFF;
+  if(o.only){const sh=a=>a&&[String(+a[0]+417),...a.slice(1)];rows=rows.concat(rows.map(d=>({...d,a:sh(d.a),b:sh(d.b)})),rows.map(d=>({...d,a:sh(sh(d.a)),b:sh(sh(d.b))})))}
+  let h='<table class="grid"><thead><tr><th class="rn">Row</th><th class="st">Status</th>';
+  if(mode==='side'){DCOLS.forEach(c=>h+=`<th style="width:84px">A · ${c}</th>`);DCOLS.forEach(c=>h+=`<th style="width:84px">B · ${c}</th>`)}
+  else DCOLS.forEach(c=>h+=`<th style="width:${c==='status'?150:c==='amount'?190:110}px">${c}${c==='id'?'<span class="ty">key</span>':''}</th>`);
+  h+='</tr></thead><tbody>';
+  rows.forEach((d,i)=>{h+=`<tr><td class="rn">${grp(231+i*3)}</td><td class="st st-${d.s}">${STLABEL[d.s]}</td>`;
+    if(mode==='side'){
+      DCOLS.forEach((c,j)=>{const v=d.a?d.a[j]:'';const cls=d.s==='del'?'del':d.s==='add'?'':(d.c&&d.c.includes(j)?'chg':'');h+=`<td class="${cls} ${j>1&&j<5?'n':''}">${esc(v)}</td>`});
+      DCOLS.forEach((c,j)=>{const v=d.b?d.b[j]:(d.s==='same'?d.a[j]:'');const cls=d.s==='add'?'add':d.s==='del'?'':(d.c&&d.c.includes(j)?'chg':'');h+=`<td class="${cls} ${j>1&&j<5?'n':''}">${esc(v)}</td>`});
+    }else{
+      DCOLS.forEach((c,j)=>{let v,cls='';if(d.s==='chg'&&d.c.includes(j)){v=`<span class="old">${esc(d.a[j])}</span>${esc(d.b[j])}`;cls='chg'}else{v=esc((d.b||d.a)[j]);cls=d.s==='add'?'add':d.s==='del'?'del':''}
+        h+=`<td class="${cls} ${j>1&&j<5?'n':''}">${v}</td>`});
+    }h+='</tr>'});
+  return h+'</tbody></table>';
+}
+function totalsInline(){return `<span>Sum <b>${TOT.sum}</b></span><span>Count <b>${TOT.count}</b></span><span>Numeric <b>${TOT.num}</b></span><span>Avg <b>${TOT.avg}</b></span><span>Min <b>${TOT.min}</b></span><span>Max <b>${TOT.max}</b></span><span>Skipped <b>${TOT.skip}</b></span>`}
+function filterStrip(){return `<div class="strip">${ic('filter')}<span class="cond"><span>symbol</span><span>equals</span><span class="mono">AAPL</span></span><span class="btn sm ghost">${ic('plus')} Add condition</span><span class="muted">·</span><span style="overflow:hidden;text-overflow:ellipsis">Showing <b>231 503</b> of 5 111 750 rows · sorted by <b>amount</b>, largest first</span><span class="grow"></span><span class="btn sm">Clear filter and sort</span></div>`}
+function cmpSummary(style){
+  const tot=1204388+3912+1077+864;const w=n=>(n/tot*100);
+  if(style==='bar')return `<div class="col" style="gap:8px;padding:14px 16px;border-bottom:1px solid var(--line)">
+   <div class="row" style="gap:18px;font-size:13px"><span class="st-chg">~ Changed <b>${CMP.chg}</b></span><span class="st-add">+ Added <b>${CMP.add}</b></span><span class="st-del">− Removed <b>${CMP.del}</b></span><span class="st-same">= Same <b>${CMP.same}</b></span><span class="grow"></span><span class="warnline" style="padding:3px 9px">⚠ ${CMP.warn} · <u>Show them</u></span></div>
+   <div class="sumbar"><i style="width:8%;background:var(--chg-ink)"></i><i style="width:4%;background:var(--add-ink)"></i><i style="width:3%;background:var(--del-ink)"></i><i style="flex:1;background:var(--hover)"></i></div><span class="muted" style="font-size:11.5px">Bar not to scale below 1 %: small groups are shown at a minimum width so they stay visible.</span></div>`;
+  return `<div class="row" style="gap:8px;padding:10px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap">
+   <span class="pill on">All differences <b>5 853</b></span><span class="pill"><span class="st-chg">~</span> Changed ${CMP.chg}</span><span class="pill"><span class="st-add">+</span> Added ${CMP.add}</span><span class="pill"><span class="st-del">−</span> Removed ${CMP.del}</span><span class="pill">= Same ${CMP.same}</span>
+   <span class="pill">Changed in: any column ${ic('down')}</span><span class="grow"></span><span class="warnline" style="padding:3px 9px">⚠ ${CMP.warn}</span></div>`;
+}
+function cmpSetup(){
+  return `<div style="display:grid;grid-template-columns:1fr 1fr;gap:18px">
+   <div><div class="sect">File A (before)</div><div class="field" style="width:100%">${ic('file')} ${CMP.a}<span class="grow"></span><span class="muted">412 MB</span></div></div>
+   <div><div class="sect">File B (after)</div><div class="field" style="width:100%">${ic('file')} ${CMP.b}<span class="grow"></span><span class="muted">415 MB</span></div></div></div>
+   <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:6px">
+   <div><div class="sect">Match rows by</div>
+     <div class="opt"><span class="radio on"></span><div class="grow">Key columns <small>Rows with the same key are compared.</small></div></div>
+     <div class="row" style="padding-left:24px;gap:6px"><span class="pill on">id ${ic('x')}</span><span class="pill">${ic('plus')} Add column</span></div>
+     <div style="padding-left:24px;margin-top:6px;font-size:12px" class="st-add">✓ id is unique in A. In B, 2 values appear twice.</div>
+     <div class="opt"><span class="radio"></span><div class="grow">Row number <small>Row 1 with row 1, row 2 with row 2.</small></div></div>
+     <div class="sect">Columns</div>
+     <table class="tbl"><thead><tr><th>A</th><th></th><th>B</th><th>Compare</th></tr></thead><tbody>
+     <tr><td>id</td><td class="muted">=</td><td>id</td><td><span class="tag">key</span></td></tr>
+     <tr><td>qty</td><td class="muted">=</td><td>qty</td><td><span class="chk on"></span></td></tr>
+     <tr><td>amount</td><td class="muted">→</td><td>amount_usd</td><td><span class="chk on"></span> <span class="muted">renamed</span></td></tr>
+     <tr><td>updated_at</td><td class="muted">=</td><td>updated_at</td><td><span class="chk"></span> <span class="muted">ignored</span></td></tr>
+     <tr><td class="muted">—</td><td></td><td>batch_id</td><td><span class="muted">only in B</span></td></tr></tbody></table></div>
+   <div><div class="sect">Options</div>
+     <div class="opt"><span class="chk on"></span><div class="grow">Numeric tolerance <span class="field" style="height:22px;margin-left:6px">0.01</span><small>1.000 and 1.004 count as the same.</small></div></div>
+     <div class="opt"><span class="chk on"></span><div class="grow">Ignore letter case</div></div>
+     <div class="opt"><span class="chk on"></span><div class="grow">Ignore spaces around values</div></div>
+     <div class="opt"><span class="chk on"></span><div class="grow">Ignore column order</div></div>
+     <div class="sect">Before you start</div>
+     <div class="warnline">⚠ B has 2 duplicate keys (id 100236, 100519). Duplicates are listed in the results, not compared.</div>
+     <div class="warnline" style="margin-top:6px">⚠ 14 rows in A have an empty key. They are counted and listed.</div></div></div>`;
+}
+function checks(){return `<table class="tbl"><thead><tr><th style="width:24px"></th><th>Finding</th><th class="n">Rows</th><th>First at</th><th></th></tr></thead><tbody>
+  <tr class="hl"><td class="err">●</td><td>Wrong number of fields: 12 instead of 11</td><td class="n">3</td><td class="mono">row 18 204</td><td><span class="btn sm">Show rows</span></td></tr>
+  <tr><td class="err">●</td><td>Quote opened and never closed</td><td class="n">1</td><td class="mono">row 4 990 112</td><td><span class="btn sm">Show rows</span></td></tr>
+  <tr><td style="color:var(--warn)">▲</td><td>Bytes that are not valid UTF-8 (shown as �)</td><td class="n">2</td><td class="mono">row 77 031</td><td><span class="btn sm">Show rows</span></td></tr>
+  <tr><td style="color:var(--warn)">▲</td><td>Values with spaces at the start or end</td><td class="n">1 812</td><td class="mono">row 14</td><td><span class="btn sm">Show rows</span></td></tr>
+  <tr><td class="st-add">✓</td><td class="muted">Line endings: all CRLF · header: 11 unique names</td><td class="n">—</td><td></td><td></td></tr></tbody></table>`}
+function profile(){return `<table class="tbl"><thead><tr><th>Column</th><th>Type</th><th class="n">Empty</th><th class="n">Unique</th><th class="n">Duplicated</th><th>Min</th><th>Max</th></tr></thead><tbody>
+  <tr><td>id</td><td><span class="tag">ID</span></td><td class="n">0</td><td class="n">5 111 750</td><td class="n">0</td><td class="mono">100001</td><td class="mono">5211750</td></tr>
+  <tr><td>trade_date</td><td><span class="tag">date</span></td><td class="n">0</td><td class="n">22</td><td class="n">5 111 728</td><td class="mono">2026-11-10</td><td class="mono">2026-11-27</td></tr>
+  <tr><td>symbol</td><td><span class="tag">text</span></td><td class="n">0</td><td class="n">7</td><td class="n">5 111 743</td><td>AAPL</td><td>TSLA</td></tr>
+  <tr class="hl"><td>amount</td><td><span class="tag">number · dot decimal</span></td><td class="n">212</td><td class="n">≈ 4 980 000</td><td class="n">≈ 131 000</td><td class="mono">-99995.05</td><td class="mono">99998.24</td></tr>
+  <tr><td>account</td><td><span class="tag">ID · leading zeros</span></td><td class="n">0</td><td class="n">9 000</td><td class="n">5 102 750</td><td class="mono">ACC-001000</td><td class="mono">ACC-009999</td></tr>
+  <tr><td>note</td><td><span class="tag">text</span></td><td class="n">3 401 220</td><td class="n">≈ 61 000</td><td class="n">—</td><td></td><td></td></tr></tbody></table>
+  <p class="muted" style="font-size:11.5px;margin:6px 10px">≈ approximate: counting every unique value exactly would need too much memory for this column.</p>`}
+function groupTbl(){const g=[['AAPL','231 503','1 492 076 248.97','6 445.18'],['MSFT','731 120','4 711 200 513.40','6 443.81'],['NVDA','729 884','4 704 119 802.12','6 445.03'],['AMZN','730 455','4 706 004 117.56','6 442.42'],['GOOG','731 902','4 717 433 090.08','6 445.42'],['TSLA','1 226 019','7 901 562 330.77','6 444.89'],['META','730 867','4 710 118 455.31','6 444.66']];
+  return `<table class="tbl"><thead><tr><th>symbol</th><th class="n">Count</th><th class="n">Sum of amount</th><th class="n">Average</th><th class="n">Min</th><th class="n">Max</th></tr></thead><tbody>${g.map((r,i)=>`<tr class="${i===0?'hl':''}"><td>${r[0]}</td><td class="n">${r[1]}</td><td class="n">${r[2]}</td><td class="n">${r[3]}</td><td class="n">-99 995.05</td><td class="n">99 998.24</td></tr>`).join('')}</tbody>
+  <tfoot><tr><td>Total · 7 groups</td><td class="n">5 111 750</td><td class="n">32 942 514 557.21</td><td class="n">6 444.39</td><td></td><td></td></tr></tfoot></table>
+  <p class="st-add" style="font-size:12px;margin:8px 10px">✓ Group sums add up to the column total. 212 empty amounts were not counted (shown in the column total too).</p>`}
+function rulesTbl(){return `<table class="tbl"><thead><tr><th>Column</th><th>Rule</th><th class="n">Violations</th><th></th></tr></thead><tbody>
+  <tr><td>id</td><td>Required · Unique</td><td class="n st-add">0</td><td></td></tr>
+  <tr class="hl"><td>amount</td><td>Number between <span class="mono">-100000</span> and <span class="mono">100000</span></td><td class="n err">212</td><td><span class="btn sm">Show rows</span></td></tr>
+  <tr><td>side</td><td>One of <span class="mono">BUY, SELL</span></td><td class="n err">4</td><td><span class="btn sm">Show rows</span></td></tr>
+  <tr><td>account</td><td>Matches <span class="mono">^ACC-\\d{6}$</span></td><td class="n st-add">0</td><td></td></tr>
+  <tr><td>trade_date</td><td>Type: date (YYYY-MM-DD)</td><td class="n err">1</td><td><span class="btn sm">Show rows</span></td></tr></tbody></table>`}
+function violations(){return `<table class="tbl"><thead><tr><th>Row</th><th>Column</th><th>Value</th><th>Problem</th></tr></thead><tbody>
+  <tr><td class="mono">88 301</td><td>amount</td><td class="mono muted">empty</td><td>Required number is empty</td></tr>
+  <tr><td class="mono">91 044</td><td>side</td><td class="mono">Buy</td><td>Not one of BUY, SELL</td></tr>
+  <tr><td class="mono">1 202 760</td><td>trade_date</td><td class="mono">2026-13-02</td><td>Not a valid date</td></tr>
+  <tr><td class="mono">2 400 118</td><td>side</td><td class="mono">·SELL</td><td>Not one of BUY, SELL (space at start)</td></tr></tbody></table>`}
+function exportDlg(o={}){return `<div class="dialog" style="${o.w?'width:'+o.w+'px':''}"><div class="dh">${ic('exp')}&nbsp; Copy and export<span class="grow"></span>${ic('x')}</div><div class="db">
+  <div class="seg" style="margin-bottom:12px"><span class="on">Copy selection</span><span>Export rows</span><span>Compare report</span></div>
+  <div class="sect">Selection: 26 rows × 3 columns</div>
+  <div class="row" style="gap:6px"><span class="pill on">TSV · for Excel</span><span class="pill">CSV</span><span class="pill">JSON</span><span class="pill">Markdown · for Jira</span><span class="grow"></span><label class="row" style="gap:6px"><span class="chk on"></span> With headers</label></div>
+  <div class="sect">Preview</div>
+  <pre class="mono" style="margin:0;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:8px 10px;font-size:11.5px;color:var(--text)">id\tsymbol\tamount\n1850934\tAAPL\t99998.24\n2311208\tAAPL\t99993.31\n…</pre>
+  <div class="hr"></div>
+  <div class="sect">Export rows (the next tab)</div>
+  <div class="opt"><span class="radio on"></span><div class="grow">The 231 503 rows shown, in this order <small>Filter and sort are applied. The source file is never changed.</small></div></div>
+  <div class="opt"><span class="chk"></span><div class="grow">Protect against spreadsheet formulas <small>Adds ' before values that start with = + - @. Plain numbers are never changed.</small></div></div>
+  <div class="opt"><span class="chk on"></span><div class="grow">Mask sensitive columns ${ic('mask')} <small>account: last 4 characters · email: full. Suggested: card_number looks like card numbers.</small></div></div>
+  </div><div class="df"><span class="muted grow" style="align-self:center;font-size:12px">Copies up to 50 MB; larger selections are exported to a file.</span><span class="btn">Cancel</span><span class="btn pri">${ic('copy')} Copy as TSV</span></div></div>`}
+function reportDlg(){return `<div class="dialog"><div class="dh">Compare report<span class="grow"></span>${ic('x')}</div><div class="db">
+  <div class="opt"><span class="radio on"></span><div class="grow">HTML report <small>One file that opens offline in any browser. Files, options, summary and the first 10 000 differences (5 853 in total).</small></div></div>
+  <div class="opt"><span class="radio"></span><div class="grow">CSV of differences <small>One row per changed cell, added or removed row.</small></div></div>
+  <div class="sect">Mask columns in the report</div>
+  <div class="row" style="gap:6px"><span class="pill on">${ic('mask')} account · last 4</span><span class="pill">${ic('plus')} Add column</span></div>
+  <div class="warnline" style="margin-top:8px">Key column id is not masked. Masked keys still count, but rows can't be traced back.</div>
+  <div class="sect">Save these settings</div><div class="row"><span class="field" style="width:260px">Orders daily check</span><span class="btn">Save as profile</span></div>
+  </div><div class="df"><span class="btn">Cancel</span><span class="btn pri">Save report…</span></div></div>`}
+function indexing(){return `<div class="col" style="gap:6px;width:420px"><div class="row"><b>Indexing transactions_1g.csv</b><span class="grow"></span><span class="muted">63 %</span></div><div class="bar"><i style="width:63%"></i></div><div class="row muted" style="font-size:12px"><span>3 220 400 rows so far · first rows are ready to read</span><span class="grow"></span><span class="btn sm">Cancel</span></div></div>`}
+
+/* ================= Versions ================= */
+const SCREENS=[['start','Start & open'],['view','View, search, filter'],['cmpset','Compare setup'],['cmp','Compare results'],['checks','QA checks'],['group','Group by (V2)'],['rules','Rules (V2)'],['export','Copy & export']];
+
+/* ---- V1 Native Calm ---- */
+function v1(s){
+  const modes=[['View','view'],['Compare','cmp'],['Checks','checks'],['Group','group'],['Rules','rules']];
+  const m=s==='cmpset'?'cmp':s==='export'||s==='start'?'view':s;
+  const fileName=s.startsWith('cmp')?'orders_2026-11-30.csv ⇄ orders_2026-12-01.csv':'transactions_1g.csv';
+  const tb=`<div class="tb"><span class="btn ghost">${ic('side')}</span><span class="btn">${ic('file')} Open</span><span class="seg">${modes.map(([l,k])=>`<span class="${m===k?'on':''}">${l}</span>`).join('')}</span><span class="grow"></span>
+   <span class="field ${s==='view'?'focus':''}" style="width:300px">${ic('search')}${s==='view'?'NEEDLE_RARE<span class="grow"></span><span class="muted">1 of 52</span> '+ic('prev')+ic('next'):'<span class="muted">Search</span><span class="grow"></span><span class="kbd">⌘F</span>'}</span><span class="btn">${ic('exp')} Export</span><span class="btn ghost">${ic('gear')}</span></div>`;
+  const side=`<div class="side"><div class="sect">Open</div><div class="it ${!s.startsWith('cmp')?'on':''}">${ic('file')} transactions_1g.csv <small>1.0 GB</small></div><div class="it">${ic('file')} customers.csv <small>8 MB</small></div><div class="it ${s.startsWith('cmp')?'on':''}">${ic('cmp')} orders 11-30 ⇄ 12-01</div>
+   <div class="sect">Recent</div><div class="it">${ic('clock')} trades_2026-11.csv</div><div class="it">${ic('clock')} settlements.tsv</div><div class="it">${ic('clock')} fx_rates.csv</div>
+   <div class="sect">Saved comparisons</div><div class="it">${ic('star')} Orders daily check</div><div class="it">${ic('star')} Ledger vs bank</div></div>`;
+  const insp=`<div class="insp"><div class="row"><b style="font-size:14px">amount</b><span class="tag">number</span><span class="grow"></span>${ic('x')}</div><div class="muted" style="margin:2px 0 8px">Column 8 of 11</div>
+   <div class="sect">Selection: whole column</div>${[['Sum',TOT.sum],['Count',TOT.count],['Numeric',TOT.num],['Average',TOT.avg],['Min',TOT.min],['Max',TOT.max],['Skipped',TOT.skip]].map(([k,v])=>`<div class="kv"><span class="muted">${k}</span><b>${v}</b></div>`).join('')}
+   <div class="muted" style="font-size:11.5px;margin-top:4px">Click a value to copy it.</div>
+   <div class="sect">Number format</div><div class="seg"><span class="on">1,234.56</span><span>1.234,56</span></div>
+   <div class="sect">Column</div><div class="col" style="gap:6px;align-items:flex-start"><span class="btn sm">${ic('sort')} Sort largest first</span><span class="btn sm">${ic('filter')} Filter by this column…</span><span class="btn sm">${ic('group')} Group by symbol, total this</span></div></div>`;
+  const status=s.startsWith('cmp')?`<span>5 853 differences</span><span class="grow"></span><span class="chipbtn">Key: id</span><span class="chipbtn">Tolerance 0.01</span>`:
+   `<span><b>5 111 750</b> rows · 11 columns</span><span class="chipbtn">UTF-8 ${ic('down')}</span><span class="chipbtn">Comma ${ic('down')}</span><span class="chipbtn">Header row ✓</span><span class="grow"></span>${s==='view'?totalsInline():'<span>Select cells to see totals</span>'}`;
+  let main='';
+  if(s==='start')main=`<div class="grow col" style="padding:28px;gap:20px"><div class="empty-ill" style="height:300px">${ic('file').replace('ico ','ico " style="width:34px;height:34px')}<div style="font-size:16px;color:var(--text);font-weight:600">Drop a CSV file here</div><div>or <span class="btn pri">Open file…</span> &nbsp; <span class="btn">${ic('cmp')} Compare two files…</span></div><div style="font-size:12px">CSV, TSV and text files up to 1 GB. Files are only read, never changed.</div></div>
+    <div class="row" style="align-items:flex-start;gap:20px"><div class="grow"><div class="sect">Recent files</div>${['trades_2026-11.csv · 640 MB · yesterday','settlements.tsv · 22 MB · 3 Dec','fx_rates.csv · 140 KB · 1 Dec'].map(t=>`<div class="row" style="padding:5px 0;border-bottom:1px solid var(--gline)">${ic('clock')}${t}</div>`).join('')}</div>
+    <div class="grow"><div class="sect">Opening now</div>${indexing()}</div></div></div>`;
+  else if(s==='view'||s==='export')main=`<div class="grow col" style="min-width:0">${filterStrip()}<div class="gridwrap">${grid({sort:{amount:'↓'},filt:['symbol'],selCol:'amount',match:true})}</div></div>${insp}`;
+  else if(s==='cmpset')main=`<div class="grow" style="padding:18px 24px;overflow:hidden"><div class="row"><b style="font-size:16px">New comparison</b><span class="grow"></span><span class="btn">Load profile ${ic('down')}</span></div>${cmpSetup()}<div class="row" style="margin-top:14px;justify-content:flex-end"><span class="btn">Save as profile</span><span class="btn pri">${ic('cmp')} Compare</span></div></div>`;
+  else if(s==='cmp')main=`<div class="grow col" style="min-width:0">${cmpSummary()}<div class="row" style="padding:6px 12px;border-bottom:1px solid var(--line)"><span class="seg"><span class="on">Side by side</span><span>One table</span></span><span class="btn sm">${ic('prev')} Previous</span><span class="btn sm">Next difference ${ic('next')}</span><span class="grow"></span><span class="btn sm">${ic('exp')} Report…</span></div><div class="gridwrap">${diffGrid('side')}</div></div>`;
+  else if(s==='checks')main=`<div class="grow" style="padding:16px 20px;overflow:hidden"><div class="row"><b style="font-size:16px">File check</b><span class="muted">transactions_1g.csv · checked in 6.2 s</span><span class="grow"></span><span class="btn">Check again</span></div><div class="sect">Problems</div>${checks()}<div class="sect">Column profile</div>${profile()}</div>`;
+  else if(s==='group')main=`<div class="grow" style="padding:16px 20px;overflow:hidden"><div class="row"><b style="font-size:16px">Group by</b><span class="cond"><span>symbol</span></span><span class="btn sm">${ic('plus')} Column</span><span class="muted">Total:</span><span class="cond"><span>amount</span></span><span class="grow"></span><span class="btn sm">${ic('copy')} Copy table</span><span class="btn sm">${ic('exp')} Export</span></div><div class="sect">Click a group to show its rows</div>${groupTbl()}</div>`;
+  else if(s==='rules')main=`<div class="grow" style="padding:16px 20px;overflow:hidden"><div class="row"><b style="font-size:16px">Validation rules</b><span class="muted">in profile “Trades export”</span><span class="grow"></span><span class="btn sm">${ic('plus')} Add rule</span><span class="btn sm pri">Check file</span></div><div class="sect">Rules</div>${rulesTbl()}<div class="sect">Violations · 217</div>${violations()}</div>`;
+  let ov=s==='export'?`<div class="scrim">${exportDlg()}</div>`:'';
+  return `<div class="title"><span class="lights"><i></i><i></i><i></i></span>${fileName} — Rowray</div>${tb}<div class="row grow" style="align-items:stretch;gap:0;min-height:0">${side}${main}</div><div class="statusbar">${status}</div>${ov}`;
+}
+
+/* ---- V2 Workbench ---- */
+function v2(s){
+  const acts=[['file','Files','start'],['search','Search','view'],['cmp','Compare','cmp'],['check','Checks','checks'],['group','Group','group'],['rule','Rules','rules']];
+  const on=s==='cmpset'?'cmp':s==='export'?'view':s;
+  const act=`<div class="act">${acts.map(([i,l,k])=>`<span class="${on===k?'on':''}">${ic(i)}${l}</span>`).join('')}<span style="margin-top:auto">${ic('gear')}Settings</span></div>`;
+  let pane='';
+  if(on==='start')pane=`<div class="ph">FILES</div><div class="li on">${ic('file')} transactions_1g.csv</div><div class="li">${ic('file')} customers.csv</div><div class="ph" style="margin-top:8px">RECENT</div>${['trades_2026-11.csv','settlements.tsv','fx_rates.csv'].map(f=>`<div class="li muted">${ic('clock')} ${f}</div>`).join('')}<div class="ph" style="margin-top:8px">PROFILES</div><div class="li">${ic('star')} Orders daily check</div>`;
+  else if(on==='view')pane=`<div class="ph">SEARCH</div><div style="padding:10px 12px" class="col"><div class="field focus" style="width:100%">NEEDLE_RARE</div><div class="row" style="gap:4px;margin-top:6px"><span class="pill">Aa</span><span class="pill">Whole word</span><span class="pill">.* Regex</span></div><div class="field" style="width:100%;margin-top:6px"><span class="muted">In columns: all</span></div><div style="margin-top:8px;font-size:12px"><b>52</b> matching cells · <span class="muted">0.4 s</span></div></div>
+   ${[100008,200008,300008,400008,500008,600008,700008,800008].map((r,i)=>`<div class="li ${i===0?'on':''}" style="font-size:12px"><span class="muted mono">${grp(r-100000)}</span> note <span class="mono"><span style="background:var(--matchcur);color:#fff">NEEDLE_RARE</span> batch…</span></div>`).join('')}<div class="ph" style="margin-top:6px">FILTER</div><div style="padding:8px 12px"><span class="cond"><span>symbol</span><span>=</span><span>AAPL</span></span><div class="muted" style="margin-top:6px;font-size:12px">Sort: amount ↓</div></div>`;
+  else if(on==='cmp')pane=`<div class="ph">COMPARE</div><div style="padding:10px 12px;font-size:12px" class="col"><div class="muted">A</div><div class="mono">${CMP.a}</div><div class="muted" style="margin-top:6px">B</div><div class="mono">${CMP.b}</div><div class="muted" style="margin-top:6px">Key</div><div>id</div></div><div class="ph">SHOW</div>${[['All differences','5 853'],['~ Changed','3 912'],['+ Added','1 077'],['− Removed','864'],['= Same','1 204 388']].map(([l,n],i)=>`<div class="li ${i===0?'on':''}">${l}<span class="grow"></span><span class="muted">${n}</span></div>`).join('')}<div class="ph">CHANGED COLUMNS</div>${[['status','2 410'],['amount','1 288'],['qty','402'],['price','214']].map(([l,n])=>`<div class="li">${l}<span class="grow"></span><span class="muted">${n}</span></div>`).join('')}`;
+  else if(on==='checks')pane=`<div class="ph">COLUMNS</div>${COLS.map(([c,t])=>`<div class="li ${c==='amount'?'on':''}"><span class="tag" style="width:34px;justify-content:center">${t}</span>${c}</div>`).join('')}`;
+  else if(on==='group')pane=`<div class="ph">GROUP BY</div><div style="padding:10px 12px" class="col"><span class="cond"><span>symbol</span></span><span class="btn sm" style="margin-top:6px;align-self:flex-start">${ic('plus')} Column</span><div class="muted" style="margin:10px 0 4px">Totals of</div><span class="cond"><span>amount</span></span><div class="muted" style="margin:10px 0 4px">Show</div><div class="row" style="gap:4px;flex-wrap:wrap"><span class="pill on">Count</span><span class="pill on">Sum</span><span class="pill on">Avg</span><span class="pill on">Min</span><span class="pill on">Max</span></div></div>`;
+  else pane=`<div class="ph">PROFILES</div><div class="li on">${ic('star')} Trades export</div><div class="li">${ic('star')} Orders daily check</div><div class="ph">RULES IN PROFILE</div>${['id · unique','amount · range','side · one of','account · regex','trade_date · date'].map(r=>`<div class="li">${ic('rule')} ${r}</div>`).join('')}`;
+  const tabs=`<div class="tabs"><span class="${!s.startsWith('cmp')?'on':''}">${ic('file')} transactions_1g.csv ${ic('x')}</span><span>${ic('file')} customers.csv</span><span class="${s.startsWith('cmp')?'on':''}">${ic('cmp')} orders 11-30 ⇄ 12-01</span></div>`;
+  let main='',bottom='';
+  if(s==='start')main=`<div class="gridwrap" style="opacity:.35">${grid({n:24})}</div><div class="scrim" style="position:absolute;padding-top:40px;background:rgba(0,0,0,.35)"><div class="dialog" style="width:600px"><div class="dh">${ic('search')}&nbsp;<span class="muted" style="font-weight:400">Type a command or a file…</span><span class="grow"></span><span class="kbd">⌘⇧P</span></div><div class="db" style="padding:6px 0">${[['Open file…','⌘O'],['Compare two files…','⌘⇧D'],['Go to row…','⌘G'],['Filter by column…','⌘⇧F'],['Check file for problems',''],['Group by…',''],['Copy selection as Markdown','⌘⇧C'],['Show spaces and hidden characters','⌘.'],['Encoding: Windows-1252',''],['Theme: Light','']].map(([t,k],i)=>`<div class="row" style="padding:6px 16px;${i===0?'background:var(--hover)':''}">${t}<span class="grow"></span>${k?`<span class="kbd">${k}</span>`:''}</div>`).join('')}</div></div></div>`;
+  if(s==='view'||s==='export'){main=`<div class="strip" style="background:var(--bg)"><span class="muted">Filter</span><span class="cond"><span>symbol</span><span>=</span><span>AAPL</span></span><span class="muted">Sort</span><span class="cond"><span>amount ↓</span></span><span class="grow"></span><span>231 503 / 5 111 750 rows</span></div><div class="gridwrap">${grid({sort:{amount:'↓'},filt:['symbol'],selCol:'amount',match:true,n:30})}</div>`;
+    bottom=`<div class="bottom" style="height:120px"><div class="bt"><span class="on">SELECTION</span><span>PROBLEMS 4</span><span>GROUP</span><span>OUTPUT</span></div><div class="row" style="padding:14px;gap:30px;font-size:12.5px">${[['Sum',TOT.sum],['Count',TOT.count],['Numeric',TOT.num],['Avg',TOT.avg],['Min',TOT.min],['Max',TOT.max],['Skipped',TOT.skip]].map(([k,v])=>`<div><div class="muted" style="font-size:11px">${k}</div><b class="mono" style="font-size:14px">${v}</b></div>`).join('')}</div></div>`}
+  if(s==='cmpset')main=`<div style="padding:18px 24px;overflow:hidden" class="grow">${cmpSetup()}<div class="row" style="margin-top:14px;justify-content:flex-end"><span class="btn">Save as profile</span><span class="btn pri">Compare</span></div></div>`;
+  if(s==='cmp'){main=`<div class="strip" style="background:var(--bg)"><span class="st-chg">~ 3 912</span><span class="st-add">+ 1 077</span><span class="st-del">− 864</span><span class="muted">= 1 204 388</span><span class="warnline" style="padding:2px 8px">⚠ ${CMP.warn}</span><span class="grow"></span><span class="btn sm">${ic('prev')}</span><span class="btn sm">${ic('next')} Next diff <span class="kbd">F7</span></span><span class="btn sm">Report…</span></div><div class="gridwrap">${diffGrid('side')}</div>`;
+    bottom=`<div class="bottom" style="height:110px"><div class="bt"><span class="on">CELL</span><span>DUPLICATES 2</span><span>EMPTY KEYS 14</span></div><div class="row mono" style="padding:12px 14px;gap:24px;font-size:12.5px"><span class="muted">id 100238 · qty</span><span class="st-del">A: 200</span><span class="st-add">B: 2000</span><span class="muted">difference +1800</span></div></div>`}
+  if(s==='checks')main=`<div style="padding:14px 18px;overflow:hidden" class="grow"><div class="sect">COLUMN PROFILE</div>${profile()}</div>`,bottom=`<div class="bottom"><div class="bt"><span class="on">PROBLEMS 4</span><span>SELECTION</span><span>OUTPUT</span></div><div style="overflow:hidden">${checks()}</div></div>`;
+  if(s==='group')main=`<div style="padding:14px 18px;overflow:hidden" class="grow">${groupTbl()}</div>`;
+  if(s==='rules')main=`<div style="padding:14px 18px;overflow:hidden" class="grow">${rulesTbl()}</div>`,bottom=`<div class="bottom"><div class="bt"><span class="on">VIOLATIONS 217</span><span>SELECTION</span></div><div style="overflow:hidden">${violations()}</div></div>`;
+  const ov=s==='export'?`<div class="scrim">${exportDlg()}</div>`:'';
+  return `<div class="row grow" style="gap:0;align-items:stretch;min-height:0">${act}<div class="pane">${pane}</div><div class="grow col" style="position:relative;min-width:0">${tabs}${main}${bottom}</div></div><div class="statusbar"><span>⎇ transactions_1g.csv</span><span><b>5 111 750</b> rows</span><span class="chipbtn">UTF-8</span><span class="chipbtn">Comma</span><span class="chipbtn">Header ✓</span><span class="grow"></span>${s==='view'?`<span>Σ <b>${TOT.sum}</b></span><span>n <b>${TOT.count}</b></span>`:''}<span>Ln 1 750 934, Col amount</span></div>${ov}`;
+}
+
+/* ---- V3 Inspector ---- */
+function v3(s){
+  const omniTxt={view:'symbol = AAPL',cmp:'',checks:'',group:'',rules:''}[s];
+  const top=`<div class="top"><span class="row" style="gap:6px;font-weight:600;font-size:14px">${ic('file')} ${s.startsWith('cmp')?'orders 11-30 ⇄ 12-01':'transactions_1g.csv'} ${ic('down')}</span>
+   <div class="omni ${s==='view'?'focus':''}" style="margin:0 auto">${ic('search')}${s==='view'?'<span>NEEDLE_RARE</span><span class="grow"></span><span class="muted">1 of 52</span>':'<span>Search, filter (symbol = AAPL) or go to row (:14)</span><span class="grow"></span><span class="kbd">⌘K</span>'}</div>
+   <span class="btn ${s.startsWith('cmp')?'pri':''}">${ic('cmp')} Compare</span><span class="btn">${ic('check')} Health <span class="tag" style="background:var(--del-bg);color:var(--del-ink)">4</span></span><span class="btn">${ic('exp')} Export</span><span class="btn ghost">${ic('gear')}</span></div>`;
+  const lens=s.startsWith('cmp')?'':`<div class="lens"><span class="pill on">${ic('filter')} symbol = AAPL ${ic('x')}</span><span class="pill on">${ic('sort')} amount, largest first ${ic('x')}</span><span class="pill">${ic('plus')} Filter</span><span class="pill">${ic('eye')} Show spaces</span><span class="pill">${ic('cols')} Columns 11/11</span><span class="grow"></span><span class="muted">231 503 of 5 111 750 rows</span></div>`;
+  const itab=(t)=>`<div class="itabs">${['Selection','Column','Row','Health','Group'].map(x=>`<span class="${x===t?'on':''}">${x}</span>`).join('')}</div>`;
+  let side='',main='';
+  if(s==='start'){main=`<div class="grow col" style="align-items:center;justify-content:center;gap:22px;padding:30px"><div class="empty-ill" style="width:640px;height:260px">${ic('file').replace('ico ','ico " style="width:36px;height:36px')}<div style="font-size:18px;color:var(--text);font-weight:600">Drop a CSV to open it</div><div class="row"><span class="btn pri">Open file…</span><span class="btn">${ic('cmp')} Compare two files…</span></div><div style="font-size:12px">Drop two files at once to compare them.</div></div>
+     <div style="width:640px">${indexing().replace('width:420px','width:640px')}</div><div style="width:640px"><div class="sect">Recent</div><div class="row" style="gap:8px;flex-wrap:wrap">${['trades_2026-11.csv','settlements.tsv','fx_rates.csv','orders 11-30 ⇄ 12-01'].map(f=>`<span class="pill">${f}</span>`).join('')}</div></div></div>`}
+  if(s==='view'||s==='export'){main=`<div class="gridwrap">${grid({sort:{amount:'↓'},filt:['symbol'],selCol:'amount',match:true})}</div>`;
+    side=`${itab('Selection')}<div class="ib"><div class="muted">Sum of 231 503 cells in amount</div><div class="big">${TOT.sum}</div><div class="stat">${[['Count',TOT.count],['Numeric',TOT.num],['Average',TOT.avg],['Skipped',TOT.skip],['Min',TOT.min],['Max',TOT.max]].map(([k,v])=>`<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>
+     <div class="row" style="margin-top:14px;gap:6px"><span class="btn sm">${ic('copy')} Copy sum</span><span class="btn sm">Copy all</span></div><div class="hr"></div>
+     <div class="sect">Row 1 750 934 (cursor)</div><div class="rec">${COLS.slice(0,9).map(([c])=>`<div>${c}</div><div class="${NUM.has(c)?'mono':''}">${esc(VIEW[0][c])}</div>`).join('')}</div></div>`}
+  if(s==='cmpset')main=`<div class="grow" style="padding:22px 30px;overflow:hidden;max-width:980px;margin:0 auto">${cmpSetup()}<div class="row" style="margin-top:14px;justify-content:flex-end"><span class="btn">Save as profile</span><span class="btn pri">Compare</span></div></div>`;
+  if(s==='cmp'){main=`<div class="grow col" style="min-width:0">${cmpSummary()}<div class="gridwrap">${diffGrid('unified')}</div></div>`;
+    side=`<div class="itabs"><span class="on">Difference</span><span>Options</span><span>Report</span></div><div class="ib"><div class="muted">Row with id 100238</div><div style="font-size:16px;font-weight:600;margin:2px 0 12px" class="st-chg">~ Changed in 2 columns</div>
+     <table class="tbl"><thead><tr><th>Column</th><th>A</th><th>B</th></tr></thead><tbody><tr class="hl"><td>qty</td><td class="mono">200</td><td class="mono">2000</td></tr><tr class="hl"><td>amount</td><td class="mono">45976.00</td><td class="mono">459760.00</td></tr><tr><td>symbol</td><td class="mono">AAPL</td><td class="mono">AAPL</td></tr><tr><td>price</td><td class="mono">229.8800</td><td class="mono">229.8800</td></tr><tr><td>status</td><td class="mono">FILLED</td><td class="mono">FILLED</td></tr></tbody></table>
+     <div class="row" style="margin-top:14px"><span class="btn sm">${ic('prev')} Previous</span><span class="btn sm">Next difference ${ic('next')}</span></div><div class="hr"></div><div class="sect">Warnings</div><div class="warnline">⚠ ${CMP.warn}</div></div>`}
+  if(s==='checks'){main=`<div class="gridwrap">${grid({n:30,cur:[4,'note']})}</div>`;side=`${itab('Health')}<div class="ib" style="padding:10px 12px">${checks().replace(/<th class="n">Rows<\/th><th>First at<\/th><th><\/th>/,'<th class="n">Rows</th>').replace(/<td class="mono">row [^<]+<\/td><td>(<span class="btn sm">Show rows<\/span>)?<\/td>/g,'')}<div class="sect">Click a problem to filter the grid to those rows.</div><div class="hr"></div><div class="sect">Column: amount</div><div class="stat" style="margin-top:4px">${[['Type','number'],['Empty','212'],['Unique','≈ 4 980 000'],['Duplicated','≈ 131 000'],['Min','-99995.05'],['Max','99998.24']].map(([k,v])=>`<div><small>${k}</small><b>${v}</b></div>`).join('')}</div></div>`}
+  if(s==='group'){main=`<div class="grow" style="padding:16px 20px;overflow:hidden"><div class="muted" style="margin-bottom:8px">Rows of the selected group: AAPL</div>${grid({n:22})}</div>`;side=`${itab('Group')}<div class="ib" style="padding:10px 12px"><div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:10px"><span class="muted">By</span><span class="cond"><span>symbol</span></span><span class="muted">total of</span><span class="cond"><span>amount</span></span></div>${groupTbl().replace(/<th class="n">Min<\/th><th class="n">Max<\/th>/,'').replace(/<td class="n">-99 995.05<\/td><td class="n">99 998.24<\/td>/g,'').replace(/<th class="n">Average<\/th>/,'').replace(/<td class="n">6 44[0-9.]+<\/td><\/tr>/g,'</tr>').replace('<td></td><td></td></tr></tfoot>','</tr></tfoot>').replace('<td class="n">6 444.39</td>','')}</div>`}
+  if(s==='rules')main=`<div class="grow" style="padding:18px 24px;overflow:hidden"><div class="row"><b style="font-size:16px">Rules · Trades export</b><span class="grow"></span><span class="btn sm">${ic('plus')} Add rule</span><span class="btn sm pri">Check file</span></div><div class="sect">Rules</div>${rulesTbl()}<div class="sect">217 violations</div>${violations()}</div>`;
+  const ov=s==='export'?`<div class="scrim" style="justify-content:flex-end;padding:56px 0 0">${exportDlg({w:520}).replace('class="dialog"','class="dialog" style="height:100%;border-radius:0;width:520px"')}</div>`:'';
+  return `${top}${lens}<div class="row grow" style="gap:0;align-items:stretch;min-height:0"><div class="grow col" style="min-width:0">${main}</div>${side?`<div class="side">${side}</div>`:''}</div><div class="statusbar"><span>UTF-8 · Comma · Header row</span><span class="grow"></span><span>Read-only · nothing is sent anywhere</span></div>${ov}`;
+}
+
+/* ---- V4 Split desk ---- */
+function v4(s){
+  const tabs=`<div class="dtabs"><span class="${s==='start'?'on':''}">Home</span><span class="${['view','checks','group','rules','export'].includes(s)?'on':''}">${ic('file')} transactions_1g.csv ${ic('x')}</span><span class="${s.startsWith('cmp')?'on':''}">${ic('cmp')} orders 11-30 ⇄ 12-01 ${ic('x')}</span><span>${ic('plus')}</span></div>`;
+  const sub=['view','checks','group','rules','export'].includes(s)?`<div class="tb"><span class="seg">${[['Data','view'],['Health','checks'],['Group','group'],['Rules','rules']].map(([l,k])=>`<span class="${(s==='export'?'view':s)===k?'on':''}">${l}</span>`).join('')}</span><span class="field ${s==='view'?'focus':''}" style="width:260px">${ic('search')}${s==='view'?'NEEDLE_RARE<span class="grow"></span><span class="muted">1 / 52</span>':'<span class="muted">Search</span>'}</span><span class="btn">${ic('filter')} Filter <span class="tag">1</span></span><span class="btn">${ic('sort')} Sort <span class="tag">1</span></span><span class="grow"></span><span class="btn">${ic('copy')} Copy</span><span class="btn">${ic('exp')} Export</span><span class="btn pri">${ic('cmp')} Compare with…</span></div>`:'';
+  let main='';
+  if(s==='start')main=`<div class="grow" style="padding:34px 48px;overflow:hidden"><h4>Open one file to read it. Open two to compare.</h4><p class="muted" style="margin:6px 0 20px">Files are read only and never changed. Up to 1 GB each.</p>
+   <div class="row" style="gap:18px;align-items:stretch"><div class="empty-ill slot">${ic('file').replace('ico ','ico " style="width:30px;height:30px')}<b style="color:var(--text);font-size:15px">File A</b><span>Drop a file or <u>choose…</u></span></div><div class="col" style="justify-content:center;color:var(--muted);font-size:22px">⇄</div><div class="empty-ill slot" style="border-style:dotted">${ic('file').replace('ico ','ico " style="width:30px;height:30px')}<b style="color:var(--text);font-size:15px">File B <span class="muted" style="font-weight:400">(optional)</span></b><span>Add a second file to compare</span></div></div>
+   <div class="row" style="gap:40px;margin-top:26px;align-items:flex-start"><div class="grow"><div class="sect">Saved comparisons</div>${[['Orders daily check','key id · tolerance 0.01 · last run yesterday'],['Ledger vs bank','key ref, date · ignores memo']].map(([a,b])=>`<div class="row" style="padding:7px 0;border-bottom:1px solid var(--gline)">${ic('star')}<b style="font-weight:600">${a}</b><span class="muted">${b}</span><span class="grow"></span><span class="btn sm">Run on new files…</span></div>`).join('')}</div>
+   <div class="grow"><div class="sect">Recent files</div>${['trades_2026-11.csv · 640 MB','settlements.tsv · 22 MB','fx_rates.csv · 140 KB'].map(t=>`<div class="row" style="padding:7px 0;border-bottom:1px solid var(--gline)">${ic('clock')}${t}</div>`).join('')}</div></div></div>`;
+  if(s==='view'||s==='export')main=`<div class="row grow" style="gap:0;align-items:stretch;min-height:0"><div class="colpane"><div class="sect">Columns</div><div class="field" style="width:100%;margin-bottom:6px">${ic('search')}<span class="muted">Find column</span></div>${COLS.map(([c,t])=>`<div class="ci" style="${c==='amount'?'background:var(--sel)':''}"><span class="chk ${c!=='currency'?'on':''}"></span>${c}<span class="tag">${t}</span></div>`).join('')}<div class="muted" style="font-size:11.5px;margin-top:6px">Drag to reorder. Pin to keep on the left.</div></div><div class="grow col" style="min-width:0">${filterStrip()}<div class="gridwrap">${grid({sort:{amount:'↓'},filt:['symbol'],selCol:'amount',match:true,cols:COLS.filter(c=>c[0]!=='currency')})}</div></div></div>`;
+  if(s==='cmpset')main=`<div class="grow" style="padding:22px 40px;overflow:hidden"><h4>Compare two files</h4><p class="muted" style="margin:4px 0 4px">Choose how rows are matched. You can change everything after the first run.</p>${cmpSetup()}<div class="row" style="margin-top:14px;justify-content:flex-end"><span class="btn">Save as profile</span><span class="btn pri">Compare</span></div></div>`;
+  if(s==='cmp')main=`<div class="grow col" style="min-width:0"><div class="row" style="padding:12px 16px 0;gap:14px"><h4 style="font-size:19px">5 853 differences</h4><span class="muted">in 1 210 241 rows · key id · tolerance 0.01 · compared in 41 s</span><span class="grow"></span><span class="btn">${ic('star')} Save profile</span><span class="btn pri">${ic('exp')} Report…</span></div>${cmpSummary('bar')}
+   <div class="row" style="padding:6px 16px;border-bottom:1px solid var(--line);gap:6px"><span class="pill on">Differences only</span><span class="pill">All rows</span><span class="pill">Changed in: amount, qty ${ic('down')}</span><span class="grow"></span><span class="btn sm">${ic('up')}</span><span class="btn sm">${ic('down')} Next difference</span></div>
+   <div class="row grow" style="gap:0;align-items:stretch;min-height:0"><div class="gridwrap">${diffGrid('unified',{only:['chg','add','del']})}</div><div class="ruler">${[[4,'chg'],[9,'add'],[12,'chg'],[17,'del'],[23,'chg'],[31,'chg'],[38,'add'],[44,'chg'],[52,'del'],[61,'chg'],[66,'chg'],[73,'add'],[80,'chg'],[88,'del'],[93,'chg']].map(([t,k])=>`<i style="top:${t}%;background:var(--${k}-ink)"></i>`).join('')}</div></div></div>`;
+  if(s==='checks')main=`<div class="grow" style="padding:18px 28px;overflow:hidden"><h4>Health of transactions_1g.csv</h4><p class="muted" style="margin:4px 0 10px">2 problems that break rows, 2 to look at. Checked 5 111 750 rows in 6.2 s.</p>${checks()}<div class="sect" style="margin-top:16px">Columns</div>${profile()}</div>`;
+  if(s==='group')main=`<div class="grow" style="padding:18px 28px;overflow:hidden"><h4>Totals by symbol</h4><div class="row" style="margin:8px 0 12px"><span class="muted">Group by</span><span class="cond"><span>symbol</span></span><span class="muted">and total</span><span class="cond"><span>amount</span></span><span class="grow"></span><span class="btn sm">${ic('copy')} Copy</span><span class="btn sm">${ic('exp')} Export</span></div>${groupTbl()}</div>`;
+  if(s==='rules')main=`<div class="grow" style="padding:18px 28px;overflow:hidden"><h4>Rules</h4><div class="row" style="margin:8px 0 12px"><span class="muted">Saved in profile Trades export</span><span class="grow"></span><span class="btn sm">${ic('plus')} Add rule</span><span class="btn sm pri">Check file</span></div>${rulesTbl()}<div class="sect">217 violations</div>${violations()}</div>`;
+  const ov=s==='export'?`<div class="scrim">${reportDlg().replace('Compare report','Export rows · or a compare report')}</div>`:'';
+  const st=s.startsWith('cmp')?`<span>A: ${CMP.a}</span><span>B: ${CMP.b}</span><span class="grow"></span><span>~ changed · + added · − removed: never colour alone</span>`:`<span><b>5 111 750</b> rows</span><span class="chipbtn">UTF-8</span><span class="chipbtn">Comma</span><span class="chipbtn">Header ✓</span><span class="grow"></span>${s==='view'?totalsInline():''}`;
+  return `${tabs}${sub}${main}<div class="statusbar">${st}</div>${ov}`;
+}
+
+/* ---- V5 Query line ---- */
+function v5(s){
+  const stg={
+   start:`<span class="st src"><em>from</em> transactions_1g.csv</span><span class="muted" style="margin-left:6px">Type a step, or press ⌘K for every action</span>`,
+   view:`<span class="st src"><em>from</em> transactions_1g.csv</span><span class="sep">›</span><span class="st"><em>where</em> symbol = AAPL</span><span class="sep">›</span><span class="st"><em>sort</em> amount ↓</span><span class="sep">›</span><span class="st" style="border-color:var(--accent)"><em>find</em> NEEDLE_RARE <span class="muted">1/52</span></span><span class="sep">›</span><span class="muted">+ step</span>`,
+   export:`<span class="st src"><em>from</em> transactions_1g.csv</span><span class="sep">›</span><span class="st"><em>where</em> symbol = AAPL</span><span class="sep">›</span><span class="st"><em>sort</em> amount ↓</span><span class="sep">›</span><span class="st" style="border-color:var(--accent)"><em>export</em> csv</span>`,
+   cmpset:`<span class="st src"><em>compare</em> orders_2026-11-30.csv</span><span class="sep">with</span><span class="st src">orders_2026-12-01.csv</span><span class="sep">›</span><span class="st" style="border-color:var(--accent)"><em>on</em> id</span><span class="sep">›</span><span class="muted">options…</span>`,
+   cmp:`<span class="st src"><em>compare</em> orders_2026-11-30.csv</span><span class="sep">with</span><span class="st src">orders_2026-12-01.csv</span><span class="sep">›</span><span class="st"><em>on</em> id</span><span class="st"><em>tolerance</em> 0.01</span><span class="st"><em>ignore</em> updated_at, case</span><span class="sep">›</span><span class="st"><em>show</em> differences</span>`,
+   checks:`<span class="st src"><em>from</em> transactions_1g.csv</span><span class="sep">›</span><span class="st" style="border-color:var(--accent)"><em>check</em> file and columns</span>`,
+   group:`<span class="st src"><em>from</em> transactions_1g.csv</span><span class="sep">›</span><span class="st"><em>group by</em> symbol</span><span class="sep">›</span><span class="st"><em>total</em> amount</span>`,
+   rules:`<span class="st src"><em>from</em> transactions_1g.csv</span><span class="sep">›</span><span class="st" style="border-color:var(--accent)"><em>validate</em> with Trades export</span>`}[s];
+  const top=`<div class="qtop"><div class="row" style="margin-bottom:8px;font-size:12px"><b style="font-size:13px">Rowray</b><span class="muted">·</span>${['transactions_1g.csv','customers.csv','orders 11-30 ⇄ 12-01'].map((f,i)=>`<span class="${(s.startsWith('cmp')?i===2:i===0)?'':'muted'}" style="${(s.startsWith('cmp')?i===2:i===0)?'font-weight:600':''}">${f}</span>`).join('<span class="muted">|</span>')}<span class="grow"></span><span class="muted">UTF-8 · Comma · Header</span><span class="btn sm ghost">${ic('gear')}</span></div><div class="q">${stg}<span class="grow"></span><span class="kbd">⌘K</span></div></div>`;
+  let main='',drawer='';
+  if(s==='start'){main=`<div class="gridwrap" style="opacity:.3">${grid({n:24})}</div><div class="scrim" style="position:absolute;padding-top:24px"><div class="pal"><div class="row" style="padding:12px 14px;border-bottom:1px solid var(--line);font-size:14px">${ic('search')}<span style="width:1px;height:16px;background:var(--text)"></span><span class="muted">Type an action, a step or a file</span></div>
+    <div class="pg">Steps</div>${[['filter','where … : keep rows that match','⌘⇧F',1],['find','search all cells, or one column','⌘F'],['sort','by one or more columns','']].map(([a,b,k,on])=>`<div class="pi ${on?'on':''}"><b style="font-family:var(--mono);color:var(--accent);width:60px">${a}</b>${b}${k?`<span class="kbd">${k}</span>`:''}</div>`).join('')}
+    <div class="pg">Actions</div>${[['Open file…','⌘O'],['Compare with another file…','⌘⇧D'],['Check file for problems',''],['Group by and total…',''],['Validate with rules…',''],['Copy selection as…','⌘⇧C'],['Export rows shown…','⌘E'],['Go to row…','⌘G']].map(([a,k])=>`<div class="pi">${a}${k?`<span class="kbd">${k}</span>`:''}</div>`).join('')}
+    <div class="pg">Recent</div><div class="pi muted">${ic('clock')} trades_2026-11.csv</div><div class="pi muted">${ic('star')} Orders daily check (profile)</div></div></div>`}
+  if(s==='view'||s==='export'){main=`<div class="gridwrap">${grid({sort:{amount:'↓'},filt:['symbol'],selCol:'amount',match:true})}</div>`;
+    drawer=`<div class="drawer"><div><small>Rows</small><b>231 503 <span class="muted" style="font-size:12px;font-weight:400">of 5 111 750</span></b></div><div style="width:1px;height:30px;background:var(--line)"></div>${[['Sum · amount',TOT.sum],['Count',TOT.count],['Numeric',TOT.num],['Average',TOT.avg],['Min',TOT.min],['Max',TOT.max],['Skipped',TOT.skip]].map(([k,v])=>`<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>`}
+  if(s==='cmpset')main=`<div class="grow" style="padding:18px 30px;overflow:hidden">${cmpSetup()}<div class="row" style="margin-top:14px;justify-content:flex-end"><span class="btn">Save as profile</span><span class="btn pri">Run comparison <span class="kbd" style="color:#fff;border-color:rgba(255,255,255,.4);background:transparent">⌘↵</span></span></div></div>`;
+  if(s==='cmp'){main=`${cmpSummary()}<div class="gridwrap">${diffGrid('unified')}</div>`;drawer=`<div class="drawer"><div><small>Cursor</small><b>id 100238</b></div><div><small>qty</small><b><span class="old">200</span>2000</b></div><div><small>amount</small><b><span class="old">45976.00</span>459760.00</b></div><span class="grow"></span><span class="btn">${ic('prev')}</span><span class="btn">Next difference ${ic('next')}</span><span class="btn pri">${ic('exp')} Report…</span></div>`}
+  if(s==='checks')main=`<div class="grow" style="padding:16px 22px;overflow:hidden"><div class="sect">Problems · click one to add “where problem = …” to the line</div>${checks()}<div class="sect">Columns</div>${profile()}</div>`;
+  if(s==='group')main=`<div class="grow" style="padding:16px 22px;overflow:hidden">${groupTbl()}<p class="muted" style="font-size:12px;margin:8px 10px">Click a group: the line becomes “where symbol = AAPL” and shows its rows.</p></div>`;
+  if(s==='rules')main=`<div class="grow" style="padding:16px 22px;overflow:hidden">${rulesTbl()}<div class="sect">217 violations</div>${violations()}</div>`;
+  const ov=s==='export'?`<div class="scrim" style="top:96px">${exportDlg()}</div>`:'';
+  return `${top}<div class="grow col" style="min-height:0;position:relative">${main}</div>${drawer}${ov}`;
+}
+
+const VERSIONS=[
+ {key:'v1',name:'Native Calm',sub:'Refined current layout, inspector on the right',sw:'linear-gradient(135deg,#f5f5f7 50%,#006ae0 50%)',fn:v1,
+  idea:'Keep the shape you already have (sidebar, toolbar, grid, status bar) and finish it. A mode switch in the toolbar (View, Compare, Checks, Group, Rules) makes every feature one click away, and a column inspector on the right holds totals, number format and column actions.',
+  good:['Smallest change from the current app: lowest risk','Feels at home on macOS and Windows','Delimiter, encoding and header move from the toolbar to the status bar, where they stay out of the way','Saved comparisons sit in the sidebar next to files'],
+  bad:['Least distinctive look','Inspector takes 270 px from the grid on small screens (it can be hidden)'],
+  effort:2,eg:'Easy. All standard egui panels and widgets.'},
+ {key:'v2',name:'Workbench',sub:'Dark, dense, IDE-like with panels',sw:'linear-gradient(135deg,#17191d 50%,#e8a33d 50%)',fn:v2,
+  idea:'A tool for long sessions, laid out like a code editor. An activity bar picks the side panel (Files, Search, Compare, Checks, Group, Rules); files and comparisons open as tabs; a bottom panel holds the selection totals, problems and violations. A command palette reaches every action.',
+  good:['Most data on screen: monospace grid, 22 px rows','Search results list stays open beside the grid','Problems and violations stay visible while you scroll the data','Keyboard-first: command palette and F7 for the next difference'],
+  bad:['Busy for occasional users','Dark-first; the light theme needs separate care','Many panels to build and test'],
+  effort:4,eg:'Medium-high. Tabs, a dockable bottom panel and a palette are all custom work.'},
+ {key:'v3',name:'Inspector',sub:'One search box, smart panel that follows you',sw:'linear-gradient(135deg,#fbfcfc 50%,#0f766e 50%)',fn:v3,
+  idea:'A calm grid with one box on top for search, filters (symbol = AAPL) and go to row (:14). Active filters and sort show as removable chips. The right panel follows what you do: totals for a selection, the full record for the cursor row, column profile, health and groups.',
+  good:['Record view: read a 40-column row top to bottom without scrolling sideways','A big, copyable sum: the most-used QA number gets the most space','Health badge shows problems in a file without opening a screen','Chips make the current filter and sort obvious and easy to undo'],
+  bad:['The one box needs a small syntax; plain-text search must remain the default','Compare results share space with the panel'],
+  effort:3,eg:'Medium. The search box parser is new; the panels are plain egui.'},
+ {key:'v4',name:'Split Desk',sub:'Compare-first, documents as tabs',sw:'linear-gradient(135deg,#ffffff 50%,#4338ca 50%)',fn:v4,
+  idea:'Comparing is the reason a QA lead opens Rowray, so the home screen is two slots: drop one file to read it, two to compare. Results read like a report, with a headline count, a proportion bar, one table with old → new values and a difference ruler beside the scrollbar.',
+  good:['Compare is the first thing you see; profiles can be run on new files from Home','Old → new in one table needs no side-to-side eye travel','Difference ruler shows where the changes are in a million rows','Columns panel: hide, find, pin and reorder 20+ columns'],
+  bad:['Side-by-side view becomes the secondary option','Serif headings are a brand choice: they need a bundled font in egui'],
+  effort:3,eg:'Medium. The ruler and the proportion bar are simple custom painting.'},
+ {key:'v5',name:'Query Line',sub:'Every feature is a step in one line',sw:'linear-gradient(135deg,#f7f8f6 50%,#b4235a 50%)',fn:v5,
+  idea:'Everything you do becomes a step in one readable line: from file › where › sort › find, or compare A with B › on id › tolerance. The line is the state; you can read it, edit any step, or remove it. ⌘K lists every action. Totals sit in a drawer under the grid.',
+  good:['You can always read exactly what is applied, in order','The line could be saved as a profile and, later, the command line (step 19) uses the same words','Very little chrome: the most room for data','Fast for keyboard users'],
+  bad:['Most unusual: needs a short first-run hint','Step chips need careful keyboard and screen-reader work'],
+  effort:4,eg:'Medium-high. The step bar is a custom widget; screens below are standard.'},
+];
+
+const IMPROVE=[
+ ['Move rare settings out of the toolbar','Delimiter, encoding and header row become small buttons in the status bar (as in code editors). Theme moves to Settings. The toolbar keeps only what you use every minute.'],
+ ['Show what is applied, always','Filter, sort and search state shows as one line or chips above the grid, with "Showing 231 503 of 5 111 750 rows" and one-click undo.'],
+ ['Column type badges','Each header shows a small type (ID, 123, 1.0, date, Aa). Leading-zero IDs say "ID", so it is clear why they are not added up.'],
+ ['Show spaces and hidden characters','A toggle (⌘.) shows leading and trailing spaces as ·. QA bugs often hide in " SELL" vs "SELL". Empty cells say "empty" in grey.'],
+ ['Record view for wide files','Read the cursor row top to bottom, field by field, without scrolling sideways (V3 shows it; works in any version).'],
+ ['Columns panel','Find a column by name, hide, pin and reorder columns. The source file is never changed; the order is saved per file.'],
+ ['Diff never by colour alone','Every status has a symbol and a word: ~ Changed, + Added, − Removed, = Same. Changed cells show old → new.'],
+ ['Warnings before results','Duplicate and empty keys are reported on the compare setup, before the run, and stay visible in the results.'],
+ ['Clear progress','Indexing shows a bar, rows so far, Cancel, and that the first rows can already be read.'],
+ ['Copy feedback and preview','Copy shows a preview of the text and a short "Copied 26 rows as TSV" note. Formats are named by where they go: TSV for Excel, Markdown for Jira.'],
+ ['Empty states that act','Start screen: drop zone, Open, Compare two files, recent files and saved profiles, plus "files are only read, never changed".'],
+ ['Keyboard map','One shortcut sheet (⌘/): search, next match, next difference, go to row, copy as, filter by column.'],
+];
+
+const FEATURES=[
+ ['View and search',[
+  ['Open: dialog, drag and drop, recent, Open With',1,'Sidebar + start screen','Files panel + palette','Start screen + file menu','Home slots','Palette + file line'],
+  ['Several files open',1,'Sidebar list','Tabs','File menu ▾','Tabs','File line'],
+  ['Progress with cancel; reload banner',1,'Start screen + banner','Status bar + banner','Start screen + banner','Tab + banner','Line + banner'],
+  ['Delimiter, encoding, header override',1,'Status bar buttons','Status bar buttons','Status bar','Status bar buttons','Top right of line'],
+  ['Frozen header and row numbers; smooth scroll',1,'Grid','Grid','Grid','Grid','Grid'],
+  ['Search: case, whole word, regex, count, next/previous, results, history',1,'Toolbar field','Search side panel','One box on top','Toolbar field','find step'],
+  ['Sort and filter (multi-column)',1,'Filter strip + header menu','Strip + header menu','Chips + one box','Filter / Sort buttons','where / sort steps'],
+  ['Selection totals: sum, count, numeric, avg, min, max, skipped',1,'Status bar + inspector','Bottom panel','Selection panel (big sum)','Status bar','Drawer'],
+  ['Column number format (dot / comma decimal)',1,'Inspector','Header menu','Column panel','Header menu','Header menu'],
+  ['Copy as CSV / TSV / JSON / Markdown',0,'Export dialog','Dialog + palette','Export panel','Copy button','export step / ⌘K'],
+  ['Export filtered and sorted rows; formula protection',0,'Export dialog','Export dialog','Export panel','Export dialog','export step'],
+ ]],
+ ['Compare',[
+  ['Two files, key columns or row number',0,'Compare mode','Compare panel','Compare button','Home slots','compare … on'],
+  ['Added / removed / changed / unchanged; next difference',0,'Pills + side by side','Side panel + F7','One table + Difference panel','Headline, bar, ruler','Pills + drawer'],
+  ['Ignore columns, tolerance, case, spaces, column order',0,'Setup','Setup','Setup','Setup','Steps'],
+  ['Column mapping; duplicate and empty key warnings',0,'Setup + results','Setup + bottom panel','Setup + panel','Setup + bar','Setup + pills'],
+  ['Export differences: CSV and HTML report',0,'Report button','Report button','Report tab','Report button','Drawer'],
+  ['Saved comparison profiles',0,'Sidebar','Files panel','Start screen','Home','Palette + Recent'],
+ ]],
+ ['QA checks',[
+  ['Broken rows, wrong field count, quotes, encoding',0,'Checks mode','Problems panel','Health badge + panel','Health tab','check step'],
+  ['Column profile: empty, unique, duplicates, min, max, type',0,'Checks mode','Checks view','Column panel','Health tab','check step'],
+ ]],
+ ['V2',[
+  ['Validation rules and violations',0,'Rules mode','Rules panel + bottom','Rules page','Rules tab','validate step'],
+  ['Group by with totals',0,'Group mode','Group panel','Group panel','Group tab','group by step'],
+  ['Masking in exports and reports',0,'Export dialog','Export dialog','Export panel','Report dialog','Export dialog'],
+ ]],
+];
+
+/* ================= Wiring ================= */
+let cur=0,scr='view';
+const $=id=>document.getElementById(id);
+function renderPick(){$('pick').innerHTML=VERSIONS.map((v,i)=>`<button role="tab" aria-selected="${i===cur}" data-i="${i}"><span class="sw" style="background:${v.sw}"></span><span><b>${i+1}. ${v.name}</b><small>${v.sub}</small></span></button>`).join('');
+ $('scr').innerHTML=SCREENS.map(([k,l])=>`<button role="tab" aria-selected="${k===scr}" data-k="${k}">${l}</button>`).join('');}
+function renderApp(){const v=VERSIONS[cur];$('stage').innerHTML=`<div class="app ${v.key}">${v.fn(scr)}</div>`;fit();
+ $('notes').innerHTML=`<div class="idea"><h3>${cur+1}. ${v.name}</h3><p>${v.idea}</p></div><div><h3>Better for you</h3><ul>${v.good.map(x=>`<li>${x}</li>`).join('')}</ul></div><div><h3>Trade-offs</h3><ul>${v.bad.map(x=>`<li>${x}</li>`).join('')}</ul></div><div><h3>Build effort</h3><div class="meter">${[1,2,3,4,5].map(n=>`<i class="${n<=v.effort?'on':''}"></i>`).join('')}</div><p class="k">${v.eg}</p></div>`;}
+function fit(){const st=$('stage'),a=st.firstElementChild;if(!a)return;const k=st.clientWidth/1280;a.style.transform=`scale(${k})`;st.style.height=(790*k)+'px'}
+$('pick').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;cur=+b.dataset.i;renderPick();renderApp()});
+$('scr').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;scr=b.dataset.k;renderPick();renderApp()});
+document.addEventListener('keydown',e=>{if(e.target.closest('input,textarea'))return;if(e.key>='1'&&e.key<='5'){cur=+e.key-1;renderPick();renderApp()}
+ if(e.key==='ArrowRight'||e.key==='ArrowLeft'){const i=SCREENS.findIndex(x=>x[0]===scr);scr=SCREENS[(i+(e.key==='ArrowRight'?1:SCREENS.length-1))%SCREENS.length][0];renderPick();renderApp()}});
+addEventListener('resize',fit);
+$('improve').innerHTML=IMPROVE.map(([t,d])=>`<div><h3>${t}</h3><p>${d}</p></div>`).join('');
+$('matrix').innerHTML=`<table class="matrix"><thead><tr><th>Feature</th><th>Now</th>${VERSIONS.map((v,i)=>`<th>${i+1}. ${v.name}</th>`).join('')}</tr></thead><tbody>${FEATURES.map(([g,rows])=>`<tr class="grp"><td colspan="7">${g}</td></tr>`+rows.map(r=>`<tr><td>${r[0]}</td><td class="ph">${r[1]?'✓ built':'—'}</td>${r.slice(2).map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')).join('')}</tbody></table>`;
+renderPick();renderApp();
+</script>
+</body>
+</html>
