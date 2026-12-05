@@ -68,6 +68,7 @@ fn bench(c: &mut Criterion) {
                     &index,
                     black_box(&blocks),
                     &[],
+                    None,
                     &CancelToken::new(),
                     &Progress::default(),
                 )

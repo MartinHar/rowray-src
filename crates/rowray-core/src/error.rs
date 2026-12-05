@@ -111,6 +111,13 @@ pub enum Error {
     #[error("This search is too large to run. Make the pattern shorter or simpler.")]
     SearchTooBig,
 
+    /// Sort and filter keep row numbers in 32 bits.
+    #[error(
+        "This file has more than 4 294 967 295 rows, too many to sort or filter. \
+         Split it into smaller files."
+    )]
+    TooManyRows,
+
     /// The job was cancelled through its [`CancelToken`](crate::CancelToken).
     #[error("Cancelled.")]
     Cancelled,

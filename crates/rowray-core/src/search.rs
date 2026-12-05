@@ -168,6 +168,9 @@ pub struct Haystack<'a> {
     pub delimiter: u8,
     /// Its full row index.
     pub index: &'a RowIndex,
+    /// The rows to search, in this order (a [`RowView`](crate::view::RowView)'s rows), or
+    /// `None` for every data row in file order. Results are positions in this list.
+    pub rows: Option<&'a [u32]>,
 }
 
 impl<'a> Haystack<'a> {
@@ -177,6 +180,33 @@ impl<'a> Haystack<'a> {
             text: source.bytes(),
             delimiter: source.dialect().delimiter,
             index,
+            rows: None,
+        }
+    }
+
+    /// Searches only `rows`, in their order (positions in `rows` become the result rows).
+    pub fn with_rows(self, rows: Option<&'a [u32]>) -> Self {
+        Haystack { rows, ..self }
+    }
+
+    /// Rows searched.
+    pub fn len(&self) -> u64 {
+        self.rows.map_or(self.index.row_count(), |r| r.len() as u64)
+    }
+
+    /// No rows to search.
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    /// The data row at position `pos`.
+    pub fn file_row(&self, pos: u64) -> u64 {
+        match self.rows {
+            Some(r) => usize::try_from(pos)
+                .ok()
+                .and_then(|i| r.get(i))
+                .map_or(u64::MAX, |&x| u64::from(x)),
+            None => pos,
         }
     }
 }
@@ -199,7 +229,8 @@ pub struct SearchSummary {
     pub kept: usize,
 }
 
-/// Searches every data row (header excluded). Matching cells are handed to `on_batch` in
+/// Searches every data row (header excluded), or the rows of `hay.rows` in their order
+/// (then a result's row is its position in that list). Matching cells are handed to `on_batch` in
 /// file order as each batch finishes; only the first `keep` are listed, the rest counted.
 /// Runs on all cores; progress counts rows.
 ///
@@ -213,7 +244,7 @@ pub fn search(
     progress: &Progress,
     mut on_batch: impl FnMut(SearchBatch),
 ) -> Result<SearchSummary, Error> {
-    let rows = hay.index.row_count();
+    let rows = hay.len();
     progress.reset(rows);
     let units: Vec<Range<u64>> = (0..rows)
         .step_by(CHUNK_ROWS as usize)
@@ -263,7 +294,7 @@ fn scan(
     for row in rows {
         let raw = hay
             .index
-            .row_range(row)
+            .row_range(hay.file_row(row))
             .and_then(|r| hay.text.get(r))
             .unwrap_or(&[]);
         if !matcher.may_match_row(raw) {

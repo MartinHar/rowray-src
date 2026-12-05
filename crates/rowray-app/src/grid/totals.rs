@@ -147,6 +147,7 @@ impl TotalsJob {
                 index,
                 &key.blocks,
                 &key.formats,
+                None,
                 &CancelToken::new(),
                 &Progress::default(),
             );
@@ -174,7 +175,7 @@ impl TotalsJob {
         let spawned = std::thread::Builder::new()
             .name("rowray-totals".into())
             .spawn(move || {
-                let r = compute_totals(&source, &index, &blocks, &formats, &c, &p);
+                let r = compute_totals(&source, &index, &blocks, &formats, None, &c, &p);
                 // The receiver may be gone (a newer selection); nothing to do then.
                 let _ = tx.send(r);
                 ctx2.request_repaint();

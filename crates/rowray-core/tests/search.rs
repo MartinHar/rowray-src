@@ -261,6 +261,7 @@ fn fast_search(text: &[u8], delimiter: u8, header: bool, q: &SearchQuery) -> Vec
         text,
         delimiter,
         index: &index,
+        rows: None,
     };
     run(&hay, q, usize::MAX).1
 }

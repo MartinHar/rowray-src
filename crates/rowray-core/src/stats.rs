@@ -251,7 +251,8 @@ pub fn detect_formats(source: &CsvSource, index: &RowIndex, fields: &[usize]) ->
 }
 
 /// Totals of the cells in `blocks`. A field with no format in `formats` (indexed by field)
-/// is detected from the first rows.
+/// is detected from the first rows. With `view`, the blocks' rows are positions in it
+/// (what the grid shows) and skipped cells are listed by position.
 ///
 /// # Errors
 /// [`Error::Cancelled`] when `cancel` is set.
@@ -260,10 +261,12 @@ pub fn compute_totals(
     index: &RowIndex,
     blocks: &[CellBlock],
     formats: &[Option<NumberFormat>],
+    view: Option<&[u32]>,
     cancel: &CancelToken,
     progress: &Progress,
 ) -> Result<Totals, Error> {
-    let segs = segments(blocks, index.row_count());
+    let shown = view.map_or(index.row_count(), |v| v.len() as u64);
+    let segs = segments(blocks, shown);
     let mut fields: Vec<usize> = segs.iter().flat_map(|s| s.fields.iter().copied()).collect();
     fields.sort_unstable();
     fields.dedup();
@@ -300,7 +303,7 @@ pub fn compute_totals(
             |stream, (k, rows)| {
                 cancel.check()?;
                 let seg = &segs[*k];
-                let t = chunk(source.bytes(), index, stream, seg, rows.clone(), &fmt);
+                let t = chunk(source.bytes(), index, view, stream, seg, rows.clone(), &fmt);
                 progress.add(rows.end - rows.start);
                 Ok(t)
             },
@@ -316,6 +319,7 @@ pub fn compute_totals(
 fn chunk(
     bytes: &[u8],
     index: &RowIndex,
+    view: Option<&[u32]>,
     stream: &mut FieldStream,
     seg: &Segment,
     rows: Range<u64>,
@@ -326,8 +330,16 @@ fn chunk(
         return t;
     };
     for row in rows {
+        let file_row = match view {
+            // Segments were cut to the view's length, so `row` is inside it.
+            Some(v) => usize::try_from(row)
+                .ok()
+                .and_then(|i| v.get(i))
+                .map_or(u64::MAX, |&r| u64::from(r)),
+            None => row,
+        };
         let raw = index
-            .row_range(row)
+            .row_range(file_row)
             .and_then(|r| bytes.get(r))
             .unwrap_or(&[]);
         let mut next = 0; // position in seg.fields

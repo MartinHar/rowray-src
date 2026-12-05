@@ -17,6 +17,7 @@ pub mod search;
 mod source;
 pub mod stats;
 mod temp;
+pub mod view;
 
 pub use convert::{ConvertStats, convert_to_utf8};
 pub use dialect::{DELIMITERS, Dialect, LineEnding, detect_dialect};

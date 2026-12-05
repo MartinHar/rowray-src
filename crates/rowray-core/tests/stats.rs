@@ -65,6 +65,7 @@ fn totals(o: &Opened, blocks: &[CellBlock], formats: &[Option<NumberFormat>]) ->
         &o.index,
         blocks,
         formats,
+        None,
         &CancelToken::new(),
         &Progress::default(),
     )
@@ -223,6 +224,7 @@ fn cancel_stops_the_job() {
         &o.index,
         &[column(&o, 9)],
         &[],
+        None,
         &cancel,
         &Progress::default(),
     );
