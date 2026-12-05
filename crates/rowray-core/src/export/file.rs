@@ -158,6 +158,53 @@ pub fn write_csv<W: Write>(
     Ok(stats)
 }
 
+/// Appends `v` as one CSV field (quoted only when needed, `"` doubled). With `protect`, a
+/// value a spreadsheet could run as a formula gets `'` in front; returns `true` then. `lone`:
+/// the field is the line's only one (an empty one is quoted, or the line would read as an
+/// empty line, which CSV readers skip).
+#[inline]
+pub(crate) fn push_field(
+    line: &mut Vec<u8>,
+    v: &[u8],
+    delimiter: u8,
+    protect: bool,
+    lone: bool,
+) -> bool {
+    let guard = protect && needs_formula_guard(v);
+    let quote = v.iter().any(|&b| matches!(b, b'"' | b'\r' | b'\n'))
+        || v.contains(&delimiter)
+        || (lone && v.is_empty() && !guard);
+    if quote {
+        line.push(b'"');
+    }
+    if guard {
+        line.push(b'\'');
+    }
+    if memchr::memchr(b'"', v).is_none() {
+        line.extend_from_slice(v);
+    } else {
+        for &b in v {
+            if b == b'"' {
+                line.push(b'"');
+            }
+            line.push(b);
+        }
+    }
+    if quote {
+        line.push(b'"');
+    }
+    guard
+}
+
+/// The bytes that end a line.
+pub(crate) fn line_end(ending: LineEnding) -> &'static [u8] {
+    match ending {
+        LineEnding::Lf => b"\n",
+        LineEnding::CrLf => b"\r\n",
+        LineEnding::Cr => b"\r",
+    }
+}
+
 /// One record as a CSV line (with its line ending) in `line`.
 fn encode(record: &Record, opts: &ExportOptions, line: &mut Vec<u8>, stats: &mut ExportStats) {
     line.clear();
@@ -166,32 +213,8 @@ fn encode(record: &Record, opts: &ExportOptions, line: &mut Vec<u8>, stats: &mut
         if k > 0 {
             line.push(opts.delimiter);
         }
-        let guard = opts.protect_formulas && needs_formula_guard(v);
-        if guard {
+        if push_field(line, v, opts.delimiter, opts.protect_formulas, count == 1) {
             stats.protected += 1;
-        }
-        // A line of one empty field would read as an empty line, which CSV readers skip.
-        let quote = v.iter().any(|&b| matches!(b, b'"' | b'\r' | b'\n'))
-            || v.contains(&opts.delimiter)
-            || (count == 1 && v.is_empty() && !guard);
-        if quote {
-            line.push(b'"');
-        }
-        if guard {
-            line.push(b'\'');
-        }
-        if memchr::memchr(b'"', v).is_none() {
-            line.extend_from_slice(v);
-        } else {
-            for &b in v {
-                if b == b'"' {
-                    line.push(b'"');
-                }
-                line.push(b);
-            }
-        }
-        if quote {
-            line.push(b'"');
         }
     };
     match &opts.fields {
@@ -214,11 +237,7 @@ fn encode(record: &Record, opts: &ExportOptions, line: &mut Vec<u8>, stats: &mut
     if short {
         stats.short_rows += 1;
     }
-    line.extend_from_slice(match opts.line_ending {
-        LineEnding::Lf => b"\n",
-        LineEnding::CrLf => b"\r\n",
-        LineEnding::Cr => b"\r",
-    });
+    line.extend_from_slice(line_end(opts.line_ending));
 }
 
 /// Exports to `target` (see [`write_csv`]). Refuses a target that is one of `open` (the
@@ -239,6 +258,23 @@ pub fn export_to_file(
     cancel: &CancelToken,
     progress: &Progress,
 ) -> Result<ExportStats, Error> {
+    write_new_file(target, open, |w| {
+        write_csv(source, index, view, opts, w, cancel, progress)
+    })
+}
+
+/// Writes a new file at `target` with `write`. Refuses a target that is one of `open` (the
+/// files Rowray has open). Writes a temporary file in the same folder and renames it over
+/// `target` only when `write` succeeded, so a failed or stopped write leaves nothing
+/// half-written. An [`Error::Write`] from `write` names `target`.
+///
+/// # Errors
+/// [`Error::ExportOverSource`], [`Error::Write`], or `write`'s error.
+pub fn write_new_file<T>(
+    target: &Path,
+    open: &[&Path],
+    write: impl FnOnce(&mut BufWriter<File>) -> Result<T, Error>,
+) -> Result<T, Error> {
     if open.iter().any(|p| same_file(p, target)) {
         return Err(Error::ExportOverSource {
             path: target.to_path_buf(),
@@ -254,8 +290,7 @@ pub fn export_to_file(
         .ok_or_else(|| io(io::Error::new(io::ErrorKind::InvalidInput, "no file name")))?;
     let (part, file) = create_part(target, name).map_err(io)?;
     let mut w = BufWriter::with_capacity(1 << 20, file);
-    let result = write_csv(source, index, view, opts, &mut w, cancel, progress)
-        .and_then(|stats| finish(w, &part, target).map_err(io).map(|()| stats));
+    let result = write(&mut w).and_then(|out| finish(w, &part, target).map_err(io).map(|()| out));
     result.map_err(|e| {
         let _ = fs::remove_file(&part);
         match e {

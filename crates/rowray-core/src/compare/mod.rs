@@ -10,6 +10,7 @@ mod check;
 mod columns;
 mod join;
 mod keys;
+pub mod report;
 
 use rayon::prelude::*;
 use rust_decimal::Decimal;
