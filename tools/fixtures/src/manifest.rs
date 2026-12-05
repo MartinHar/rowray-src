@@ -80,6 +80,56 @@ pub struct Variant {
     pub decimal: String,
     pub trailing_newline: bool,
     pub broken: Vec<BrokenRecord>,
+    /// What the file check (step 14) must find, for files made to test it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub checks: Option<Checks>,
+}
+
+/// Expected findings and column profile of a file. Rows are 0-based data rows.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Checks {
+    /// Rows with a value that starts or ends with a space, a tab or a non-breaking space.
+    pub space_rows: Vec<u64>,
+    /// Such values.
+    pub space_cells: u64,
+    /// Rows where every field is empty.
+    pub empty_rows: Vec<u64>,
+    /// Rows followed by blank lines.
+    pub blank_after_rows: Vec<u64>,
+    /// Blank lines in all.
+    pub blank_lines: u64,
+    /// Rows that don't end like most rows (`line_ending` of the variant).
+    pub other_line_end_rows: Vec<u64>,
+    /// Rows with bytes that aren't valid UTF-8.
+    pub invalid_utf8_rows: Vec<u64>,
+    /// Header names used more than once.
+    pub duplicate_names: Vec<DuplicateName>,
+    /// Columns (0-based) with an empty header name.
+    pub empty_names: Vec<u64>,
+    /// Profile of every column.
+    pub columns: Vec<ColumnCheck>,
+}
+
+/// A header name and the columns (0-based) that use it.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct DuplicateName {
+    pub name: String,
+    pub columns: Vec<u64>,
+}
+
+/// Expected profile of one column.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ColumnCheck {
+    /// Column (0-based).
+    pub column: u64,
+    /// Cells with no characters.
+    pub empty: u64,
+    /// Distinct non-empty values (exact).
+    pub unique: u64,
+    /// Smallest and largest value as stored, for columns where the order is plain
+    /// (whole numbers by value, ISO dates and text as text); `None` for the others.
+    pub min: Option<String>,
+    pub max: Option<String>,
 }
 
 /// One row of `numbers.csv`: a raw cell and how the number rules read it.

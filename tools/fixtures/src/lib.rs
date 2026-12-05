@@ -6,6 +6,7 @@
 pub mod all;
 pub mod compare;
 pub mod csvw;
+pub mod health;
 pub mod manifest;
 pub mod numbers;
 pub mod pools;

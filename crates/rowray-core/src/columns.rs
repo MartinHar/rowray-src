@@ -8,8 +8,8 @@
 use crate::number::{Reading, read_number};
 use crate::record::FieldStream;
 use crate::stats::{SAMPLE_ROWS, detect_formats};
-use crate::view::read_iso_date;
-use crate::{CsvSource, NumberFormat, RowIndex};
+use crate::view::{Instant, read_iso_date};
+use crate::{CsvSource, Decimal, NumberFormat, RowIndex};
 
 /// Longest value read as an ID (a code such as `ACC-004248` or a UUID).
 const MAX_ID_LEN: usize = 64;
@@ -61,41 +61,63 @@ impl ColumnKind {
     }
 }
 
-/// Kind counts of one column's sampled cells.
-#[derive(Debug, Clone, Copy, Default)]
-struct Votes {
-    filled: u32,
-    id: u32,
-    integer: u32,
-    decimal: u32,
-    date: u32,
-    time: u32,
+/// Kind counts of one column's cells (sampled for the badges, all of them in the column
+/// profile of step 14).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct Votes {
+    pub(crate) filled: u64,
+    pub(crate) id: u64,
+    pub(crate) integer: u64,
+    pub(crate) decimal: u64,
+    pub(crate) date: u64,
+    pub(crate) time: u64,
 }
 
 impl Votes {
-    fn add(&mut self, cell: &[u8], format: NumberFormat) {
+    pub(crate) fn add(&mut self, cell: &[u8], format: NumberFormat) {
+        self.add_read(cell, format);
+    }
+
+    /// Counts `cell` and returns what it was read as (the profile reuses the reading).
+    pub(crate) fn add_read(&mut self, cell: &[u8], format: NumberFormat) -> CellRead {
         let cell = cell.trim_ascii();
         if cell.is_empty() {
-            return;
+            return CellRead::Empty;
         }
         self.filled += 1;
-        if read_iso_date(cell).is_some() {
+        if let Some(d) = read_iso_date(cell) {
             self.date += 1;
+            CellRead::Date(d)
         } else if is_time(cell) {
             self.time += 1;
+            CellRead::Other
         } else if let Reading::Number(n) = read_number(cell, format) {
             if n.value.scale() == 0 && n.currency.is_none() && !n.percent {
                 self.integer += 1;
             } else {
                 self.decimal += 1;
             }
-        } else if is_code(cell) {
-            self.id += 1;
+            CellRead::Number(n.value)
+        } else {
+            if is_code(cell) {
+                self.id += 1;
+            }
+            CellRead::Other
         }
     }
 
-    fn result(self) -> ColumnKind {
-        let most = |n: u32| n * 5 >= self.filled * 4;
+    /// Adds the counts of another part of the same column.
+    pub(crate) fn merge(&mut self, o: Votes) {
+        self.filled += o.filled;
+        self.id += o.id;
+        self.integer += o.integer;
+        self.decimal += o.decimal;
+        self.date += o.date;
+        self.time += o.time;
+    }
+
+    pub(crate) fn result(self) -> ColumnKind {
+        let most = |n: u64| n.saturating_mul(5) >= self.filled.saturating_mul(4);
         if self.filled == 0 {
             ColumnKind::Empty
         } else if most(self.date) {
@@ -115,6 +137,19 @@ impl Votes {
             ColumnKind::Text
         }
     }
+}
+
+/// What [`Votes::add_read`] read a cell as.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum CellRead {
+    /// Empty or only spaces.
+    Empty,
+    /// An ISO date.
+    Date(Instant),
+    /// A number (the format's rules).
+    Number(Decimal),
+    /// A time, a code or text.
+    Other,
 }
 
 /// `HH:MM`, `HH:MM:SS` or `HH:MM:SS.fff` (hours 0–23).

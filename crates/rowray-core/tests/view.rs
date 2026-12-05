@@ -334,6 +334,7 @@ proptest! {
             conditions: conds,
             combine: if any_of { Combine::Any } else { Combine::All },
             match_case: case,
+            only: None,
         };
         let view = view_of(&hay, Some(&filter), &sort, &[]);
         // The kinds Auto picked are checked in unit tests; the reference uses them.

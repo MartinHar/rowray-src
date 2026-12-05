@@ -4,6 +4,7 @@
 //! `mmap` (memory mapping).
 #![deny(unsafe_code)]
 
+pub mod check;
 pub mod columns;
 pub mod compare;
 mod convert;

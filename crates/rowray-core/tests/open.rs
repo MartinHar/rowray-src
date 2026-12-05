@@ -98,8 +98,13 @@ fn check_variant(v: &Variant, dir: &TempDir, opts: &OpenOptions) {
             assert!(s.warnings().is_empty(), "{}: {:?}", v.file, s.warnings());
             assert_eq!(s.check_changed(), FileChange::Unchanged);
             assert_eq!(s.file_len(), before.0.len() as u64);
+            // `health.csv` holds invalid bytes on purpose, between the detection samples.
+            let invalid = v
+                .checks
+                .as_ref()
+                .is_some_and(|c| !c.invalid_utf8_rows.is_empty());
             assert!(
-                std::str::from_utf8(s.bytes()).is_ok(),
+                invalid || std::str::from_utf8(s.bytes()).is_ok(),
                 "{} is UTF-8",
                 v.file
             );

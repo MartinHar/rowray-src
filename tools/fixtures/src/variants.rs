@@ -76,7 +76,7 @@ fn rows_text(seed: u64, n: u64, style: Style, d: Dialect, header: bool) -> Strin
     String::from_utf8_lossy(&out).into_owned()
 }
 
-struct Spec {
+pub(crate) struct Spec {
     file: &'static str,
     description: &'static str,
     enc: Enc,
@@ -86,7 +86,12 @@ struct Spec {
     trailing_newline: bool,
 }
 
-const fn spec(file: &'static str, description: &'static str, enc: Enc, delim: u8) -> Spec {
+pub(crate) const fn spec(
+    file: &'static str,
+    description: &'static str,
+    enc: Enc,
+    delim: u8,
+) -> Spec {
     Spec {
         file,
         description,
@@ -163,7 +168,7 @@ fn specs() -> Vec<Spec> {
     v
 }
 
-fn variant(s: &Spec, rows: u64, columns: u64) -> Variant {
+pub(crate) fn variant(s: &Spec, rows: u64, columns: u64) -> Variant {
     Variant {
         file: s.file.to_owned(),
         description: s.description.to_owned(),
@@ -181,6 +186,7 @@ fn variant(s: &Spec, rows: u64, columns: u64) -> Variant {
         .to_owned(),
         trailing_newline: s.trailing_newline,
         broken: Vec::new(),
+        checks: None,
     }
 }
 
@@ -197,6 +203,7 @@ pub fn generate(dir: &Path, seed: u64) -> io::Result<VariantsManifest> {
         files.push(variant(&s, ROWS, COLUMNS.len() as u64));
     }
     files.push(broken_rows(dir, seed)?);
+    files.push(crate::health::health(dir, seed)?);
     files.push(wide(dir, seed)?);
     files.push(long_cell(dir, seed)?);
     files.push(numbers(dir)?);
@@ -241,6 +248,7 @@ fn special(file: &str, description: &str, encoding: &str) -> Variant {
         decimal: "dot".to_owned(),
         trailing_newline: false,
         broken: Vec::new(),
+        checks: None,
     }
 }
 

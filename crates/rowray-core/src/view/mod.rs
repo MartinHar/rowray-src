@@ -11,7 +11,9 @@ mod sort;
 use rayon::prelude::*;
 
 pub use date::{Instant, read_iso_date};
-pub use filter::{Combine, Condition, Filter, FilterCounts, FilterError, FilterOp, RowFilter};
+pub use filter::{
+    Combine, Condition, Filter, FilterCounts, FilterError, FilterOp, RowFilter, RowSet,
+};
 pub use sort::{SortAs, SortInfo, SortKey};
 
 use crate::error::Error;
@@ -161,7 +163,15 @@ fn filter_rows(
     progress: &Progress,
     counts: &mut FilterCounts,
 ) -> Result<Vec<u32>, Error> {
-    let parts: Vec<Result<(Vec<u32>, FilterCounts), Error>> = units(n as usize)
+    // A row set (a finding's rows) narrows the rows first; rows past the end are dropped.
+    let only = filter.only().map(|s| {
+        let rows = s.rows();
+        &rows[..rows.partition_point(|&r| r < n)]
+    });
+    let m = only.map_or(n as usize, <[u32]>::len);
+    // Progress counts the file's rows: scale the set's units to them.
+    let step = |len: usize| (len as u64).saturating_mul(u64::from(n)) / (m as u64).max(1);
+    let parts: Vec<Result<(Vec<u32>, FilterCounts), Error>> = units(m)
         .into_par_iter()
         .map_init(
             || (FieldParser::new(hay.delimiter), Record::default()),
@@ -169,14 +179,19 @@ fn filter_rows(
                 cancel.check()?;
                 let mut kept = Vec::new();
                 let mut c = FilterCounts::default();
-                for row in unit.clone() {
-                    parser.parse(raw(hay, row as u64), record);
+                for i in unit.clone() {
+                    // `i` < `n`, which fits in `u32`.
+                    let row = only.map_or(i as u32, |rows| rows[i]);
+                    if !filter.has_conditions() {
+                        kept.push(row);
+                        continue;
+                    }
+                    parser.parse(raw(hay, u64::from(row)), record);
                     if filter.test(record, &mut c) {
-                        // `row` < `n`, which fits in `u32`.
-                        kept.push(row as u32);
+                        kept.push(row);
                     }
                 }
-                progress.add(unit.len() as u64);
+                progress.add(step(unit.len()));
                 Ok((kept, c))
             },
         )

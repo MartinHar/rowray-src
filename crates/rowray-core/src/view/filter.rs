@@ -7,6 +7,8 @@
 //! lacks fails any condition except "is empty" and is counted too. Nothing is dropped
 //! silently.
 
+use std::sync::Arc;
+
 use regex::bytes::{Regex, RegexBuilder};
 use rust_decimal::Decimal;
 
@@ -123,6 +125,66 @@ pub struct Filter {
     pub combine: Combine,
     /// Upper and lower case differ in text conditions.
     pub match_case: bool,
+    /// Only these rows (a finding of the file check), and then the conditions.
+    pub only: Option<RowSet>,
+}
+
+impl Filter {
+    /// Nothing to filter by.
+    pub fn is_empty(&self) -> bool {
+        self.conditions.is_empty() && self.only.is_none()
+    }
+}
+
+/// A fixed list of data rows to show, such as the rows of a finding (step 14).
+///
+/// Two sets are equal when they have the same label and share the same list (not by
+/// content: the grid compares its filter every frame, and a list can hold millions of rows).
+#[derive(Clone)]
+pub struct RowSet {
+    /// What the rows are, for the filter chip (may hold a header name from the file).
+    pub label: String,
+    rows: Arc<[u32]>,
+}
+
+impl RowSet {
+    /// `rows`: data rows, ascending.
+    pub fn new(label: impl Into<String>, rows: Arc<[u32]>) -> Self {
+        debug_assert!(rows.windows(2).all(|w| w[0] < w[1]));
+        RowSet {
+            label: label.into(),
+            rows,
+        }
+    }
+
+    /// The rows, ascending.
+    pub fn rows(&self) -> &[u32] {
+        &self.rows
+    }
+}
+
+impl std::fmt::Debug for RowSet {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        // Never the label: it may hold values from the file.
+        f.debug_struct("RowSet")
+            .field("rows", &self.rows.len())
+            .finish_non_exhaustive()
+    }
+}
+
+impl PartialEq for RowSet {
+    fn eq(&self, other: &Self) -> bool {
+        self.label == other.label && Arc::ptr_eq(&self.rows, &other.rows)
+    }
+}
+
+impl Eq for RowSet {}
+
+impl std::hash::Hash for RowSet {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.label.hash(state);
+        (Arc::as_ptr(&self.rows) as *const u32 as usize).hash(state);
+    }
 }
 
 /// Why a filter can't run: which condition, and the user-facing message.
@@ -159,6 +221,7 @@ struct Compiled {
 pub struct RowFilter {
     conds: Vec<Compiled>,
     combine: Combine,
+    only: Option<RowSet>,
 }
 
 /// Cells a filter couldn't test as asked (shown to the user).
@@ -199,12 +262,23 @@ impl RowFilter {
         Ok(RowFilter {
             conds,
             combine: filter.combine,
+            only: filter.only.clone(),
         })
     }
 
-    /// No conditions: every row passes.
+    /// No conditions and no row set: every row passes.
     pub fn is_empty(&self) -> bool {
-        self.conds.is_empty()
+        self.conds.is_empty() && self.only.is_none()
+    }
+
+    /// No conditions (a row set may still narrow the rows).
+    pub fn has_conditions(&self) -> bool {
+        !self.conds.is_empty()
+    }
+
+    /// The rows the filter starts from, if not every row.
+    pub fn only(&self) -> Option<&RowSet> {
+        self.only.as_ref()
     }
 
     /// The last field any condition looks at.

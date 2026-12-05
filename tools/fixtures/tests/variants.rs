@@ -78,6 +78,8 @@ fn every_variant_matches_its_manifest() {
                 assert!(bytes.contains(&0));
                 continue;
             }
+            // Made to break the rules (invalid UTF-8, mixed line endings): own test.
+            _ if v.checks.is_some() => continue,
             _ => {}
         }
         let recs = load(dir, v);
@@ -205,5 +207,70 @@ fn numbers_table_matches_manifest() {
             "empty" => assert!(c.value.is_none() && c.raw.is_empty()),
             k => panic!("unknown kind {k}"),
         }
+    }
+}
+
+#[test]
+fn health_file_is_what_its_manifest_says() {
+    let t = TempDir::new("health");
+    let m = variants::generate(t.root(), 42).unwrap();
+    let v = m.files.iter().find(|v| v.file == "health.csv").unwrap();
+    let c = v.checks.as_ref().unwrap();
+    let bytes = std::fs::read(t.root().join(&v.file)).unwrap();
+    let mut rd = csv::ReaderBuilder::new()
+        .has_headers(false)
+        .from_reader(&bytes[..]);
+    let recs: Vec<csv::ByteRecord> = rd.byte_records().map(Result::unwrap).collect();
+    assert_eq!(recs.len() as u64, v.rows + 1);
+    assert!(recs.iter().all(|r| r.len() as u64 == v.columns));
+    let header: Vec<&[u8]> = recs[0].iter().collect();
+    for d in &c.duplicate_names {
+        for &col in &d.columns {
+            assert_eq!(header[col as usize], d.name.as_bytes());
+        }
+    }
+    for &col in &c.empty_names {
+        assert!(header[col as usize].is_empty());
+    }
+    let data = &recs[1..];
+    let bad: Vec<u64> = (0..v.rows)
+        .filter(|&i| {
+            data[i as usize]
+                .iter()
+                .any(|f| std::str::from_utf8(f).is_err())
+        })
+        .collect();
+    assert_eq!(bad, c.invalid_utf8_rows);
+    let empty: Vec<u64> = (0..v.rows)
+        .filter(|&i| data[i as usize].iter().all(<[u8]>::is_empty))
+        .collect();
+    assert_eq!(empty, c.empty_rows);
+    for col in &c.columns {
+        let cells = data.iter().map(|r| &r[col.column as usize]);
+        assert_eq!(
+            cells.clone().filter(|f| f.is_empty()).count() as u64,
+            col.empty
+        );
+        let unique: std::collections::HashSet<&[u8]> = cells.filter(|f| !f.is_empty()).collect();
+        assert_eq!(unique.len() as u64, col.unique, "column {}", col.column);
+    }
+    assert!(!c.space_rows.is_empty() && c.space_cells >= c.space_rows.len() as u64);
+    assert_eq!(c.blank_lines, 3);
+    assert_eq!(
+        bytes.windows(2).filter(|w| w == b"\r\n").count(),
+        c.other_line_end_rows.len()
+    );
+    assert!(bytes.windows(3).filter(|w| w == b"\n\n\n").count() == 1);
+    // The bad bytes lie outside the three 64 KiB samples encoding detection reads.
+    const SAMPLE: usize = 64 << 10;
+    let mid = bytes.len() / 2 - SAMPLE / 2;
+    for (at, _) in bytes
+        .windows(2)
+        .enumerate()
+        .filter(|(_, w)| *w == b"\xFF\xFE")
+    {
+        assert!(at >= SAMPLE, "{at}");
+        assert!(at + 2 <= mid || at >= mid + SAMPLE, "{at}");
+        assert!(at + 2 <= bytes.len() - SAMPLE, "{at}");
     }
 }
