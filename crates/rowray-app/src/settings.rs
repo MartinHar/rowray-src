@@ -12,6 +12,8 @@ use std::sync::mpsc::{self, Sender};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use crate::profiles::Profile;
+
 /// Most recent files kept.
 pub const MAX_RECENT: usize = 15;
 /// Columns panel width limits, in points.
@@ -87,7 +89,7 @@ impl SavedLayout {
     }
 }
 
-/// Everything the app saves. Never holds file contents, nor searches (they may be values
+/// Everything the app saves. Never holds file contents (profiles name columns by header), nor searches (they may be values
 /// from a file; see [`crate::search_history`]).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Settings {
@@ -103,6 +105,8 @@ pub struct Settings {
     pub show_spaces: bool,
     /// Column layouts of recently used files, newest first.
     pub layouts: Vec<SavedLayout>,
+    /// Saved comparison profiles, newest first (no paths, no cell values).
+    pub profiles: Vec<Profile>,
 }
 
 impl Default for Settings {
@@ -114,6 +118,7 @@ impl Default for Settings {
             columns_width: 210.0,
             show_spaces: false,
             layouts: Vec::new(),
+            profiles: Vec::new(),
         }
     }
 }
@@ -200,6 +205,9 @@ impl Settings {
                     s.layouts.push(l);
                 }
             }
+        }
+        if let Some(v) = map.get("profiles") {
+            s.profiles = crate::profiles::from_json(v);
         }
         (s, map.contains_key("search_history"))
     }

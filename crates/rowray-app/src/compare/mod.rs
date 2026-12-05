@@ -2,6 +2,7 @@
 //! the setup, the key check shown before the run, the run with progress and Stop, and the
 //! result with its table state.
 
+mod report;
 mod setup;
 mod view;
 mod work;
@@ -18,7 +19,9 @@ use rowray_core::{CsvSource, OpenOptions, RowIndex};
 
 use crate::dialog::OpenDialog;
 use crate::open_file::{FileState, OpenEnv, OpenFile};
+use crate::profiles::Profile;
 
+pub use report::{ReportKind, ReportNote, ReportState};
 pub use setup::Setup;
 pub use view::{DiffView, Mark, Show, differences};
 pub use work::Work;
@@ -57,6 +60,13 @@ pub struct Done {
 /// What a run gives: the comparison and its difference list (see [`differences`]).
 pub type Outcome = (Comparison, Arc<[u32]>);
 
+/// A profile loaded into the setup, and the columns it names that the files lack.
+#[derive(Debug, Clone)]
+pub struct LoadedProfile {
+    pub profile: Profile,
+    pub missing: Vec<String>,
+}
+
 /// A comparison tab.
 pub struct CompareDoc {
     /// Tab id (shares the id space with files).
@@ -75,6 +85,12 @@ pub struct CompareDoc {
     pub show_results: bool,
     /// The last run's error (not cell values).
     pub error: Option<String>,
+    /// The profile loaded, applied whenever the files' columns are read.
+    pub profile: Option<LoadedProfile>,
+    /// "Save as profile" is open, with the name typed.
+    pub save_name: Option<String>,
+    /// The Report dialog and its job.
+    pub report: ReportState,
     dialog: Option<(Which, OpenDialog)>,
     next_file: u64,
     env: OpenEnv,
@@ -94,6 +110,9 @@ impl CompareDoc {
             done: None,
             show_results: false,
             error: None,
+            profile: None,
+            save_name: None,
+            report: ReportState::default(),
             dialog: None,
             next_file: 0,
             env,
@@ -182,7 +201,8 @@ impl CompareDoc {
     }
 
     /// Advances the files, the dialog and the jobs; returns paths opened (for Recent).
-    pub fn poll(&mut self, focused: bool) -> Vec<PathBuf> {
+    /// `open`: every file Rowray has open (a report never replaces one).
+    pub fn poll(&mut self, focused: bool, open: &[PathBuf]) -> Vec<PathBuf> {
         let mut opened = Vec::new();
         for f in [&mut self.a, &mut self.b].into_iter().flatten() {
             f.poll(focused);
@@ -209,7 +229,28 @@ impl CompareDoc {
         self.refresh_setup();
         self.poll_key_check();
         self.poll_run();
+        let ctx = self.env.ctx.clone();
+        self.report.poll(&ctx, self.done.as_ref(), open);
         opened
+    }
+
+    /// Loads `profile` into the setup (now if the columns are known, else when they are).
+    pub fn load_profile(&mut self, profile: Profile) {
+        self.profile = Some(LoadedProfile {
+            profile,
+            missing: Vec::new(),
+        });
+        if self.setup_for.is_some() {
+            self.apply_profile();
+        }
+    }
+
+    fn apply_profile(&mut self) {
+        let name = |f: &Option<OpenFile>| f.as_ref().map_or("…".to_owned(), |f| f.name.clone());
+        let (a, b) = (name(&self.a), name(&self.b));
+        if let Some(l) = &mut self.profile {
+            l.missing = l.profile.apply(&mut self.setup, &a, &b);
+        }
     }
 
     /// Reads the column names (and suggests a key) when the files change.
@@ -232,6 +273,12 @@ impl CompareDoc {
             s.keys.clear();
             s.ignored.clear();
         }
+        self.setup_for = Some((ia, ib));
+        if self.profile.is_some() {
+            self.apply_profile();
+            return;
+        }
+        let s = &mut self.setup;
         if s.keys.is_empty() {
             let plan = s.plan();
             let delimiter = a.0.dialect().delimiter;
@@ -239,7 +286,6 @@ impl CompareDoc {
                 .map(|k| vec![plan.pairs[k].a])
                 .unwrap_or_default();
         }
-        self.setup_for = Some((ia, ib));
     }
 
     /// Starts the key check when the key or its options changed.

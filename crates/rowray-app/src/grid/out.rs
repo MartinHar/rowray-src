@@ -271,7 +271,13 @@ impl OutState {
                 .file_stem()
                 .map_or_else(|| "export".into(), |s| s.to_string_lossy());
             let name = format!("{stem} (export).csv");
-            self.save = SaveDialog::show(ctx, "Export rows", source.parent(), &name);
+            self.save = SaveDialog::show(
+                ctx,
+                "Export rows",
+                source.parent(),
+                &name,
+                ("CSV", &["csv"]),
+            );
         }
         let chosen = self.save.as_ref()?.poll()?;
         self.save = None;

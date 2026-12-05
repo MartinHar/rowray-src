@@ -8,10 +8,10 @@
 ## Current status
 | Field | Value |
 |---|---|
-| **Current step** | 12 — Compare view |
-| **Status** | ✅ 12 done |
+| **Current step** | 13 — Compare reports & profiles |
+| **Status** | 🧪 waiting for Martin's test |
 | **Current sub-task** | — |
-| **Next action** | Start step 13 (compare reports & profiles) |
+| **Next action** | Martin runs the step 13 hand tests ("Manual tests for Martin") |
 | **Last updated** | 2026-12-05 |
 | **Latest version** | none |
 | **CI on `main`** | ✅ green 2026-12-03 (run 47149808346); manual-only from now on (DECISIONS 005) |
@@ -28,7 +28,17 @@
 results. When Martin reports, record the result in the step section and the session log,
 then move the test out of this list. -->
 
-_None waiting._
+**Step 13 — compare reports & profiles** (build: `cargo run --release -p rowray-app`)
+1. **Report to Jira.** Home → Compare two files → choose `fixtures-data/compare/small/a.csv` and `b.csv`. In the columns table map the two renamed columns (`amount` → `total_amount`, `customer_name` → `customer`), click Compare. Click **Report…** → HTML report → **Save report…**, save to the Desktop.
+   - Expected: a note at the bottom "Saved a vs b report.html · all 100 differences". The file opens offline in Safari/Chrome (turn Wi-Fi off to be sure): 100 differences, Changed 60 · Added 20 · Removed 20, warnings about 10 duplicate keys in each file and 1 empty key each, a table with old (struck, red) → new (green) values.
+   - Attach the HTML file to a test Jira ticket and open the attachment preview: the same content, nothing missing.
+2. **CSV of differences.** Report… → CSV of differences → Save report… → open it in Excel or Numbers.
+   - Expected: columns status, row_a, row_b, id, column, value_a, value_b; 60 changed rows give one line per changed cell, plus 20 "added" and 20 "removed" lines; values exactly as in the files (leading zeros, dates as written).
+3. **Profile on new files.** On the results click **Save as profile**, name it "Small daily", Save. Go to Home: "Saved comparisons" lists it with "key id · …". Make copies of the two files elsewhere and change a few values in the copy of b.csv with a text editor. On Home click **Run on new files…** → choose the two copies.
+   - Expected: the setup opens with "Profile: Small daily", the key `id` and both renames already set; Compare shows your edits as changed cells (plus the 100 known differences).
+4. **Missing column warning.** In your copy of a.csv rename the header `id` to `ref`, run the profile again on it.
+   - Expected: under "Before you start": "Profile “Small daily”: Key column “id” is not in a.csv. Choose another key." and Compare stays disabled until you choose a key.
+5. **Rename and delete** on Home: Rename → type a new name → Save; Delete → "Yes, delete". The list follows; restart Rowray and the change is kept.
 
 ## Phase overview
 | # | Step | Phase | Status | Started | Finished | Commit / Martin tested |
@@ -46,7 +56,7 @@ _None waiting._
 | 10 | Copy & export | V1 | ✅ | 2026-12-05 | 2026-12-05 | `70ab3d3` / Martin ✓ 2026-12-05 |
 | 11 | Compare engine | V1 | ✅ | 2026-12-05 | 2026-12-05 | `d6906d7` / Martin ✓ 2026-12-05 |
 | 12 | Compare view | V1 | ✅ | 2026-12-05 | 2026-12-05 | `40cd764` / Martin ✓ 2026-12-05 |
-| 13 | Compare reports & profiles | V1 | ⬜ | | | |
+| 13 | Compare reports & profiles | V1 | 🧪 | 2026-12-05 | | |
 | 14 | QA checks & column profile | V1 | ⬜ | | | |
 | 15 | Hardening & release v1.0.0 | V1 | ⬜ | | | |
 | 16 | Validation rules | V2 | ⬜ | | | |
@@ -354,6 +364,26 @@ _None waiting._
 **Quality gates (last run):** 2026-12-05 · fmt ✅ · clippy ✅ · test ✅ · deny ✅
 **Known limitations:** core only; the compare screen is step 12, reports and saved profiles step 13. Case folding is lower-casing (no full Unicode case folding, e.g. `ß` ≠ `SS`).
 
+### Step 13 — Compare reports & profiles
+**Status:** 🧪 · **Started:** 2026-12-05
+**Plan** (Split Desk mockup: "Report…" and "Save profile" in the results headline, "Save as profile" / "Load profile" on the setup, "Saved comparisons" on Home with "Run on new files…")
+- [x] Core `compare::report`: CSV of differences (one row per changed cell, added or removed row: status, Row A, Row B, key, column, value in A, value in B; every difference, values as stored, optional formula protection) and a self-contained HTML report (files, options, summary, warnings, changes per column, the first 10 000 differences with the total stated; inline CSS, no script, no external resource, every value HTML-escaped). Both written through the export's temporary file + rename; a compared file is never the target.
+- [x] App: "Report…" dialog on the results (HTML report / CSV of differences, formula protection for CSV), Save dialog, worker with progress and Stop, note when done.
+- [x] Profiles in `settings.json`: name, key columns, ignored columns and renames by header name, match by row number, column order, trim, case, numbers, tolerance. No file paths, no cell values.
+- [x] Save as profile (setup footer and results headline; same name asks to replace), Load profile (setup), Home "Saved comparisons": Run on new files…, Rename, Delete (asks first).
+- [x] A profile applied to files without some of its columns: warning under "Before you start" naming each missing key, ignored or renamed column.
+- [x] Tests: escaping (`<script>`, `&`, quotes, non-UTF-8), the report has no `http`/`src=`/`<script`, CSV round trip with the `csv` crate, profile JSON round trip and bad entries dropped, profile → same options → same counts (UI test), missing-column warning.
+**Acceptance criteria** (copied from the step file)
+- [x] The report opens offline in a browser. (a generated report rendered in Chromium served from localhost, since the browser tool blocks `file:` URLs; the report has no script, link or URL and a CSP of `default-src 'none'`; test checks; Martin's offline check in hand test 1)
+- [x] Cell values containing HTML are shown as text. (core test with `<script>`, `<img onerror>`, `&`, quotes, a file name with `<>`)
+- [x] A saved profile reproduces the same result. (UI test: saved from the results, loaded through the setup's menu on the same files: same options, counts and rows)
+**Martin tests by hand**
+- [ ] Attach a report to a test Jira ticket.
+- [ ] Re-run a saved profile on new files.
+(exact steps in "Manual tests for Martin")
+**Results:** core `compare::report` (CSV and HTML writers, `utc_stamp`), `export::write_new_file` (temp file + rename shared with export). App: `profiles` (stored by header name, applied when the files' columns are read, missing columns named), `compare::report` (dialog state, Save dialog, worker, note), `ui/compare/dialogs` (Report, Save as profile, Load profile, note), Home "Saved comparisons". Tests: core `tests/report.rs` (5 + ignored 1 GB), app `profiles` unit tests (4), UI `tests/reports.rs` (4). DECISIONS 022.
+**Quality gates (last run):** 2026-12-05 · fmt ✅ · clippy ✅ · test ✅ · deny ✅ · bench export / compare within noise (PERF)
+
 ### Step 12 — Compare view
 **Status:** ✅ · **Started:** 2026-12-05 · **Finished:** 2026-12-05
 **Plan** (Split Desk mockup, DECISIONS 018: results are one table with old → new values, a proportion bar and a difference ruler, instead of the step file's side-by-side grid)
@@ -378,6 +408,12 @@ _None waiting._
 
 ## Session log
 <!-- Newest first -->
+### 2026-12-05 · Step 13 (implementation)
+- Cleaned the root folder first (Martin asked): build caches in `target/` and `fuzz/target` removed, 26 GB → 3.2 GB; fixtures and fuzz corpus kept.
+- Built: HTML report and CSV of differences (core), Report dialog with progress and Stop, profiles (save, load, run on new files, rename, delete, missing-column warnings). DECISIONS 022.
+- Tests: all gates green. 1 GB pair: reports in 0.01 s; worst case (by row number) 29 M CSV lines in 5.5 s. Export bench unchanged against the old code in the same session.
+- Found while testing: the Report dialog settles into place over three frames (tests wait for it); the report's status column and keys wrapped and "1 rows … have" read wrong, both fixed after looking at the report in a browser.
+- Next: Martin runs the step 13 hand tests.
 ### 2026-12-05 · Step 12 (follow-up)
 - Martin asked to see, for added and removed rows too, where they come from. Hovering such a row now shows the file and row, and why it has no partner: key not in the other file, or left over (the key is on more rows of this file); with row numbers, the other file's row count. Core: `Comparison::extra_a / extra_b` (left-over duplicate rows). UI test `hovering_an_added_or_removed_row_says_why`; bench within noise. All gates green.
 - Martin: hover message too wordy → shortened to two lines in the normal font: "Only in b.csv (row 5). / a.csv has no id 6.", "Extra row in a.csv (row 6). / id 2 appears more times in a.csv than in b.csv.", row numbers: "b.csv has only 5 rows."

@@ -7,6 +7,7 @@ use eframe::egui;
 use super::options;
 use crate::compare::{CompareDoc, KeyState, Which};
 use crate::open_file::FileState;
+use crate::profiles::Profile;
 use crate::theme::{self, Tokens};
 use crate::ui::{format_bytes, format_count, kit};
 
@@ -32,7 +33,7 @@ pub const SHOW_RESULTS: &str = "Show results";
 /// Widest the page gets.
 const PAGE_MAX: f32 = 1040.0;
 
-pub(super) fn draw(ui: &mut egui::Ui, doc: &mut CompareDoc) {
+pub(super) fn draw(ui: &mut egui::Ui, doc: &mut CompareDoc, profiles: &[Profile]) {
     let t = theme::tokens(ui);
     // Compare (or the progress) stays at the bottom, whatever the number of columns.
     egui::Panel::bottom(("compare-footer", doc.id))
@@ -53,7 +54,18 @@ pub(super) fn draw(ui: &mut egui::Ui, doc: &mut CompareDoc) {
                 ui.add_space(side);
                 ui.vertical(|ui| {
                     ui.set_width(width);
-                    ui.label(crate::fonts::bold(SETUP_HEADING).size(22.0));
+                    ui.horizontal(|ui| {
+                        ui.label(crate::fonts::bold(SETUP_HEADING).size(22.0));
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            super::dialogs::load_menu(ui, doc, profiles);
+                            if let Some(p) = &doc.profile {
+                                ui.label(
+                                    egui::RichText::new(format!("Profile: {}", p.profile.name))
+                                        .color(t.muted),
+                                );
+                            }
+                        });
+                    });
                     ui.label(
                         egui::RichText::new(
                             "Choose how rows are matched. You can change everything after the first run.",
@@ -369,6 +381,7 @@ fn footer(ui: &mut egui::Ui, t: &Tokens, doc: &mut CompareDoc) {
     let mut start = false;
     let mut stop = false;
     let mut results = false;
+    let mut save = false;
     ui.horizontal(|ui| {
         if let Some(e) = &doc.error {
             ui.label(egui::RichText::new(e).color(t.error));
@@ -394,6 +407,13 @@ fn footer(ui: &mut egui::Ui, t: &Tokens, doc: &mut CompareDoc) {
                 if doc.done.is_some() {
                     results = ui.button(SHOW_RESULTS).clicked();
                 }
+                if doc.ready().is_some()
+                    && kit::button(ui, None, super::SAVE_PROFILE, None, false)
+                        .on_hover_text("Keep these choices to run again on new files")
+                        .clicked()
+                {
+                    save = true;
+                }
             }
         });
     });
@@ -405,5 +425,8 @@ fn footer(ui: &mut egui::Ui, t: &Tokens, doc: &mut CompareDoc) {
     }
     if results {
         doc.show_results = true;
+    }
+    if save {
+        super::dialogs::open_save(doc);
     }
 }

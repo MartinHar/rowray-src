@@ -2,6 +2,7 @@
 //! headline, counts with a proportion bar, filters, one table of old → new values and a
 //! difference ruler). Status is always written as a symbol and a word, never colour alone.
 
+mod dialogs;
 mod explain;
 mod options;
 mod results;
@@ -15,6 +16,10 @@ use rowray_core::{CsvSource, FieldParser, Record, RowIndex};
 use crate::app::{Action, RowrayApp};
 use crate::theme::Tokens;
 
+pub use dialogs::{
+    CSV_DIFFERENCES, HTML_REPORT, LOAD_PROFILE, PROFILE_NAME, REPLACE, REPORT_BUTTON, REPORT_TITLE,
+    SAVE, SAVE_PROFILE, SAVE_REPORT, STOP_REPORT,
+};
 pub use options::{
     BEFORE_YOU_START, IGNORE_CASE, IGNORE_ORDER, IGNORE_SPACES, NUMBERS_BY_VALUE, TOLERANCE,
 };
@@ -29,16 +34,19 @@ pub use setup::{
 pub use table::{HEADER_H, ROW_H, TABLE_LABEL};
 
 /// Draws the comparison shown.
-pub fn draw(ui: &mut egui::Ui, app: &mut RowrayApp, _actions: &mut Vec<Action>) {
+pub fn draw(ui: &mut egui::Ui, app: &mut RowrayApp, actions: &mut Vec<Action>) {
     let Some(id) = app.active else { return };
+    let profiles = &app.settings.profiles;
     let Some(doc) = app.compares.iter_mut().find(|c| c.id == id) else {
         return;
     };
     if doc.show_results && doc.done.is_some() {
         results::draw(ui, doc);
     } else {
-        setup::draw(ui, doc);
+        setup::draw(ui, doc, profiles);
     }
+    dialogs::report_dialog(ui.ctx(), doc);
+    dialogs::save_dialog(ui.ctx(), doc, profiles, actions);
 }
 
 /// `~ Changed`, `+ Added`, `− Removed`, `= Same`.

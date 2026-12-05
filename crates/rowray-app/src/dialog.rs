@@ -47,18 +47,19 @@ pub struct SaveDialog {
 }
 
 impl SaveDialog {
-    /// Shows the dialog, starting in `folder` with `name` filled in. `None` if the worker
-    /// thread couldn't start.
+    /// Shows the dialog, starting in `folder` with `name` filled in, offering files of
+    /// `filter` (a name and its extensions). `None` if the worker thread couldn't start.
     pub fn show(
         ctx: &egui::Context,
         title: &str,
         folder: Option<&Path>,
         name: &str,
+        filter: (&str, &[&str]),
     ) -> Option<Self> {
         let mut dialog = rfd::AsyncFileDialog::new()
             .set_title(title)
             .set_file_name(name)
-            .add_filter("CSV", &["csv"]);
+            .add_filter(filter.0, filter.1);
         if let Some(folder) = folder {
             dialog = dialog.set_directory(folder);
         }

@@ -35,7 +35,19 @@ const LISTED: usize = 20;
 pub(super) fn draw(ui: &mut egui::Ui, doc: &mut CompareDoc) {
     let t = theme::tokens(ui);
     let mut back = false;
+    let mut ask = Ask::default();
     let id = doc.id;
+    if doc.report.running().is_some() || doc.report.note.is_some() {
+        // The report's progress or how it went, at the bottom (as the grid's notes).
+        egui::Panel::bottom(("report-note", id))
+            .frame(
+                egui::Frame::new()
+                    .fill(t.panel)
+                    .stroke(egui::Stroke::new(1.0, t.line))
+                    .inner_margin(egui::Margin::symmetric(16, 6)),
+            )
+            .show(ui, |ui| super::dialogs::report_note(ui, &t, doc));
+    }
     let Some(done) = doc.done.as_mut() else {
         return;
     };
@@ -47,7 +59,7 @@ pub(super) fn draw(ui: &mut egui::Ui, doc: &mut CompareDoc) {
             bottom: 8,
         })
         .show(ui, |ui| {
-            back = headline(ui, &t, done);
+            (back, ask) = headline(ui, &t, done);
             ui.add_space(8.0);
             counts(ui, &t, done);
             ui.add_space(6.0);
@@ -68,10 +80,25 @@ pub(super) fn draw(ui: &mut egui::Ui, doc: &mut CompareDoc) {
     if back {
         doc.show_results = false;
     }
+    if ask.report {
+        doc.report.open = true;
+    }
+    if ask.profile {
+        super::dialogs::open_save(doc);
+    }
 }
 
-/// `N differences`, what was compared, and Change setup; `true` when it was clicked.
-fn headline(ui: &mut egui::Ui, t: &Tokens, done: &Done) -> bool {
+/// Buttons of the headline that open a dialog.
+#[derive(Default)]
+struct Ask {
+    report: bool,
+    profile: bool,
+}
+
+/// `N differences`, what was compared, Change setup, Save as profile and Report…;
+/// `true` when Change setup was clicked.
+fn headline(ui: &mut egui::Ui, t: &Tokens, done: &Done) -> (bool, Ask) {
+    let mut ask = Ask::default();
     let c = &done.comparison.counts;
     let diffs = c.changed + c.added + c.removed;
     let rows = c.changed + c.added + c.removed + c.unchanged;
@@ -94,12 +121,18 @@ fn headline(ui: &mut egui::Ui, t: &Tokens, done: &Done) -> bool {
             .color(t.muted),
         );
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ask.report = kit::primary(ui, Some(kit::Icon::Export), super::REPORT_BUTTON)
+                .on_hover_text("Save an HTML report or a CSV of the differences")
+                .clicked();
+            ask.profile = kit::button(ui, None, super::SAVE_PROFILE, None, false)
+                .on_hover_text("Keep these choices to run again on new files")
+                .clicked();
             back = kit::button(ui, None, CHANGE_SETUP, None, false)
                 .on_hover_text("Back to the setup: files, key, columns and options")
                 .clicked();
         });
     });
-    back
+    (back, ask)
 }
 
 /// The four counts and the warnings line.

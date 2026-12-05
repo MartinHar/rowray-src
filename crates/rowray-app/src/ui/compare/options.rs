@@ -97,6 +97,11 @@ pub(super) fn options(ui: &mut egui::Ui, t: &Tokens, doc: &mut CompareDoc) {
 pub(super) fn warnings(ui: &mut egui::Ui, t: &Tokens, doc: &CompareDoc) {
     section(ui, t, BEFORE_YOU_START);
     let mut lines: Vec<String> = Vec::new();
+    if let Some(p) = &doc.profile {
+        for m in &p.missing {
+            lines.push(format!("Profile “{}”: {m}", p.profile.name));
+        }
+    }
     let plan = doc.setup.plan();
     if let (Some(KeyState::Done(c)), Some((a, b))) = (doc.key.as_ref().map(|(_, k)| k), doc.ready())
     {

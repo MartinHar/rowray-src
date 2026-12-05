@@ -8,6 +8,7 @@ pub mod grid;
 mod layouts;
 pub mod open_file;
 pub mod open_requests;
+pub mod profiles;
 pub mod search_history;
 pub mod settings;
 pub mod theme;

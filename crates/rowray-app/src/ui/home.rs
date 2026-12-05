@@ -1,6 +1,6 @@
-//! The Home tab (Split Desk, steps 09b and 12): a heading, the read-only promise, two
-//! slots (open one file; compare two) and the recent files. Saved comparisons come with
-//! step 13.
+//! The Home tab (Split Desk, steps 09b, 12 and 13): a heading, the read-only promise, two
+//! slots (open one file; compare two), the saved comparisons (run, rename, delete) and the
+//! recent files.
 
 use eframe::egui::{self, Sense, Stroke, vec2};
 
@@ -22,6 +22,17 @@ pub const RECENT_HEADING: &str = "Recent files";
 pub const COMPARE_SLOT: &str = "Compare two files";
 /// The link in the second slot.
 pub const CHOOSE_TWO: &str = "Choose files…";
+/// Heading of the saved comparison profiles.
+pub const SAVED_COMPARISONS: &str = "Saved comparisons";
+/// Runs a profile: a new comparison set up by it, files chosen next.
+pub const RUN_PROFILE: &str = "Run on new files…";
+/// Profile row buttons.
+pub const RENAME_PROFILE: &str = "Rename";
+pub const DELETE_PROFILE: &str = "Delete";
+/// Confirms a delete.
+pub const CONFIRM_DELETE: &str = "Yes, delete";
+/// The rename field.
+pub const NEW_NAME: &str = "New name";
 /// Height of the drop slot.
 const SLOT_HEIGHT: f32 = 220.0;
 /// Widest the page gets.
@@ -70,7 +81,10 @@ pub(super) fn draw(ui: &mut egui::Ui, app: &RowrayApp, actions: &mut Vec<Action>
                         }
                     });
                     ui.add_space(26.0);
-                    recent(ui, &t, app, actions);
+                    ui.columns(2, |cols| {
+                        saved(&mut cols[0], &t, app, actions);
+                        recent(&mut cols[1], &t, app, actions);
+                    });
                     ui.add_space(28.0);
                 });
             });
@@ -184,4 +198,139 @@ fn recent(ui: &mut egui::Ui, t: &theme::Tokens, app: &RowrayApp, actions: &mut V
         ui.painter()
             .hline(ui.max_rect().x_range(), r.bottom() + 2.0, (1.0, t.gline));
     }
+}
+
+/// A profile row being renamed (with the text typed) or asked about before deleting.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Editing {
+    Rename { name: String, text: String },
+    Delete(String),
+}
+
+/// Saved comparisons: run on new files, rename, delete (asks first).
+fn saved(ui: &mut egui::Ui, t: &theme::Tokens, app: &RowrayApp, actions: &mut Vec<Action>) {
+    ui.label(
+        crate::fonts::bold(SAVED_COMPARISONS)
+            .size(11.5)
+            .color(t.muted),
+    );
+    let profiles = &app.settings.profiles;
+    if profiles.is_empty() {
+        ui.label(
+            egui::RichText::new(
+                "After a comparison, Save as profile keeps its setup to run again here.",
+            )
+            .color(t.muted),
+        );
+        return;
+    }
+    let state_id = egui::Id::unique("home-profile-edit");
+    let mut editing: Option<Editing> = ui.data(|d| d.get_temp(state_id));
+    let mut done_editing = false;
+    for p in profiles {
+        let line = ui.horizontal(|ui| {
+            ui.set_min_height(30.0);
+            match &mut editing {
+                Some(Editing::Rename { name, text }) if *name == p.name => {
+                    let label = ui.label(NEW_NAME);
+                    let field = ui
+                        .add(egui::TextEdit::singleline(text).desired_width(180.0))
+                        .labelled_by(label.id);
+                    let name_ok = crate::profiles::valid_name(text).map(str::to_owned);
+                    let taken = name_ok
+                        .as_ref()
+                        .is_ok_and(|n| *n != p.name && profiles.iter().any(|x| &x.name == n));
+                    let enter = field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                    let save = ui
+                        .add_enabled(name_ok.is_ok() && !taken, egui::Button::new("Save"))
+                        .clicked();
+                    if (save || enter)
+                        && let Ok(to) = name_ok.clone()
+                        && !taken
+                    {
+                        actions.push(Action::Profile(crate::profiles::ProfileEdit::Rename {
+                            from: p.name.clone(),
+                            to,
+                        }));
+                        done_editing = true;
+                    }
+                    if ui.button("Cancel").clicked() {
+                        done_editing = true;
+                    }
+                    if taken {
+                        ui.label(egui::RichText::new("That name is taken.").color(t.error));
+                    }
+                }
+                Some(Editing::Delete(name)) if *name == p.name => {
+                    ui.label(format!("Delete “{}”?", p.name));
+                    if ui.button(CONFIRM_DELETE).clicked() {
+                        actions.push(Action::Profile(crate::profiles::ProfileEdit::Delete(
+                            p.name.clone(),
+                        )));
+                        done_editing = true;
+                    }
+                    if ui.button("Cancel").clicked() {
+                        done_editing = true;
+                    }
+                }
+                _ => {
+                    kit::icon(ui, kit::Icon::Compare, t.muted);
+                    let name = ui
+                        .add(
+                            egui::Button::new(crate::fonts::bold(&p.name))
+                                .frame(false)
+                                .truncate(),
+                        )
+                        .on_hover_text(format!("{} · {}", p.summary(), RUN_PROFILE));
+                    if name.clicked() {
+                        actions.push(Action::RunProfile(p.name.clone()));
+                    }
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui
+                            .small_button(DELETE_PROFILE)
+                            .on_hover_text(format!("Delete the profile {}", p.name))
+                            .clicked()
+                        {
+                            editing = Some(Editing::Delete(p.name.clone()));
+                        }
+                        if ui
+                            .small_button(RENAME_PROFILE)
+                            .on_hover_text(format!("Rename the profile {}", p.name))
+                            .clicked()
+                        {
+                            editing = Some(Editing::Rename {
+                                name: p.name.clone(),
+                                text: p.name.clone(),
+                            });
+                        }
+                        if ui
+                            .small_button(RUN_PROFILE)
+                            .on_hover_text(
+                                "A new comparison set up by this profile; choose the two files",
+                            )
+                            .clicked()
+                        {
+                            actions.push(Action::RunProfile(p.name.clone()));
+                        }
+                        ui.add(
+                            egui::Label::new(egui::RichText::new(p.summary()).color(t.muted))
+                                .truncate(),
+                        );
+                    });
+                }
+            }
+        });
+        let r = line.response.rect;
+        ui.painter()
+            .hline(ui.max_rect().x_range(), r.bottom() + 2.0, (1.0, t.gline));
+    }
+    if done_editing {
+        editing = None;
+    }
+    ui.data_mut(|d| match editing {
+        Some(e) => {
+            d.insert_temp(state_id, e);
+        }
+        None => d.remove::<Editing>(state_id),
+    });
 }

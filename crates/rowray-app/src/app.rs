@@ -12,6 +12,7 @@ use rowray_core::OpenOptions;
 use crate::compare::{CompareDoc, Which};
 use crate::dialog::OpenDialog;
 use crate::open_file::{OpenEnv, OpenFile, canonical_key};
+use crate::profiles::ProfileEdit;
 use crate::search_history::SearchHistory;
 use crate::settings::{Settings, SettingsStore, ThemeChoice};
 use crate::ui::debug_overlay::{self, FrameStats};
@@ -81,6 +82,10 @@ pub enum Action {
     ToggleColumns,
     /// Show spaces at the start and end of values as `·` (display only).
     ToggleSpaces,
+    /// Save, rename or delete a comparison profile.
+    Profile(ProfileEdit),
+    /// A new comparison set up by the profile of this name; its files are chosen next.
+    RunProfile(String),
 }
 
 /// The application.
@@ -179,8 +184,13 @@ impl RowrayApp {
                 self.store.save(&self.settings);
             }
         }
+        let open: Vec<PathBuf> = if self.compares.is_empty() {
+            Vec::new()
+        } else {
+            self.files.iter().map(|f| f.path.clone()).collect()
+        };
         for doc in &mut self.compares {
-            for path in doc.poll(regained) {
+            for path in doc.poll(regained, &open) {
                 self.settings.add_recent(&path);
                 self.store.save(&self.settings);
             }
@@ -415,6 +425,27 @@ impl RowrayApp {
             Action::ToggleSpaces => {
                 self.settings.show_spaces = !self.settings.show_spaces;
                 self.store.save(&self.settings);
+            }
+            Action::Profile(edit) => {
+                match crate::profiles::edit(&mut self.settings.profiles, edit) {
+                    Ok(()) => self.store.save(&self.settings),
+                    Err(e) => tracing::warn!("profile not changed: {e}"),
+                }
+            }
+            Action::RunProfile(name) => {
+                let Some(p) = self
+                    .settings
+                    .profiles
+                    .iter()
+                    .find(|p| p.name == name)
+                    .cloned()
+                else {
+                    return;
+                };
+                self.apply(ctx, Action::NewCompare(None, None));
+                if let Some(doc) = self.compares.last_mut() {
+                    doc.load_profile(p);
+                }
             }
         }
     }

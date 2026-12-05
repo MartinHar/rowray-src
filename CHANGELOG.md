@@ -4,6 +4,14 @@ All notable changes to Rowray. Versions follow [Semantic Versioning](https://sem
 
 ## [Unreleased]
 ### Added
+- Compare reports: "Report…" on the results saves an HTML report that opens offline in any
+  browser (files, options, summary, warnings, changes per column and the first 10 000
+  differences, with the total) or a CSV of every difference, ready to attach to a ticket.
+  Values are shown exactly as stored, and text from the files is never read as HTML.
+- Saved comparisons: "Save as profile" keeps the key, column mapping, ignored columns and
+  options under a name. Load it on the setup screen, or run it on new files from Home,
+  where profiles can also be renamed and deleted. Rowray warns when the new files lack a
+  column the profile uses.
 - Compare screen. Start it from Home ("Compare two files"), with "Compare with…" in a
   file's toolbar, or by dropping two files on Home; each comparison opens in its own tab.
   The setup suggests a key column, shows the columns of both files (map a renamed column,
