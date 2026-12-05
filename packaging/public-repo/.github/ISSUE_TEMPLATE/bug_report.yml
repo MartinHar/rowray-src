@@ -1,0 +1,65 @@
+name: Bug report
+description: Something does not work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Security problems go to SECURITY.md, not here.
+        Please don't attach files with private or customer data; a few made-up rows that show the problem are best.
+  - type: input
+    id: version
+    attributes:
+      label: Rowray version
+      description: "Settings → About Rowray"
+      placeholder: "1.0.0"
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system and version
+      placeholder: "macOS 15.2 (Apple silicon) / Windows 11 24H2 (x64)"
+    validations:
+      required: true
+  - type: textarea
+    id: file
+    attributes:
+      label: The file
+      description: Size, rows and columns, delimiter, encoding, and anything unusual (quoted line breaks, BOM, very wide rows). The status bar shows encoding and delimiter.
+      placeholder: "800 MB, 4 M rows × 35 columns, semicolon, UTF-8 with BOM"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the file
+        2. Select the amount column
+        3. …
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened instead
+      description: Error messages or screenshots help a lot (please blur anything private).
+    validations:
+      required: true
+  - type: dropdown
+    id: frequency
+    attributes:
+      label: How often
+      options:
+        - Every time
+        - Sometimes
+        - Once
+    validations:
+      required: true

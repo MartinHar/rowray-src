@@ -81,6 +81,20 @@ fn wait(h: &mut Harness<'_, RowrayApp>, what: &str, done: impl Fn(&RowrayApp) ->
     h.run_steps(3);
 }
 
+/// Runs frames until the UI stops asking for repaints (60 s at most). A sort or filter
+/// worker repaints until it is done, which on a busy machine takes longer than
+/// `Harness::run`'s few frames.
+fn settle(h: &mut Harness<'_, RowrayApp>) {
+    let start = Instant::now();
+    while h.try_run().is_err() {
+        assert!(
+            start.elapsed() < Duration::from_secs(60),
+            "UI never settled"
+        );
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
 fn grid<'a>(h: &'a Harness<'_, RowrayApp>) -> &'a GridState {
     &h.state().files[0].grid
 }
@@ -102,9 +116,9 @@ fn header_menu(h: &mut Harness<'_, RowrayApp>, column: &str, item: &str) {
     let generation = grid(h).view.generation();
     h.get_by_role_and_label(egui::Role::ColumnHeader, column)
         .click_secondary();
-    h.run();
+    settle(h);
     h.get_by_label(item).click();
-    h.run();
+    settle(h);
     wait_view(h, generation);
 }
 
@@ -142,9 +156,9 @@ fn search_for(h: &mut Harness<'_, RowrayApp>, text: &str) -> u64 {
     h.key_press_modifiers(Modifiers::COMMAND, Key::F);
     h.run_steps(2);
     h.get_by_label(SEARCH_HINT).type_text(text);
-    h.run();
+    settle(h);
     h.key_press(Key::Enter);
-    h.run();
+    settle(h);
     wait(h, "search", |app| {
         app.files[0]
             .grid
@@ -179,7 +193,7 @@ fn header_menu_sorts_and_keeps_file_row_numbers() {
     // Clear: back to file order, no view.
     let generation = grid(&h).view.generation();
     h.get_by_label(CLEAR_VIEW).click();
-    h.run();
+    settle(&mut h);
     wait_view(&mut h, generation);
     assert!(grid(&h).view.current().is_none());
     assert_eq!(column_texts(&h, 0), ["1", "2", "3", "4", "5", "6"]);
@@ -197,19 +211,19 @@ fn filter_bar_with_totals_search_and_go_to_row() {
 
     // Filter sym = AAPL through the bar.
     h.get_by_label(FILTER_LABEL).click();
-    h.run();
+    settle(&mut h);
     h.get_by_label(ADD_CONDITION).click();
-    h.run();
+    settle(&mut h);
     grid_mut(&mut h).view.draft.conditions[0] = Condition {
         column: 1,
         op: FilterOp::Equals,
         value: "AAPL".into(),
         value2: String::new(),
     };
-    h.run();
+    settle(&mut h);
     let generation = grid(&h).view.generation();
     h.get_by_label(APPLY_FILTER).click();
-    h.run();
+    settle(&mut h);
     wait_view(&mut h, generation);
     assert_eq!(grid(&h).view.current().unwrap().len(), 100);
     h.get_by_label("Showing 100 of 300 rows");
@@ -240,16 +254,16 @@ fn filter_bar_with_totals_search_and_go_to_row() {
     h.get_by_label(GOTO_LABEL).click();
     h.run_steps(2);
     h.get_by_label(GOTO_HINT).type_text("2");
-    h.run();
+    settle(&mut h);
     h.key_press(Key::Enter);
     h.run_steps(2);
     h.get_by_label("Row 2 doesn't pass the filter.");
     let edit = h.get_by_label(GOTO_HINT);
     edit.focus();
-    h.run();
+    settle(&mut h);
     h.key_press_modifiers(Modifiers::COMMAND, Key::A);
     h.get_by_label(GOTO_HINT).type_text("4");
-    h.run();
+    settle(&mut h);
     h.key_press(Key::Enter);
     h.run_steps(2);
     // Row 4 is id 000003, amount 3.50: the smallest shown but one (0.50 is last).
@@ -258,7 +272,7 @@ fn filter_bar_with_totals_search_and_go_to_row() {
     // Clear: every row again; the search runs again on them.
     let generation = grid(&h).view.generation();
     h.get_by_label(CLEAR_VIEW).click();
-    h.run();
+    settle(&mut h);
     wait_view(&mut h, generation);
     wait(&mut h, "search again", |app| {
         app.files[0]
@@ -281,7 +295,7 @@ fn a_bad_number_says_what_is_wrong() {
         v.draft.conditions[0].op = FilterOp::AtLeast;
         v.draft.conditions[0].value = "abc".into();
     }
-    h.run();
+    settle(&mut h);
     h.get_by_label(APPLY_FILTER).click();
     h.run_steps(3);
     h.get_by_label("Type a number for \"number ≥\" (dot decimal (1,234.56) in this column).");
@@ -300,7 +314,7 @@ fn reference_file_sort_in_the_app() {
         let generation = grid(&h).view.generation();
         h.get_by_role_and_label(egui::Role::ColumnHeader, "amount")
             .click_secondary();
-        h.run();
+        settle(&mut h);
         h.get_by_label(item).click();
         let t0 = Instant::now();
         let mut slowest = Duration::ZERO;

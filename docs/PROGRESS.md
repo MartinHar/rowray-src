@@ -610,3 +610,4 @@ Specs and step files written. No code yet.
 |---|---|---|---|---|---|
 | I-001 | 2026-12-04 | 05 | `.app` `Info.plist` must declare CSV/TSV/TXT document types (`CFBundleDocumentTypes`, rank Alternate) or Finder won't offer Rowray in Open With | 15 | |
 | I-002 | 2026-12-04 | 05 | App's Windows build not checked (mimalloc can't cross-compile here); needs a manual CI run | 15 | |
+| I-003 | 2026-12-05 | 12 | Martin: compare results columns can't be resized; a changed cell (old struck + new) is cut off, e.g. `2023-02-20 2019-12-…`, `REJECTED rejec…`. Needs drag-to-resize / double-click auto-fit as in the grid, and widths that fit old + new | after step 15 build | |

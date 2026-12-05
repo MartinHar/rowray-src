@@ -40,3 +40,17 @@ path = "fuzz_targets/number_any_bytes.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "check_any_bytes"
+path = "fuzz_targets/check_any_bytes.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "compare_any_bytes"
+path = "fuzz_targets/compare_any_bytes.rs"
+test = false
+doc = false
+bench = false

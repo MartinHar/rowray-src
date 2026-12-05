@@ -6,6 +6,9 @@ Standalone crate (needs nightly and `cargo install cargo-fuzz`), not part of the
 |---|---|
 | `load_any_bytes` | Encoding detection, conversion (detected and forced encodings) and dialect detection on any bytes: no panic, converted text is valid UTF-8. |
 | `index_any_bytes` | Row index (full and prefix) and field parsing on any bytes with every delimiter: no panic, same records and fields as the `csv` crate. |
+| `number_any_bytes` | Number parser and streaming field reader: no panic, a number prints and reads back as the same value, the stream gives the same fields as the record parser. |
+| `check_any_bytes` | File check and column profile: no panic, finding rows ascending and in range, one profile per expected column. |
+| `compare_any_bytes` | Two files cut from one input, options from the first byte: no panic, every row of each file matched, only in one file, or with an empty key. |
 
 ```sh
 cd fuzz

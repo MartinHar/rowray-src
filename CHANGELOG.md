@@ -4,6 +4,14 @@ All notable changes to Rowray. Versions follow [Semantic Versioning](https://sem
 
 ## [Unreleased]
 ### Added
+- Downloads for Windows (portable zip) and macOS (universal dmg for Apple Silicon and Intel),
+  with LICENSE and the third-party licenses in each. On macOS, Rowray appears in Finder's
+  Open With menu for CSV, TSV and text files.
+- App icon, and **About Rowray** in the Settings menu: version, license, the project page and
+  the third-party licenses.
+- If Rowray ever crashes, it saves a local crash log (never with values from your files) and
+  shows "Rowray hit a bug" with the log's location; "Open issue on GitHub" opens a prefilled
+  issue in your browser only if you click it. Nothing is sent automatically.
 - Health view: the file toolbar's switch now has **Data | Health**. Health reads every row
   (on all cores, with progress and Stop) and lists what is wrong: rows with the wrong
   number of fields, a quote never closed, bytes that aren't valid UTF-8 or characters that

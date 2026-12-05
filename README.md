@@ -33,3 +33,14 @@ Regenerate `THIRD_PARTY_LICENSES.md` when dependencies change:
 cargo about generate -m crates/rowray-app/Cargo.toml about.hbs -o THIRD_PARTY_LICENSES.md
 perl -pi -e 's/\r$//' THIRD_PARTY_LICENSES.md
 ```
+
+## Release
+1. Set the version in the root `Cargo.toml`, move the CHANGELOG's `[Unreleased]` to `[x.y.z]`.
+2. Push a tag `vx.y.z` (or `vx.y.z-rc.N` for a release candidate): `.github/workflows/release.yml`
+   builds `Rowray-<version>-windows-x64.zip`, `Rowray-<version>-macos-universal.dmg` and
+   `SHA256SUMS.txt` as a release of this repo.
+3. `scripts/publish-release.sh vx.y.z` copies it to the public repo; `scripts/sync-public-repo.sh`
+   updates the public README and docs from `packaging/public-repo/` (no code ever goes there).
+
+Fuzzing (nightly): `cd fuzz && cargo +nightly fuzz run <target> -- -max_total_time=600` for
+`load_any_bytes`, `index_any_bytes`, `number_any_bytes`, `check_any_bytes`, `compare_any_bytes`.
