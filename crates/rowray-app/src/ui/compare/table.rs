@@ -210,7 +210,8 @@ pub(super) fn draw(ui: &mut egui::Ui, t: &Tokens, done: &mut Done, id: u64) {
                     let b = detail_text(vb.unwrap_or_default(), TOOLTIP_BYTES).0;
                     let missing =
                         |v: Option<&[u8]>| if v.is_none() { " (missing field)" } else { "" };
-                    tooltip = Some(format!("A: {a}{}\nB: {b}{}", missing(va), missing(vb)));
+                    let text = format!("A: {a}{}\nB: {b}{}", missing(va), missing(vb));
+                    tooltip = Some((text, true));
                 }
             } else {
                 let v = vb.or(va).unwrap_or_default();
@@ -226,9 +227,10 @@ pub(super) fn draw(ui: &mut egui::Ui, t: &Tokens, done: &mut Done, id: u64) {
             }
         }
     }
-    if let Some(tip) = tooltip {
-        // Monospace: the values may hold marks only that font has.
-        response.on_hover_text_at_pointer(egui::RichText::new(tip).monospace());
+    if let Some((tip, mono)) = tooltip {
+        // Monospace when the text may hold marks only that font has (cell values).
+        let text = egui::RichText::new(tip);
+        response.on_hover_text_at_pointer(if mono { text.monospace() } else { text });
     }
 }
 

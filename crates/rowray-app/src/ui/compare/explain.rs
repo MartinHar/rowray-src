@@ -7,7 +7,7 @@ use std::sync::Arc;
 use rowray_core::compare::{CompareKey, DiffRow, Status};
 use rowray_core::{CsvSource, Record, RowIndex};
 
-use super::{read_row, status_label};
+use super::read_row;
 use crate::compare::Done;
 use crate::grid::cell::grid_text;
 use crate::ui::format_count;
@@ -18,8 +18,9 @@ const KEY_CHARS: usize = 60;
 /// One compared file.
 type File = (Arc<CsvSource>, Arc<RowIndex>);
 
-/// The explanation for an added or removed row (`None` for the others).
-pub(super) fn unmatched(done: &Done, row: &DiffRow) -> Option<String> {
+/// The explanation for an added or removed row (`None` for the others), and `true` when
+/// it holds marks only the monospace font has (from a key value).
+pub(super) fn unmatched(done: &Done, row: &DiffRow) -> Option<(String, bool)> {
     let c = &done.comparison;
     let (here, other, at, side_b) = match (row.status(), row.a(), row.b()) {
         (Status::Removed, Some(r), _) => (&done.a, &done.b, r, false),
@@ -27,36 +28,28 @@ pub(super) fn unmatched(done: &Done, row: &DiffRow) -> Option<String> {
         _ => return None,
     };
     let (name, other_name) = (file_name(here), file_name(other));
-    let side = if side_b { "B" } else { "A" };
-    let mut lines = Vec::new();
+    let row_no = format_count(at + 1);
     let CompareKey::Columns(keys) = &done.options.key else {
-        lines.push(format!("{}: only in {side}", status_label(row.status())));
-        lines.push(format!("Row {} of {name}", format_count(at + 1)));
-        lines.push(format!(
-            "{other_name} has {} rows.",
-            format_count(other.1.row_count())
-        ));
-        return Some(lines.join("\n"));
+        let rows = format_count(other.1.row_count());
+        let text = format!("Only in {name} (row {row_no}).\n{other_name} has only {rows} rows.");
+        return Some((text, false));
     };
     let extras = if side_b { &c.extra_b } else { &c.extra_a };
     let left_over = u32::try_from(at).is_ok_and(|r| extras.binary_search(&r).is_ok());
-    let how = if left_over { "left over in" } else { "only in" };
-    lines.push(format!("{}: {how} {side}", status_label(row.status())));
-    lines.push(format!("Row {} of {name}", format_count(at + 1)));
-    let key = key_shown(done, here, at, keys, side_b);
-    if left_over {
-        lines.push(format!(
-            "{key} is on more rows of {name} than of {other_name}."
-        ));
-        lines.push("Rows with one key are paired in order; this one has no partner left.".into());
+    let (key, marks) = key_shown(done, here, at, keys, side_b);
+    let text = if left_over {
+        format!(
+            "Extra row in {name} (row {row_no}).\n{key} appears more times in {name} than in {other_name}."
+        )
     } else {
-        lines.push(format!("No row of {other_name} has {key}."));
-    }
-    Some(lines.join("\n"))
+        format!("Only in {name} (row {row_no}).\n{other_name} has no {key}.")
+    };
+    Some((text, marks))
 }
 
-/// `id = 3`, or `id = 3, date = 2024-01-31` for a key of several columns.
-fn key_shown(done: &Done, file: &File, row: u64, keys: &[usize], side_b: bool) -> String {
+/// `id 3`, or `id 3, date 2024-01-31` for a key of several columns; `true` when a value
+/// holds marks (line breaks, tabs, control characters).
+fn key_shown(done: &Done, file: &File, row: u64, keys: &[usize], side_b: bool) -> (String, bool) {
     let mut rec = Record::default();
     read_row(&file.0, &file.1, row, &mut rec);
     let pairs = &done.options.columns.pairs;
@@ -65,16 +58,20 @@ fn key_shown(done: &Done, file: &File, row: u64, keys: &[usize], side_b: bool) -
     } else {
         &done.setup.names_a
     };
-    keys.iter()
+    let mut marks = false;
+    let text = keys
+        .iter()
         .filter_map(|&k| pairs.get(k))
         .map(|p| {
             let field = if side_b { p.b } else { p.a };
             let name = names.get(field).map_or("?", String::as_str);
-            let value = grid_text(rec.get(field).unwrap_or_default(), KEY_CHARS).text;
-            format!("{name} = {value}")
+            let value = grid_text(rec.get(field).unwrap_or_default(), KEY_CHARS);
+            marks |= value.marks;
+            format!("{name} {}", value.text)
         })
         .collect::<Vec<_>>()
-        .join(", ")
+        .join(", ");
+    (text, marks)
 }
 
 fn file_name(file: &File) -> String {

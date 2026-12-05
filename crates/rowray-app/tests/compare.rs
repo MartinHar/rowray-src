@@ -453,17 +453,17 @@ fn hovering_an_added_or_removed_row_says_why() {
         (
             Status::Removed,
             2,
-            "− Removed: only in A\nRow 3 of a.csv\nNo row of b.csv has id = 3.",
+            "Only in a.csv (row 3).\nb.csv has no id 3.",
         ),
         (
             Status::Removed,
             5,
-            "− Removed: left over in A\nRow 6 of a.csv\nid = 2 is on more rows of a.csv than of b.csv.",
+            "Extra row in a.csv (row 6).\nid 2 appears more times in a.csv than in b.csv.",
         ),
         (
             Status::Added,
             4,
-            "+ Added: only in B\nRow 5 of b.csv\nNo row of a.csv has id = 6.",
+            "Only in b.csv (row 5).\na.csv has no id 6.",
         ),
     ];
     for (status, row, want) in cases {

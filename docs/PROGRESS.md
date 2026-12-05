@@ -380,6 +380,7 @@ _None waiting._
 <!-- Newest first -->
 ### 2026-12-05 · Step 12 (follow-up)
 - Martin asked to see, for added and removed rows too, where they come from. Hovering such a row now shows the file and row, and why it has no partner: key not in the other file, or left over (the key is on more rows of this file); with row numbers, the other file's row count. Core: `Comparison::extra_a / extra_b` (left-over duplicate rows). UI test `hovering_an_added_or_removed_row_says_why`; bench within noise. All gates green.
+- Martin: hover message too wordy → shortened to two lines in the normal font: "Only in b.csv (row 5). / a.csv has no id 6.", "Extra row in a.csv (row 6). / id 2 appears more times in a.csv than in b.csv.", row numbers: "b.csv has only 5 rows."
 - Next: Martin checks the hover and Option+↓ / ↑; then step 13.
 ### 2026-12-05 · Step 12 (done)
 - Martin: "all seems good" (screenshot of the sample pair: 5 differences, Changed 3 · Added 1 · Removed 1 · Same 1); step 12 done.
