@@ -204,7 +204,8 @@ fn values_appear_exactly_as_stored() {
 fn frozen_columns_stay_while_the_rest_scroll() {
     let dir = TempDir::new("freeze");
     let mut h = open(dir.file("wide.csv", &wide(40)));
-    h.get_by_label("c1").click_secondary();
+    h.get_by_role_and_label(egui::Role::ColumnHeader, "c1")
+        .click_secondary();
     h.run();
     h.get_by_label(FREEZE).click();
     h.run();
@@ -231,20 +232,28 @@ fn columns_hide_show_move_resize_and_fit() {
     let dir = TempDir::new("columns");
     let mut h = open(dir.file("wide.csv", &wide(6)));
     // Hide c2, then show all from the strip.
-    h.get_by_label("c2").click_secondary();
+    h.get_by_role_and_label(egui::Role::ColumnHeader, "c2")
+        .click_secondary();
     h.run();
     h.get_by_label(HIDE).click();
     h.run_steps(2);
     assert_eq!(grid(&h).layout.visible(), [0, 1, 3, 4, 5]);
     assert_eq!(drawn(&h, 0, 2), None);
-    h.get_by_label(SHOW_ALL_COLUMNS).click();
+    // The strip and the columns panel both offer it.
+    h.get_all_by_label(SHOW_ALL_COLUMNS).next().unwrap().click();
     h.run_steps(2);
     assert_eq!(grid(&h).layout.visible(), [0, 1, 2, 3, 4, 5]);
     assert_eq!(drawn(&h, 0, 2).as_deref(), Some("r0c2"));
 
     // Drag c3's header onto c0's.
-    let from = h.get_by_label("c3").rect().center();
-    let to = h.get_by_label("c0").rect().center();
+    let from = h
+        .get_by_role_and_label(egui::Role::ColumnHeader, "c3")
+        .rect()
+        .center();
+    let to = h
+        .get_by_role_and_label(egui::Role::ColumnHeader, "c0")
+        .rect()
+        .center();
     h.drag_at(from);
     h.run();
     for k in 1..=5 {
@@ -257,7 +266,11 @@ fn columns_hide_show_move_resize_and_fit() {
 
     // Drag c0's right edge 80 points wider, then auto-fit it back.
     let fitted = grid(&h).layout.width(0);
-    let edge = h.get_by_label("c0").rect().right_center() - egui::vec2(2.0, 0.0);
+    let edge = h
+        .get_by_role_and_label(egui::Role::ColumnHeader, "c0")
+        .rect()
+        .right_center()
+        - egui::vec2(2.0, 0.0);
     h.drag_at(edge);
     h.run();
     for k in 1..=4 {
@@ -268,7 +281,8 @@ fn columns_hide_show_move_resize_and_fit() {
     h.run_steps(2);
     let wider = grid(&h).layout.width(0);
     assert!((wider - fitted - 80.0).abs() < 2.0, "{fitted} → {wider}");
-    h.get_by_label("c0").click_secondary();
+    h.get_by_role_and_label(egui::Role::ColumnHeader, "c0")
+        .click_secondary();
     h.run();
     h.get_by_label(AUTO_FIT).click();
     h.run_steps(2);
@@ -329,8 +343,8 @@ fn broken_rows_are_marked_and_reachable() {
     let mut h = open(dir.file("broken.csv", &text));
     h.get_by_label_contains("2 broken rows");
     // Extra fields get their own columns, so nothing is out of sight.
-    h.get_by_label("extra 1");
-    h.get_by_label("extra 2");
+    h.get_by_role_and_label(egui::Role::ColumnHeader, "extra 1");
+    h.get_by_role_and_label(egui::Role::ColumnHeader, "extra 2");
     h.get_by_label(NEXT_BROKEN).click();
     h.run_steps(2);
     assert_eq!(grid(&h).cursor.map(|c| c.0), Some(200));
@@ -374,7 +388,7 @@ fn a_header_only_file_shows_no_rows() {
     let dir = TempDir::new("header-only");
     let mut h = open(dir.file("header.csv", b"a,b,c\n"));
     h.get_by_label("No rows");
-    h.get_by_label("c");
+    h.get_by_role_and_label(egui::Role::ColumnHeader, "c");
     // Keys on an empty grid do nothing (and don't panic).
     h.key_press(Key::ArrowDown);
     h.key_press_modifiers(Modifiers::COMMAND, Key::End);

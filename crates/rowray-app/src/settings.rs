@@ -14,8 +14,12 @@ use serde_json::{Map, Value};
 
 /// Most recent files kept.
 pub const MAX_RECENT: usize = 15;
-/// Sidebar width limits, in points.
-pub const SIDEBAR_WIDTH: std::ops::RangeInclusive<f32> = 160.0..=480.0;
+/// Columns panel width limits, in points.
+pub const COLUMNS_WIDTH: std::ops::RangeInclusive<f32> = 160.0..=420.0;
+/// Files whose column layout is kept (most recently used first).
+pub const MAX_LAYOUTS: usize = 50;
+/// Files with more columns don't get their layout saved (keeps the settings file small).
+pub const MAX_LAYOUT_COLUMNS: usize = 500;
 
 /// Light, dark or follow the OS.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -44,6 +48,45 @@ impl ThemeChoice {
     }
 }
 
+/// The column layout of one file: order, widths, hidden and frozen columns. Used again
+/// only on a file at the same path whose header has the same hash and column count; no
+/// header names are stored (DECISIONS 018).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SavedLayout {
+    /// The file (absolute path).
+    pub path: PathBuf,
+    /// xxh3 hash of the header row.
+    pub header: u64,
+    /// Column ids, left to right (every id `0..order.len()` once).
+    pub order: Vec<usize>,
+    /// Hidden column ids.
+    pub hidden: Vec<usize>,
+    /// Frozen columns (visible positions from the left).
+    pub frozen: usize,
+    /// Width per column id.
+    pub widths: Vec<f32>,
+}
+
+impl SavedLayout {
+    /// `true` if the ids, widths and counts make sense (anything else is dropped on load).
+    fn is_valid(&self) -> bool {
+        let n = self.order.len();
+        let mut seen = vec![false; n];
+        let permutation = self
+            .order
+            .iter()
+            .all(|&id| id < n && !std::mem::replace(&mut seen[id], true));
+        n > 0
+            && n <= MAX_LAYOUT_COLUMNS
+            && permutation
+            && self.path.is_absolute()
+            && self.hidden.iter().all(|&id| id < n)
+            && self.hidden.len() < n
+            && self.widths.len() == n
+            && self.widths.iter().all(|w| w.is_finite())
+    }
+}
+
 /// Everything the app saves. Never holds file contents, nor searches (they may be values
 /// from a file; see [`crate::search_history`]).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -52,10 +95,14 @@ pub struct Settings {
     pub theme: ThemeChoice,
     /// Recently opened files, newest first.
     pub recent_files: Vec<PathBuf>,
-    /// The sidebar is shown.
-    pub sidebar_visible: bool,
-    /// Sidebar width in points.
-    pub sidebar_width: f32,
+    /// The columns panel is shown.
+    pub columns_visible: bool,
+    /// Columns panel width in points.
+    pub columns_width: f32,
+    /// Spaces at the start and end of values are shown as `·` (display only).
+    pub show_spaces: bool,
+    /// Column layouts of recently used files, newest first.
+    pub layouts: Vec<SavedLayout>,
 }
 
 impl Default for Settings {
@@ -63,8 +110,10 @@ impl Default for Settings {
         Settings {
             theme: ThemeChoice::System,
             recent_files: Vec::new(),
-            sidebar_visible: true,
-            sidebar_width: 220.0,
+            columns_visible: true,
+            columns_width: 210.0,
+            show_spaces: false,
+            layouts: Vec::new(),
         }
     }
 }
@@ -80,6 +129,25 @@ impl Settings {
     /// Removes `path` from the recent list.
     pub fn remove_recent(&mut self, path: &Path) {
         self.recent_files.retain(|p| p != path);
+    }
+
+    /// The saved layout of the file at `path` with this header, if any.
+    pub fn layout(&self, path: &Path, header: u64, columns: usize) -> Option<&SavedLayout> {
+        self.layouts
+            .iter()
+            .find(|l| l.path == path && l.header == header && l.order.len() == columns)
+    }
+
+    /// Keeps `layout` first (replacing the file's earlier one); at most [`MAX_LAYOUTS`].
+    /// Returns `false` (and keeps nothing) for a layout that can't be saved.
+    pub fn put_layout(&mut self, layout: SavedLayout) -> bool {
+        if !layout.is_valid() {
+            return false;
+        }
+        self.layouts.retain(|l| l.path != layout.path);
+        self.layouts.insert(0, layout);
+        self.layouts.truncate(MAX_LAYOUTS);
+        true
     }
 
     /// Reads settings from JSON, field by field: anything unusable gets its default.
@@ -111,13 +179,27 @@ impl Settings {
                 }
             }
         }
-        if let Some(v) = field::<bool>(&map, "sidebar_visible") {
-            s.sidebar_visible = v;
+        if let Some(v) = field::<bool>(&map, "columns_visible") {
+            s.columns_visible = v;
         }
-        if let Some(w) = field::<f32>(&map, "sidebar_width")
+        if let Some(w) = field::<f32>(&map, "columns_width")
             && w.is_finite()
         {
-            s.sidebar_width = w.clamp(*SIDEBAR_WIDTH.start(), *SIDEBAR_WIDTH.end());
+            s.columns_width = w.clamp(*COLUMNS_WIDTH.start(), *COLUMNS_WIDTH.end());
+        }
+        if let Some(v) = field::<bool>(&map, "show_spaces") {
+            s.show_spaces = v;
+        }
+        if let Some(Value::Array(items)) = map.get("layouts") {
+            for item in items {
+                if let Ok(l) = serde_json::from_value::<SavedLayout>(item.clone())
+                    && l.is_valid()
+                    && !s.layouts.iter().any(|x| x.path == l.path)
+                    && s.layouts.len() < MAX_LAYOUTS
+                {
+                    s.layouts.push(l);
+                }
+            }
         }
         (s, map.contains_key("search_history"))
     }
@@ -266,11 +348,13 @@ mod tests {
     fn round_trip() {
         let mut s = Settings {
             theme: ThemeChoice::Dark,
-            sidebar_visible: false,
-            sidebar_width: 300.0,
+            columns_visible: false,
+            columns_width: 300.0,
+            show_spaces: true,
             ..Settings::default()
         };
         s.add_recent(Path::new("/a.csv"));
+        assert!(s.put_layout(layout("/a.csv", 3)));
         assert_eq!(Settings::from_json(&s.to_json()), s);
     }
 
@@ -302,17 +386,69 @@ mod tests {
     fn bad_fields_fall_back_one_by_one() {
         let s = Settings::from_json(
             r#"{"theme":"purple","recent_files":["/a.csv",3,"","rel/x.csv","/a.csv","/b.csv"],
-                "sidebar_visible":"yes","sidebar_width":99999}"#,
+                "columns_visible":"yes","columns_width":99999,"show_spaces":1}"#,
         );
         assert_eq!(s.theme, ThemeChoice::System);
         assert_eq!(
             s.recent_files,
             vec![PathBuf::from("/a.csv"), PathBuf::from("/b.csv")]
         );
-        assert!(s.sidebar_visible);
-        assert_eq!(s.sidebar_width, *SIDEBAR_WIDTH.end());
+        assert!(s.columns_visible && !s.show_spaces);
+        assert_eq!(s.columns_width, *COLUMNS_WIDTH.end());
         assert_eq!(Settings::from_json("not json"), Settings::default());
         assert_eq!(Settings::from_json(""), Settings::default());
+    }
+
+    fn layout(path: &str, n: usize) -> SavedLayout {
+        SavedLayout {
+            path: PathBuf::from(path),
+            header: 42,
+            order: (0..n).rev().collect(),
+            hidden: vec![0],
+            frozen: 1,
+            widths: vec![80.0; n],
+        }
+    }
+
+    #[test]
+    fn layouts_are_checked_matched_and_capped() {
+        let mut s = Settings::default();
+        assert!(s.put_layout(layout("/a.csv", 3)));
+        assert!(s.layout(Path::new("/a.csv"), 42, 3).is_some());
+        // Another header hash or column count, or another file: no layout.
+        assert!(s.layout(Path::new("/a.csv"), 43, 3).is_none());
+        assert!(s.layout(Path::new("/a.csv"), 42, 4).is_none());
+        assert!(s.layout(Path::new("/b.csv"), 42, 3).is_none());
+        // Bad layouts are refused.
+        let mut bad = layout("/a.csv", 3);
+        bad.order = vec![0, 0, 1];
+        assert!(!s.put_layout(bad));
+        let mut bad = layout("/a.csv", 3);
+        bad.hidden = vec![0, 1, 2];
+        assert!(!s.put_layout(bad));
+        assert!(!s.put_layout(layout("rel.csv", 3)));
+        assert!(!s.put_layout(layout("/wide.csv", MAX_LAYOUT_COLUMNS + 1)));
+        // Newest first, one per file, capped.
+        for i in 0..(MAX_LAYOUTS + 5) {
+            assert!(s.put_layout(layout(&format!("/f{i}.csv"), 2)));
+        }
+        assert!(s.put_layout(layout("/f3.csv", 4)));
+        assert_eq!(s.layouts.len(), MAX_LAYOUTS);
+        assert_eq!(s.layouts[0].path, PathBuf::from("/f3.csv"));
+        assert_eq!(
+            s.layouts
+                .iter()
+                .filter(|l| l.path.ends_with("f3.csv"))
+                .count(),
+            1
+        );
+        // Loading drops broken entries one by one.
+        let json = r#"{"layouts":[{"path":"/x.csv","header":1,"order":[1,0],"hidden":[],"frozen":0,"widths":[50,60]},
+            {"path":"/y.csv","header":1,"order":[0,5],"hidden":[],"frozen":0,"widths":[50,60]},
+            {"nonsense":true}]}"#;
+        let s = Settings::from_json(json);
+        assert_eq!(s.layouts.len(), 1);
+        assert_eq!(s.layouts[0].order, vec![1, 0]);
     }
 
     #[test]

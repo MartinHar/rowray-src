@@ -3,6 +3,7 @@
 mod app;
 pub mod dialog;
 pub mod grid;
+mod layouts;
 pub mod open_file;
 pub mod open_requests;
 pub mod search_history;

@@ -49,6 +49,10 @@ pub enum Action {
     Open(PathBuf),
     /// Show an open file.
     Select(u64),
+    /// Show the Home tab.
+    ShowHome,
+    /// Show the next (or previous) tab, Home included, wrapping.
+    CycleTab(bool),
     /// Close an open file.
     Close(u64),
     /// Stop opening or indexing.
@@ -65,20 +69,22 @@ pub enum Action {
     ClearRecent,
     /// Change the theme.
     SetTheme(ThemeChoice),
-    /// Show or hide the sidebar.
-    ToggleSidebar,
+    /// Show or hide the columns panel.
+    ToggleColumns,
+    /// Show spaces at the start and end of values as `·` (display only).
+    ToggleSpaces,
 }
 
 /// The application.
 pub struct RowrayApp {
-    /// Saved settings (theme, recent files, sidebar).
+    /// Saved settings (theme, recent files, columns panel, column layouts).
     pub settings: Settings,
     store: SettingsStore,
     /// Recent searches, in memory only (never saved).
     pub search_history: SearchHistory,
-    /// Open files, in sidebar order.
+    /// Open files, in tab order.
     pub files: Vec<OpenFile>,
-    /// Id of the file shown.
+    /// Id of the file shown (`None`: the Home tab).
     pub active: Option<u64>,
     next_id: u64,
     pending: Vec<PathBuf>,
@@ -149,6 +155,8 @@ impl RowrayApp {
 
         ui::draw(ui, self, &mut actions);
         self.take_search_history();
+        self.take_grid_requests(&mut actions);
+        self.sync_layouts(&ctx);
         for action in actions {
             self.apply(&ctx, action);
         }
@@ -169,6 +177,27 @@ impl RowrayApp {
             if let Some(text) = s.history_add.take() {
                 self.search_history.add(&text);
             }
+        }
+    }
+
+    /// Toggles asked for from inside a grid (its toolbar), as actions.
+    fn take_grid_requests(&mut self, actions: &mut Vec<Action>) {
+        for file in &mut self.files {
+            let r = std::mem::take(&mut file.grid.requests);
+            if r.toggle_spaces {
+                actions.push(Action::ToggleSpaces);
+            }
+            if r.toggle_columns {
+                actions.push(Action::ToggleColumns);
+            }
+        }
+    }
+
+    /// Puts saved column layouts back and saves changed ones (see [`crate::layouts`]).
+    fn sync_layouts(&mut self, ctx: &egui::Context) {
+        let dragging = ctx.input(|i| i.pointer.any_down());
+        if crate::layouts::sync(&mut self.files, &mut self.settings, dragging) {
+            self.store.save(&self.settings);
         }
     }
 
@@ -225,6 +254,26 @@ impl RowrayApp {
             {
                 actions.push(Action::Close(id));
             }
+            if i.consume_key(egui::Modifiers::COMMAND, egui::Key::Period) {
+                actions.push(Action::ToggleSpaces);
+            }
+            // Shift first: a plain key also matches the key with Shift held.
+            if i.consume_key(
+                egui::Modifiers::CTRL | egui::Modifiers::SHIFT,
+                egui::Key::Tab,
+            ) {
+                actions.push(Action::CycleTab(false));
+            }
+            if i.consume_key(egui::Modifiers::CTRL, egui::Key::Tab) {
+                actions.push(Action::CycleTab(true));
+            }
+            for (n, key) in TAB_KEYS.iter().enumerate() {
+                if i.consume_key(egui::Modifiers::COMMAND, *key)
+                    && let Some(f) = self.files.get(n)
+                {
+                    actions.push(Action::Select(f.id));
+                }
+            }
         });
         actions
     }
@@ -255,6 +304,8 @@ impl RowrayApp {
                     self.active = Some(id);
                 }
             }
+            Action::ShowHome => self.active = None,
+            Action::CycleTab(forward) => self.cycle_tab(forward),
             Action::Close(id) => self.close(id),
             Action::Cancel(id) => {
                 if let Some(f) = self.file_mut(id) {
@@ -290,8 +341,12 @@ impl RowrayApp {
                 theme::apply(ctx, choice);
                 self.store.save(&self.settings);
             }
-            Action::ToggleSidebar => {
-                self.settings.sidebar_visible = !self.settings.sidebar_visible;
+            Action::ToggleColumns => {
+                self.settings.columns_visible = !self.settings.columns_visible;
+                self.store.save(&self.settings);
+            }
+            Action::ToggleSpaces => {
+                self.settings.show_spaces = !self.settings.show_spaces;
                 self.store.save(&self.settings);
             }
         }
@@ -312,6 +367,22 @@ impl RowrayApp {
         let file = OpenFile::open(id, &shown, OpenOptions::default(), self.env(ctx));
         self.files.push(file);
         self.active = Some(id);
+    }
+
+    /// Home, then the files, in tab order; wraps around.
+    fn cycle_tab(&mut self, forward: bool) {
+        // Tab 0 is Home, tab k is file k - 1.
+        let n = self.files.len() + 1;
+        let now = self
+            .active
+            .and_then(|id| self.files.iter().position(|f| f.id == id))
+            .map_or(0, |p| p + 1);
+        let next = if forward {
+            (now + 1) % n
+        } else {
+            (now + n - 1) % n
+        };
+        self.active = next.checked_sub(1).map(|k| self.files[k].id);
     }
 
     /// Closes a file: its job is cancelled and its mapping (and converted copy) is
@@ -335,6 +406,19 @@ impl RowrayApp {
         ctx.send_viewport_cmd(egui::ViewportCommand::Title(title));
     }
 }
+
+/// Cmd/Ctrl+1…9 show the first nine files.
+const TAB_KEYS: [egui::Key; 9] = [
+    egui::Key::Num1,
+    egui::Key::Num2,
+    egui::Key::Num3,
+    egui::Key::Num4,
+    egui::Key::Num5,
+    egui::Key::Num6,
+    egui::Key::Num7,
+    egui::Key::Num8,
+    egui::Key::Num9,
+];
 
 impl eframe::App for RowrayApp {
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {

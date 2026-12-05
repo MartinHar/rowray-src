@@ -11,6 +11,41 @@ pub const TAB: char = '→';
 /// app's monospace font has no U+FFFD).
 pub const OTHER: char = '□';
 
+/// Mark for a space (or no-break space) at the start or end of a value, with Show spaces.
+pub const SPACE_MARK: char = '·';
+/// Shown (greyed) in an empty cell with Show spaces.
+pub const EMPTY_MARK: &str = "empty";
+
+/// `text` with the spaces and no-break spaces at its start and end drawn as
+/// [`SPACE_MARK`] (Show spaces), or `None` if it has none. `cut`: the text is the start of a
+/// longer value, so its end isn't the value's end and is left alone. Display only: the
+/// value itself is never changed.
+pub fn mark_spaces(text: &str, cut: bool) -> Option<String> {
+    let blank = |c: char| c == ' ' || c == '\u{a0}';
+    let lead = text.chars().take_while(|&c| blank(c)).count();
+    let total = text.chars().count();
+    let trail = if cut || lead == total {
+        0
+    } else {
+        text.chars().rev().take_while(|&c| blank(c)).count()
+    };
+    if lead == 0 && trail == 0 {
+        return None;
+    }
+    Some(
+        text.chars()
+            .enumerate()
+            .map(|(i, c)| {
+                if i < lead || i >= total - trail {
+                    SPACE_MARK
+                } else {
+                    c
+                }
+            })
+            .collect(),
+    )
+}
+
 /// One cell as the grid draws it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CellText {
@@ -201,12 +236,25 @@ mod tests {
     }
 
     #[test]
+    fn spaces_are_marked_at_the_ends_only() {
+        assert_eq!(mark_spaces(" padded ", false).as_deref(), Some("·padded·"));
+        assert_eq!(mark_spaces("  a b  ", false).as_deref(), Some("··a b··"));
+        assert_eq!(mark_spaces("\u{a0}x", false).as_deref(), Some("·x"));
+        assert_eq!(mark_spaces("   ", false).as_deref(), Some("···"));
+        // A cut value's end isn't the value's end.
+        assert_eq!(mark_spaces(" abc ", true).as_deref(), Some("·abc "));
+        assert_eq!(mark_spaces("a b", false), None);
+        assert_eq!(mark_spaces("", false), None);
+        assert_eq!(mark_spaces("abc ", true), None);
+    }
+
+    #[test]
     fn the_monospace_font_has_the_marks() {
         use eframe::egui::{Context, FontId};
         let ctx = Context::default();
         let mut out = ctx.run_ui(Default::default(), |_| {});
         out.textures_delta.clear();
-        for c in [LINE_BREAK, TAB, OTHER] {
+        for c in [LINE_BREAK, TAB, OTHER, SPACE_MARK] {
             assert!(
                 ctx.fonts_mut(|f| f.has_glyph(&FontId::monospace(13.0), c)),
                 "no glyph for {c:?}"

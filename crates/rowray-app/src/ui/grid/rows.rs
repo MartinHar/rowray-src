@@ -7,7 +7,7 @@ use rowray_core::Record;
 use rowray_core::view::RowView;
 
 use super::{Col, Geometry, PAD, ROW_HEIGHT, TOOLTIP_BYTES, View};
-use crate::grid::cell::{detail_text, grid_text};
+use crate::grid::cell::{EMPTY_MARK, detail_text, grid_text, mark_spaces};
 use crate::grid::search::{Mark, SearchState};
 use crate::grid::selection::Selection;
 use crate::grid::{DrawnCell, ROW_CUT_MARK, broken_row, row_is_cut};
@@ -123,7 +123,21 @@ impl Paint<'_, '_> {
                 match rec.get(c.id) {
                     Some(field) => {
                         let max = ((c.w - 2.0 * PAD) / self.char_w).max(0.0) as usize + 1;
-                        let shown = grid_text(field, max);
+                        let mut shown = grid_text(field, max);
+                        if self.view.show_spaces {
+                            if field.is_empty() {
+                                text_painter.text(
+                                    at,
+                                    Align2::LEFT_CENTER,
+                                    EMPTY_MARK,
+                                    FontId::proportional(11.5),
+                                    t.muted,
+                                );
+                            } else if let Some(marked) = mark_spaces(&shown.text, shown.cut) {
+                                shown.text = marked;
+                                shown.marks = true;
+                            }
+                        }
                         if (shown.cut || shown.marks)
                             && hover.is_some_and(|p| cell_rect.intersect(clip).contains(p))
                         {

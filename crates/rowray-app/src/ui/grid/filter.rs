@@ -66,6 +66,32 @@ pub fn view_summary(grid: &GridState, columns: &Columns, total: u64) -> Option<S
     Some(parts.join(" · "))
 }
 
+/// The sort keys in force in words: (column id, "amount (largest first)").
+pub(super) fn sort_words(grid: &GridState) -> Vec<(usize, String)> {
+    let Some(columns) = grid.columns() else {
+        return Vec::new();
+    };
+    let infos = grid.view.current().map(|v| &v.sort);
+    grid.view
+        .sort()
+        .iter()
+        .enumerate()
+        .map(|(i, k)| {
+            let kind = infos
+                .and_then(|s| s.get(i))
+                .map_or(k.sort_as, |info| info.kind);
+            (
+                k.column,
+                format!(
+                    "{} ({})",
+                    columns.name(k.column),
+                    direction(kind, k.descending)
+                ),
+            )
+        })
+        .collect()
+}
+
 fn direction(kind: SortAs, descending: bool) -> &'static str {
     match (kind, descending) {
         (SortAs::Number, false) => "smallest first",

@@ -100,7 +100,8 @@ fn wait_view(h: &mut Harness<'_, RowrayApp>, generation: u64) {
 /// Right-clicks the header `column` and picks `item`; waits for the new view.
 fn header_menu(h: &mut Harness<'_, RowrayApp>, column: &str, item: &str) {
     let generation = grid(h).view.generation();
-    h.get_by_label(column).click_secondary();
+    h.get_by_role_and_label(egui::Role::ColumnHeader, column)
+        .click_secondary();
     h.run();
     h.get_by_label(item).click();
     h.run();
@@ -218,7 +219,8 @@ fn filter_bar_with_totals_search_and_go_to_row() {
     header_menu(&mut h, "amount", SORT_DESC);
     h.get_by_label("Showing 100 of 300 rows · sorted by amount (largest first)");
     assert_eq!(column_texts(&h, 2)[0], "297.50");
-    h.get_by_label("amount").click();
+    h.get_by_role_and_label(egui::Role::ColumnHeader, "amount")
+        .click();
     h.run_steps(2);
     let want: Decimal = (0..300)
         .filter(|i| i % 3 == 0)
@@ -296,7 +298,8 @@ fn reference_file_sort_in_the_app() {
     let mut h = open(root.join("transactions_1g.csv"));
     for (item, label) in [(SORT_DESC, "desc"), (SORT_ASC, "asc")] {
         let generation = grid(&h).view.generation();
-        h.get_by_label("amount").click_secondary();
+        h.get_by_role_and_label(egui::Role::ColumnHeader, "amount")
+            .click_secondary();
         h.run();
         h.get_by_label(item).click();
         let t0 = Instant::now();

@@ -24,6 +24,9 @@ pub(super) fn show(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
     let t = theme::tokens(ui);
     let total = grid.row_total(view.index);
     let file_total = view.index.row_count();
+    let width_id = egui::Id::unique(("strip-right", view.file_id));
+    let need: f32 = ui.data(|d| d.get_temp(width_id)).unwrap_or(560.0);
+    let mut inline = true;
     ui.horizontal(|ui| {
         let row = grid
             .cursor
@@ -96,15 +99,37 @@ pub(super) fn show(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
             }
         }
         filter::strip_part(ui, grid, view);
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.toggle_value(&mut grid.detail_open, DETAILS_LABEL)
-                .on_hover_text("Full value of the selected cell (Space)");
-            ui.toggle_value(&mut grid.view.bar_open, filter::FILTER_LABEL)
-                .on_hover_text("Show only rows that pass conditions");
-            goto(ui, grid, file_total, view.counting);
-        });
+        // The buttons stay on this line if they fit (width from the last frame), else
+        // they go on a line of their own.
+        inline = ui.available_width() >= need;
+        if inline {
+            right(ui, grid, view, file_total, width_id);
+        }
     });
+    if !inline {
+        ui.horizontal(|ui| right(ui, grid, view, file_total, width_id));
+    }
     ui.add_space(4.0);
+}
+
+/// The right side of the strip: view buttons, Go to row and Cell details. Remembers how
+/// wide it was.
+fn right(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>, total: u64, width_id: egui::Id) {
+    let r = ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        let start = ui.cursor().right();
+        ui.toggle_value(&mut grid.detail_open, DETAILS_LABEL)
+            .on_hover_text("Full value of the selected cell (Space)");
+        goto(ui, grid, total, view.counting);
+        ui.separator();
+        super::toolbar::view_buttons(ui, grid, view);
+        start - ui.cursor().right()
+    });
+    let used = r.inner + 16.0;
+    let old: Option<f32> = ui.data(|d| d.get_temp(width_id));
+    if old.is_none_or(|w| (w - used).abs() > 1.0) {
+        ui.data_mut(|d| d.insert_temp(width_id, used));
+        ui.ctx().request_repaint();
+    }
 }
 
 /// The next broken row after the cursor (wrapping), as a grid row.
@@ -146,6 +171,8 @@ fn goto(ui: &mut egui::Ui, grid: &mut GridState, total: u64, counting: bool) {
     let edit = ui.add(
         egui::TextEdit::singleline(&mut state.text)
             .hint_text(GOTO_HINT)
+            // A fixed id: the field keeps focus when the strip wraps to two lines.
+            .id_salt("goto-row")
             .desired_width(110.0),
     );
     let label = ui.label(GOTO_HINT);

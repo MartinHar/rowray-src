@@ -98,6 +98,8 @@ pub(super) struct Header<'a, 'v> {
     pub(super) view: &'a View<'v>,
     pub(super) selection: &'a Selection,
     pub(super) formats: &'a [Option<NumberFormat>],
+    /// Type badge per column id (`ID`, `123`…).
+    pub(super) kinds: &'a [rowray_core::ColumnKind],
     /// The sort in force.
     pub(super) sort: &'a [SortKey],
     /// Sort and filter can run (every row counted).
@@ -176,6 +178,26 @@ impl Header<'_, '_> {
                     t.accent,
                 );
                 name_clip.max.x = (r.left() - 4.0).max(name_clip.min.x);
+            }
+            // The type badge at the right edge (before a sort arrow), if there is room.
+            if let Some(kind) = self.kinds.get(c.id) {
+                let galley = ui.fonts_mut(|f| {
+                    f.layout_no_wrap(kind.badge().to_owned(), FontId::proportional(10.5), t.muted)
+                });
+                let w = galley.size().x + 8.0;
+                if name_clip.width() > w + 40.0 {
+                    let right = name_clip.max.x;
+                    let badge =
+                        Rect::from_min_size(pos2(right - w, cell.center().y - 8.0), vec2(w, 16.0));
+                    let p = painter.with_clip_rect(clip);
+                    p.rect_filled(badge, 3.0, t.hover);
+                    p.galley(
+                        pos2(badge.left() + 4.0, badge.center().y - galley.size().y / 2.0),
+                        galley,
+                        t.muted,
+                    );
+                    name_clip.max.x = badge.left() - 4.0;
+                }
             }
             ui.painter_at(name_clip.intersect(clip)).text(
                 pos2(cell.left() + PAD, cell.center().y),

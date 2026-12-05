@@ -139,6 +139,28 @@ impl ColumnLayout {
         self.refresh();
     }
 
+    /// Moves column `id` just before column `before` (`None`: to the end), hidden columns
+    /// included (the columns panel lists them all).
+    pub fn move_before(&mut self, id: usize, before: Option<usize>) {
+        if Some(id) == before || id >= self.len() {
+            return;
+        }
+        let Some(src) = self.order.iter().position(|&x| x == id) else {
+            return;
+        };
+        self.order.remove(src);
+        let dst = before
+            .and_then(|b| self.order.iter().position(|&x| x == b))
+            .unwrap_or(self.order.len());
+        self.order.insert(dst, id);
+        self.refresh();
+    }
+
+    /// Visible position of column `id`, if shown.
+    pub fn position(&self, id: usize) -> Option<usize> {
+        self.visible.iter().position(|&x| x == id)
+    }
+
     /// Visible columns kept in place at the left while the others scroll sideways.
     pub fn frozen(&self) -> usize {
         self.frozen
@@ -147,6 +169,59 @@ impl ColumnLayout {
     /// Freezes the first `n` visible columns (at least one column keeps scrolling).
     pub fn set_frozen(&mut self, n: usize) {
         self.frozen = n.min(self.visible.len().saturating_sub(1));
+    }
+
+    /// Column ids left to right, hidden ones included.
+    pub fn order(&self) -> &[usize] {
+        &self.order
+    }
+
+    /// Width per column id.
+    pub fn widths(&self) -> &[f32] {
+        &self.widths
+    }
+
+    /// A layout from saved parts (see [`crate::settings::SavedLayout`]): `order` must hold
+    /// each id `0..order.len()` once and `widths` one width per id, else `None`. Widths are
+    /// clamped; the layout counts as fitted.
+    pub fn from_parts(
+        order: &[usize],
+        hidden: &[usize],
+        frozen: usize,
+        widths: &[f32],
+    ) -> Option<ColumnLayout> {
+        let n = order.len();
+        let mut seen = vec![false; n];
+        for &id in order {
+            if id >= n || std::mem::replace(&mut seen[id], true) {
+                return None;
+            }
+        }
+        if widths.len() != n || hidden.iter().any(|&id| id >= n) {
+            return None;
+        }
+        let mut l = ColumnLayout {
+            order: order.to_vec(),
+            widths: widths.to_vec(),
+            hidden: vec![false; n],
+            visible: Vec::new(),
+            frozen: 0,
+            fitted: true,
+        };
+        for &id in hidden {
+            l.hidden[id] = true;
+        }
+        // At least one column stays visible.
+        if l.hidden.iter().all(|&h| h) {
+            l.hidden.iter_mut().for_each(|h| *h = false);
+        }
+        for id in 0..n {
+            let w = l.widths[id];
+            l.set_width(id, w);
+        }
+        l.refresh();
+        l.set_frozen(frozen);
+        Some(l)
     }
 
     /// Total width of the visible columns at positions `range`.
@@ -192,6 +267,33 @@ mod tests {
         l.ensure_len(6);
         assert_eq!(l.visible(), [0, 1, 3, 2, 4, 5]);
         assert_eq!(l.width(0), FIT_MAX);
+        // Moving by id, hidden columns included.
+        let mut m = ColumnLayout::new(4);
+        m.set_hidden(1, true);
+        m.move_before(3, Some(1));
+        assert_eq!(m.order(), [0, 3, 1, 2]);
+        assert_eq!(m.visible(), [0, 3, 2]);
+        m.move_before(0, None);
+        assert_eq!(m.order(), [3, 1, 2, 0]);
+        m.move_before(2, Some(2));
+        m.move_before(9, Some(0));
+        assert_eq!(m.order(), [3, 1, 2, 0]);
+        assert_eq!(m.position(2), Some(1));
+        assert_eq!(m.position(1), None);
+        // Saved parts round-trip; bad parts give nothing.
+        let back = ColumnLayout::from_parts(l.order(), &l.hidden(), 1, l.widths()).unwrap();
+        assert_eq!(back.visible(), l.visible());
+        assert_eq!(back.frozen(), 1);
+        assert_eq!(back.widths(), l.widths());
+        assert!(back.is_fitted());
+        assert!(ColumnLayout::from_parts(&[0, 0], &[], 0, &[50.0, 50.0]).is_none());
+        assert!(ColumnLayout::from_parts(&[0, 2], &[], 0, &[50.0, 50.0]).is_none());
+        assert!(ColumnLayout::from_parts(&[1, 0], &[], 0, &[50.0]).is_none());
+        assert!(ColumnLayout::from_parts(&[1, 0], &[7], 0, &[50.0, 50.0]).is_none());
+        let all_hidden = ColumnLayout::from_parts(&[1, 0], &[0, 1], 5, &[1.0, 9e9]).unwrap();
+        assert_eq!(all_hidden.visible(), [1, 0]);
+        assert_eq!(all_hidden.frozen(), 1);
+        assert_eq!(all_hidden.widths(), [MIN_WIDTH, MAX_WIDTH]);
         // The last visible column stays.
         let mut one = ColumnLayout::new(1);
         one.set_hidden(0, true);

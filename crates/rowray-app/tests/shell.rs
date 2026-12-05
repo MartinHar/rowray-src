@@ -11,7 +11,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 use rowray_app::open_file::FileState;
 use rowray_app::settings::{SettingsStore, ThemeChoice};
-use rowray_app::ui::{CANCEL_LABEL, RECENT_HEADING, RELOAD_LABEL};
+use rowray_app::ui::{CANCEL_LABEL, DELIMITER_LABEL, HOME_TAB, RECENT_HEADING, RELOAD_LABEL};
 use rowray_app::{Action, AppConfig, EMPTY_HINT, MIN_WINDOW_SIZE, RowrayApp};
 use rowray_core::{CsvSource, OpenOptions};
 
@@ -336,8 +336,11 @@ fn recent_files_survive_a_restart() {
     assert_eq!(rows(h.state()), Some(3));
     assert_eq!(h.state().settings.recent_files[0], a);
 
-    // A recent file that went missing: clear message, then remove it from Recent.
+    // A recent file that went missing: clear message, then remove it from Recent (Recent
+    // is on the Home tab).
     std::fs::remove_file(&b).unwrap();
+    h.get_by_label(HOME_TAB).click();
+    h.run_steps(2);
     h.get_by_label("beta.csv").click();
     wait(&mut h, "beta failed", |app| {
         matches!(
@@ -396,9 +399,13 @@ fn overrides_reopen_the_file() {
         _ => 0,
     };
     assert_eq!(columns(h.state()), 2);
-    // The status bar shows the detected delimiter; the combo box is named by its label.
-    h.get_by_label_contains("Semicolon");
-    assert!(h.get_all_by_label("Delimiter").count() >= 1);
+    // The status bar shows the detected delimiter in a combo box named by its label.
+    let delimiter = |h: &Harness<'static, RowrayApp>| {
+        h.get_by_role_and_label(egui::Role::ComboBox, DELIMITER_LABEL)
+            .value()
+            .unwrap_or_default()
+    };
+    assert_eq!(delimiter(&h), "Semicolon (auto)");
 
     let id = h.state().active.unwrap();
     let comma = OpenOptions {
@@ -408,7 +415,7 @@ fn overrides_reopen_the_file() {
     apply(&mut h, Action::SetOptions(id, comma.clone()));
     wait(&mut h, "re-indexed", all_ready);
     assert_eq!(columns(h.state()), 1);
-    h.get_by_label_contains("Comma");
+    assert_eq!(delimiter(&h), "Comma");
     assert_eq!(
         h.state().active_file().unwrap().options.delimiter,
         Some(b',')

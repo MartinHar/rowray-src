@@ -6,18 +6,20 @@ use eframe::egui::{self, Color32, CornerRadius, Stroke, Theme, ThemePreference, 
 use crate::settings::ThemeChoice;
 
 /// Corner radius of controls.
-pub const ROUNDING: u8 = 6;
+pub const ROUNDING: u8 = 5;
 
-/// Colours of one theme.
+/// Colours of one theme (Split Desk, DECISIONS 018).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Tokens {
     /// Dark theme.
     pub dark: bool,
-    /// Main background (content).
+    /// Main background (content, the active tab).
     pub bg: Color32,
-    /// Sidebar, toolbar and status bar.
+    /// Panels, toolbar, status bar, header row.
     pub panel: Color32,
-    /// Hovered row.
+    /// The tab bar behind the tabs.
+    pub chrome: Color32,
+    /// Hovered row or control.
     pub hover: Color32,
     /// Lines between areas.
     pub line: Color32,
@@ -25,8 +27,10 @@ pub struct Tokens {
     pub text: Color32,
     /// Secondary text.
     pub muted: Color32,
-    /// Focus, selection, progress.
+    /// Focus, selection, progress, the main button.
     pub accent: Color32,
+    /// Text on an accent background.
+    pub on_accent: Color32,
     /// Selected row background.
     pub selected: Color32,
     /// Banner background for "the file changed".
@@ -39,44 +43,73 @@ pub struct Tokens {
     pub match_bg: Color32,
     /// Background of the current search match.
     pub match_current: Color32,
+    /// Compare (step 12): added rows, background and text.
+    pub added_bg: Color32,
+    /// Compare: text of added rows.
+    pub added: Color32,
+    /// Compare: removed rows, background.
+    pub removed_bg: Color32,
+    /// Compare: text of removed rows.
+    pub removed: Color32,
+    /// Compare: changed cells, background.
+    pub changed_bg: Color32,
+    /// Compare: text and underline of changed cells.
+    pub changed: Color32,
 }
 
 impl Tokens {
     /// The tokens of the light or dark theme.
     pub fn new(dark: bool) -> Tokens {
+        let c = Color32::from_rgb;
         if dark {
             Tokens {
                 dark,
-                bg: Color32::from_rgb(0x1e, 0x1f, 0x22),
-                panel: Color32::from_rgb(0x26, 0x27, 0x2b),
-                hover: Color32::from_rgb(0x30, 0x32, 0x37),
-                line: Color32::from_rgb(0x3a, 0x3c, 0x42),
-                text: Color32::from_rgb(0xe4, 0xe5, 0xe8),
-                muted: Color32::from_rgb(0x9a, 0x9d, 0xa5),
-                accent: Color32::from_rgb(0x4c, 0x9a, 0xff),
-                selected: Color32::from_rgb(0x23, 0x3c, 0x5e),
-                warn_bg: Color32::from_rgb(0x3d, 0x33, 0x1a),
-                warn: Color32::from_rgb(0xf2, 0xc1, 0x4e),
-                error: Color32::from_rgb(0xff, 0x7b, 0x72),
-                match_bg: Color32::from_rgb(0x3a, 0x36, 0x18),
-                match_current: Color32::from_rgb(0x59, 0x42, 0x06),
+                bg: c(0x1b, 0x1b, 0x24),
+                panel: c(0x23, 0x23, 0x2e),
+                chrome: c(0x15, 0x15, 0x1c),
+                hover: c(0x2e, 0x2e, 0x3b),
+                line: c(0x3a, 0x3a, 0x4a),
+                text: c(0xe6, 0xe6, 0xee),
+                muted: c(0x9d, 0x9d, 0xb0),
+                accent: c(0x8b, 0x86, 0xf5),
+                on_accent: c(0x14, 0x12, 0x2e),
+                selected: c(0x34, 0x31, 0x5f),
+                warn_bg: c(0x3d, 0x33, 0x1a),
+                warn: c(0xf2, 0xc1, 0x4e),
+                error: c(0xff, 0x8a, 0x8a),
+                match_bg: c(0x3a, 0x36, 0x18),
+                match_current: c(0x59, 0x42, 0x06),
+                added_bg: c(0x17, 0x30, 0x22),
+                added: c(0x5f, 0xd3, 0x8d),
+                removed_bg: c(0x3a, 0x1c, 0x22),
+                removed: c(0xff, 0x8a, 0x8a),
+                changed_bg: c(0x35, 0x2c, 0x14),
+                changed: c(0xf0, 0xc4, 0x5a),
             }
         } else {
             Tokens {
                 dark,
-                bg: Color32::from_rgb(0xff, 0xff, 0xff),
-                panel: Color32::from_rgb(0xf5, 0xf5, 0xf7),
-                hover: Color32::from_rgb(0xe9, 0xe9, 0xed),
-                line: Color32::from_rgb(0xdc, 0xdc, 0xe0),
-                text: Color32::from_rgb(0x1d, 0x1d, 0x1f),
-                muted: Color32::from_rgb(0x6e, 0x6e, 0x73),
-                accent: Color32::from_rgb(0x00, 0x6a, 0xe0),
-                selected: Color32::from_rgb(0xd6, 0xe6, 0xfb),
-                warn_bg: Color32::from_rgb(0xfd, 0xf3, 0xd8),
-                warn: Color32::from_rgb(0x8a, 0x5a, 0x00),
-                error: Color32::from_rgb(0xc4, 0x2b, 0x1c),
-                match_bg: Color32::from_rgb(0xff, 0xf1, 0xa8),
-                match_current: Color32::from_rgb(0xff, 0xc8, 0x4a),
+                bg: c(0xff, 0xff, 0xff),
+                panel: c(0xf3, 0xf3, 0xf7),
+                chrome: c(0xe7, 0xe7, 0xef),
+                hover: c(0xe9, 0xe9, 0xf1),
+                line: c(0xd6, 0xd6, 0xe0),
+                text: c(0x1b, 0x1b, 0x2b),
+                muted: c(0x63, 0x63, 0x78),
+                accent: c(0x43, 0x38, 0xca),
+                on_accent: c(0xff, 0xff, 0xff),
+                selected: c(0xe0, 0xde, 0xfb),
+                warn_bg: c(0xfd, 0xf0, 0xd5),
+                warn: c(0x7f, 0x52, 0x00),
+                error: c(0xb4, 0x23, 0x2f),
+                match_bg: c(0xff, 0xf1, 0xa8),
+                match_current: c(0xff, 0xc8, 0x4a),
+                added_bg: c(0xdc, 0xf5, 0xe5),
+                added: c(0x11, 0x70, 0x3b),
+                removed_bg: c(0xfd, 0xe4, 0xe6),
+                removed: c(0xb4, 0x23, 0x2f),
+                changed_bg: c(0xff, 0xf2, 0xcc),
+                changed: c(0x8f, 0x5b, 0x00),
             }
         }
     }
@@ -137,8 +170,10 @@ fn visuals(t: &Tokens) -> Visuals {
     }
     v.widgets.noninteractive.bg_stroke = Stroke::new(1.0, t.line);
     v.widgets.noninteractive.fg_stroke = Stroke::new(1.0, t.text);
-    v.widgets.inactive.weak_bg_fill = Color32::TRANSPARENT;
-    v.widgets.inactive.bg_fill = t.panel;
+    // Buttons and fields have a thin border (Split Desk): a button never reads as text.
+    v.widgets.inactive.weak_bg_fill = t.bg;
+    v.widgets.inactive.bg_fill = t.bg;
+    v.widgets.inactive.bg_stroke = Stroke::new(1.0, t.line);
     v.widgets.inactive.fg_stroke = Stroke::new(1.0, t.text);
     v.widgets.hovered.weak_bg_fill = t.hover;
     v.widgets.hovered.bg_fill = t.hover;
@@ -187,6 +222,33 @@ mod tests {
             }
             assert!(contrast(t.warn, t.warn_bg) >= 4.5, "warn, dark {dark}");
             assert!(contrast(t.error, t.bg) >= 4.5, "error, dark {dark}");
+            assert!(
+                contrast(t.text, t.chrome) >= 7.0,
+                "text on tab bar, dark {dark}"
+            );
+            assert!(
+                contrast(t.muted, t.chrome) >= 3.0,
+                "muted on tab bar, dark {dark}"
+            );
+            assert!(
+                contrast(t.on_accent, t.accent) >= 4.5,
+                "button, dark {dark}"
+            );
+            assert!(contrast(t.accent, t.bg) >= 4.5, "accent text, dark {dark}");
+            for (ink, bg) in [
+                (t.added, t.added_bg),
+                (t.removed, t.removed_bg),
+                (t.changed, t.changed_bg),
+            ] {
+                assert!(
+                    contrast(ink, bg) >= 4.5,
+                    "diff {ink:?} on {bg:?}, dark {dark}"
+                );
+                assert!(
+                    contrast(t.text, bg) >= 7.0,
+                    "text on diff {bg:?}, dark {dark}"
+                );
+            }
         }
     }
 }

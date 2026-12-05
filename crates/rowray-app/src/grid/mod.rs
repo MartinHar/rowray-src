@@ -12,7 +12,10 @@ pub mod view;
 
 use std::sync::Arc;
 
-use rowray_core::{BrokenRecord, CsvSource, FieldParser, NumberFormat, Record, RowIndex};
+use rowray_core::{
+    BrokenRecord, ColumnKind, CsvSource, FieldParser, NumberFormat, Record, RowIndex, column_kinds,
+    header_hash,
+};
 
 pub use layout::ColumnLayout;
 pub use search::SearchState;
@@ -101,6 +104,11 @@ impl Columns {
     pub fn is_extra(&self, id: usize) -> bool {
         id >= self.expected
     }
+
+    /// Columns every row should have (the header's count), without extra columns.
+    pub fn expected(&self) -> usize {
+        self.expected
+    }
 }
 
 /// Go to row: the text typed and the last error.
@@ -140,6 +148,16 @@ pub struct DrawnCell {
     pub y: f32,
 }
 
+/// Toggles asked for from the grid's toolbar; the app takes them each frame (they change
+/// saved settings).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ShellRequests {
+    /// Show spaces on or off.
+    pub toggle_spaces: bool,
+    /// The columns panel on or off.
+    pub toggle_columns: bool,
+}
+
 /// One file's grid.
 #[derive(Debug, Default)]
 pub struct GridState {
@@ -164,6 +182,16 @@ pub struct GridState {
     pub selecting: bool,
     /// Number format chosen per column id (`None`: detected).
     pub formats: Vec<Option<NumberFormat>>,
+    /// What each column holds (type badges), from the first rows.
+    pub kinds: Vec<ColumnKind>,
+    /// The formats `kinds` were read with.
+    kinds_formats: Vec<Option<NumberFormat>>,
+    /// xxh3 hash of the header row (`None` without a header), once the columns are read.
+    pub header_hash: Option<u64>,
+    /// The app looked for a saved layout for this file.
+    pub layout_loaded: bool,
+    /// The layout last saved (or restored), to notice changes.
+    pub layout_saved: Option<ColumnLayout>,
     /// Totals of the selection.
     pub totals: TotalsJob,
     /// The list of skipped cells is shown.
@@ -176,6 +204,8 @@ pub struct GridState {
     pub view: ViewState,
     /// The Go to row field, while shown.
     pub goto: Option<GoTo>,
+    /// Toggles for the app (Show spaces, columns panel).
+    pub requests: ShellRequests,
     /// What the last frame drew.
     pub stats: DrawStats,
     /// Test hook: record the drawn cells in [`drawn`](Self::drawn).
@@ -192,19 +222,39 @@ impl GridState {
     pub fn sync(&mut self, source: &CsvSource, index: &RowIndex) {
         let of = (index.record_count(), index.is_complete());
         if self.columns.is_some() && self.columns_of == of {
+            if self.kinds_formats != self.formats {
+                self.read_kinds(source, index);
+            }
             return;
         }
         let columns = Columns::new(source, index);
+        if self.columns.is_none() {
+            self.header_hash = header_hash(source, index);
+        }
         self.layout.ensure_len(columns.len());
         self.formats.resize(columns.len(), None);
         self.columns = Some(Arc::new(columns));
         self.columns_of = of;
+        self.read_kinds(source, index);
         let total = self.view.len(index);
         if let Some((r, _)) = &mut self.cursor
             && *r >= total
         {
             *r = total.saturating_sub(1);
         }
+    }
+
+    /// Guesses each column's kind from the first rows (about 200 rows; once per index and
+    /// when a number format changes).
+    fn read_kinds(&mut self, source: &CsvSource, index: &RowIndex) {
+        let ids: Vec<usize> = (0..self.layout.len()).collect();
+        self.kinds = column_kinds(source, index, &ids, &self.formats);
+        self.kinds_formats = self.formats.clone();
+    }
+
+    /// The kind of column `id`.
+    pub fn kind(&self, id: usize) -> ColumnKind {
+        self.kinds.get(id).copied().unwrap_or(ColumnKind::Empty)
     }
 
     /// Rows shown (all data rows, or those of the sort and filter view).

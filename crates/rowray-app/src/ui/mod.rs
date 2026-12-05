@@ -1,57 +1,91 @@
-//! Drawing: toolbar, sidebar, status bar and the centre. Widgets push [`Action`]s; the app
-//! applies them after the frame.
+//! Drawing (Split Desk layout, DECISIONS 018): the tab bar, the status bar, the columns
+//! panel and the centre (Home or a file). Widgets push [`Action`]s; the app applies them
+//! after the frame.
 
 mod body;
+mod columns;
 pub mod debug_overlay;
 pub mod grid;
-mod sidebar;
+mod home;
 mod status;
-mod toolbar;
+mod tabs;
 
 use eframe::egui;
 
 use crate::app::{Action, RowrayApp};
-use crate::settings::SIDEBAR_WIDTH;
+use crate::settings::COLUMNS_WIDTH;
 use crate::theme;
 
-pub use body::{CANCEL_LABEL, EMPTY_HINT, RELOAD_LABEL};
-pub use sidebar::{OPEN_FILES_HEADING, RECENT_HEADING};
-pub use status::{MIXED_CURRENCIES, SKIPPED_LABEL, SUM_LABEL, TOTALS_CANCEL};
-pub use toolbar::OPEN_LABEL;
+pub use body::{CANCEL_LABEL, RELOAD_LABEL};
+pub use columns::{COLUMNS_HEADING, FIND_COLUMN, PIN_HERE, SHOW_ALL as SHOW_ALL_IN_PANEL, UNPIN};
+pub use home::{EMPTY_HINT, HOME_HEADING, OPEN_LABEL, READ_ONLY_NOTE, RECENT_HEADING};
+pub use status::{
+    DELIMITER_LABEL, ENCODING_LABEL, HEADER_LABEL, MIXED_CURRENCIES, SKIPPED_LABEL, SUM_LABEL,
+    TOTALS_CANCEL,
+};
+pub use tabs::{HOME_TAB, OPEN_TAB, SETTINGS_LABEL};
 
 /// Draws the whole window.
 pub fn draw(ui: &mut egui::Ui, app: &mut RowrayApp, actions: &mut Vec<Action>) {
     let t = theme::tokens(ui);
-    let bar = egui::Frame::new()
-        .fill(t.panel)
-        .inner_margin(egui::Margin::symmetric(10, 6));
-    egui::Panel::top("toolbar")
-        .frame(bar)
-        .show(ui, |ui| toolbar::draw(ui, app, actions));
+    egui::Panel::top("tabs")
+        .frame(
+            egui::Frame::new()
+                .fill(t.chrome)
+                .inner_margin(egui::Margin {
+                    left: 8,
+                    right: 8,
+                    top: 6,
+                    bottom: 0,
+                }),
+        )
+        .show(ui, |ui| tabs::draw(ui, app, actions));
     egui::Panel::bottom("status")
-        .frame(bar)
-        .show(ui, |ui| status::draw(ui, app));
-    if app.settings.sidebar_visible {
-        let panel = egui::Panel::left("sidebar")
+        .frame(
+            egui::Frame::new()
+                .fill(t.panel)
+                .inner_margin(egui::Margin::symmetric(10, 3)),
+        )
+        .show(ui, |ui| status::draw(ui, app, actions));
+    let show_panel = app.settings.columns_visible
+        && app
+            .active_file()
+            .is_some_and(|f| f.state.source().is_some() && f.grid.columns().is_some());
+    if show_panel {
+        let width = app.settings.columns_width;
+        let panel = egui::Panel::left("columns")
             .resizable(true)
-            .default_size(app.settings.sidebar_width)
-            .size_range(SIDEBAR_WIDTH)
+            .default_size(width)
+            .size_range(COLUMNS_WIDTH)
             .frame(
                 egui::Frame::new()
                     .fill(t.panel)
                     .inner_margin(egui::Margin::symmetric(8, 10)),
             )
-            .show(ui, |ui| sidebar::draw(ui, app, actions));
+            .show(ui, |ui| {
+                if let Some(id) = app.active
+                    && let Some(file) = app.files.iter_mut().find(|f| f.id == id)
+                {
+                    columns::draw(ui, &mut file.grid, id);
+                }
+            });
         let width = panel.response.rect.width().round();
         let dragging = ui.input(|i| i.pointer.any_down());
-        if !dragging && (width - app.settings.sidebar_width).abs() >= 1.0 {
-            app.settings.sidebar_width = width;
+        if !dragging && (width - app.settings.columns_width).abs() >= 1.0 {
+            app.settings.columns_width = width;
             app.store().save(&app.settings);
         }
     }
+    let margin = if app.active.is_some() { 10 } else { 0 };
     egui::CentralPanel::default()
-        .frame(egui::Frame::new().fill(t.bg).inner_margin(16))
-        .show(ui, |ui| body::draw(ui, app, actions));
+        .frame(egui::Frame::new().fill(t.bg).inner_margin(margin))
+        .show(ui, |ui| {
+            if app.active.is_some() {
+                body::draw(ui, app, actions);
+            } else {
+                home::draw(ui, app, actions);
+            }
+        });
     drop_overlay(ui);
 }
 

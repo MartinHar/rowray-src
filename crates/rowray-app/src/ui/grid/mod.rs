@@ -12,6 +12,7 @@ mod results;
 mod rows;
 mod search;
 mod sync;
+mod toolbar;
 
 use rows::Paint;
 mod scrollbar;
@@ -46,6 +47,7 @@ pub use search::{
 };
 pub use skipped::SKIPPED_TITLE;
 pub use strip::{DETAILS_LABEL, GOTO_HINT, GOTO_LABEL, NEXT_BROKEN, SHOW_ALL_COLUMNS};
+pub use toolbar::{CLEAR_SORT_MENU, COLUMNS_TOGGLE, DATA_VIEW, SHOW_SPACES, SORT_LABEL};
 
 /// Height of a row and of the header.
 pub const ROW_HEIGHT: f32 = 22.0;
@@ -57,6 +59,8 @@ const FONT_SIZE: f32 = 13.0;
 const PAD: f32 = 6.0;
 /// Characters a fit measures per cell at most.
 const FIT_CHARS: usize = 80;
+/// Width a fit leaves for the type badge in the header.
+const BADGE_ROOM: f32 = 40.0;
 /// Bytes of a cut cell shown in its tooltip.
 const TOOLTIP_BYTES: usize = 2000;
 
@@ -75,6 +79,10 @@ pub struct View<'a> {
     pub shared: Option<(&'a Arc<CsvSource>, &'a Arc<RowIndex>)>,
     /// Recent searches, newest first.
     pub history: &'a [String],
+    /// Spaces at the start and end of values show as `·` (display only).
+    pub show_spaces: bool,
+    /// The columns panel is shown (for its toggle).
+    pub columns_panel: bool,
 }
 
 /// A visible column on screen.
@@ -96,7 +104,7 @@ struct Col {
 pub fn show(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
     grid.sync(view.source, view.index);
     sync::view(ui.ctx(), grid, view);
-    search::bar(ui, grid, view);
+    toolbar::show(ui, grid, view);
     strip::show(ui, grid, view);
     filter::bar(ui, grid, view);
     results::panel(ui, grid, view);
@@ -311,6 +319,7 @@ fn table(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
         view,
         selection: &selection,
         formats: &grid.formats,
+        kinds: &grid.kinds,
         sort: grid.view.sort(),
         can_sort: view.shared.is_some(),
     };
@@ -478,5 +487,6 @@ fn fit_width(ui: &egui::Ui, columns: &Columns, id: usize, rows: &[Record], char_
         .size()
         .x
     });
-    (cells as f32 * char_w).max(name + 12.0) + 2.0 * PAD + 2.0
+    // Room for the type badge after the name.
+    (cells as f32 * char_w).max(name + 12.0 + BADGE_ROOM) + 2.0 * PAD + 2.0
 }

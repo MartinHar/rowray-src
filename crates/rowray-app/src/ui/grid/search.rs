@@ -41,10 +41,18 @@ pub const ALL_COLUMNS: &str = "All columns";
 /// Button that clears the search.
 pub const CLEAR_SEARCH: &str = "Clear search";
 
-pub(super) fn bar(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
-    let Some(columns) = grid.columns().cloned() else {
-        return;
-    };
+/// What the search bar carries from before its controls are drawn to after.
+pub(super) struct Bar {
+    columns: std::sync::Arc<Columns>,
+    before: (SearchMode, bool, bool, Option<usize>),
+    search_now: bool,
+    step: Option<bool>,
+}
+
+/// Search keys (Cmd/Ctrl+F, F3), polling and the automatic first jump; `None` before the
+/// columns are read.
+pub(super) fn begin(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) -> Option<Bar> {
+    let columns = grid.columns().cloned()?;
     let (find, prev, next) = ui.input_mut(|i| {
         (
             i.consume_key(Modifiers::COMMAND, Key::F),
@@ -64,97 +72,116 @@ pub(super) fn bar(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
         jump(grid, &columns, hit, wrapped.then_some(true));
     }
 
-    let t = theme::tokens(ui);
     let before = (
         grid.search.mode,
         grid.search.match_case,
         grid.search.whole_word,
         grid.search.column,
     );
-    let mut search_now = false;
-    let mut step: Option<bool> = if next {
+    let search_now = false;
+    let step: Option<bool> = if next {
         Some(true)
     } else if prev {
         Some(false)
     } else {
         None
     };
-    ui.horizontal_wrapped(|ui| {
-        let s = &mut grid.search;
-        let label = ui.label(SEARCH_HINT);
-        let shortcut = ui
-            .ctx()
-            .format_shortcut(&egui::KeyboardShortcut::new(Modifiers::COMMAND, Key::F));
-        let edit = ui
-            .add(
-                egui::TextEdit::singleline(&mut s.text)
-                    .id(egui::Id::unique(("search-field", view.file_id)))
-                    .hint_text(format!("Text to find ({shortcut})"))
-                    .desired_width(240.0),
-            )
-            .labelled_by(label.id);
-        if std::mem::take(&mut s.focus) {
-            edit.request_focus();
+    Some(Bar {
+        columns,
+        before,
+        search_now,
+        step,
+    })
+}
+
+/// The field, history, options, column, previous / next, Results and the count.
+pub(super) fn controls(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>, bar: &mut Bar) {
+    let t = theme::tokens(ui);
+    let columns = &bar.columns;
+    let step = &mut bar.step;
+    let search_now = &mut bar.search_now;
+    let s = &mut grid.search;
+    let label = ui.label(SEARCH_HINT);
+    let shortcut = ui
+        .ctx()
+        .format_shortcut(&egui::KeyboardShortcut::new(Modifiers::COMMAND, Key::F));
+    let edit = ui
+        .add(
+            egui::TextEdit::singleline(&mut s.text)
+                .id(egui::Id::unique(("search-field", view.file_id)))
+                .hint_text(format!("Text to find ({shortcut})"))
+                .desired_width(240.0),
+        )
+        .labelled_by(label.id);
+    if std::mem::take(&mut s.focus) {
+        edit.request_focus();
+    }
+    let (enter, shift) = ui.input(|i| (i.key_pressed(Key::Enter), i.modifiers.shift));
+    if edit.lost_focus() && enter {
+        if s.is_current() && s.results().is_some_and(|r| !r.hits.is_empty()) {
+            *step = Some(!shift);
+        } else {
+            *search_now = true;
         }
-        let (enter, shift) = ui.input(|i| (i.key_pressed(Key::Enter), i.modifiers.shift));
-        if edit.lost_focus() && enter {
-            if s.is_current() && s.results().is_some_and(|r| !r.hits.is_empty()) {
-                step = Some(!shift);
-            } else {
-                search_now = true;
-            }
-            s.focus = true;
-        }
-        history_menu(ui, view.history, s, &mut search_now);
-        if !s.text.is_empty() && ui.small_button("×").on_hover_text(CLEAR_SEARCH).clicked() {
-            s.text.clear();
-            s.clear();
-        }
-        ui.toggle_value(&mut s.match_case, MATCH_CASE)
-            .on_hover_text("Upper and lower case must match");
-        ui.toggle_value(&mut s.whole_word, WHOLE_WORD)
-            .on_hover_text("No letter, digit or _ right before or after");
-        let mut regex = s.mode == SearchMode::Regex;
-        if ui
-            .toggle_value(&mut regex, REGEX)
-            .on_hover_text(
-                "The text is a regular expression (^ and $ are the cell's start and end)",
-            )
-            .changed()
-        {
-            s.mode = if regex {
-                SearchMode::Regex
-            } else {
-                SearchMode::Plain
-            };
-        }
-        column_choice(ui, &columns, s, view.file_id);
-        let has_hits = s.results().is_some_and(|r| !r.hits.is_empty());
-        if ui
-            .add_enabled(has_hits, egui::Button::new(PREVIOUS))
-            .on_hover_text("Previous match (Shift+F3, Shift+Enter)")
-            .clicked()
-        {
-            step = Some(false);
-        }
-        if ui
-            .add_enabled(has_hits, egui::Button::new(NEXT))
-            .on_hover_text("Next match (F3, Enter)")
-            .clicked()
-        {
-            step = Some(true);
-        }
-        let has_results = s.results().is_some();
-        if ui
-            .add_enabled(has_results, egui::Button::selectable(s.list_open, RESULTS))
-            .on_hover_text("List the matching cells")
-            .clicked()
-        {
-            s.list_open = !s.list_open;
-            s.list_follow = true;
-        }
-        status(ui, s, &t, view.counting);
-    });
+        s.focus = true;
+    }
+    history_menu(ui, view.history, s, search_now);
+    if !s.text.is_empty() && ui.small_button("×").on_hover_text(CLEAR_SEARCH).clicked() {
+        s.text.clear();
+        s.clear();
+    }
+    ui.toggle_value(&mut s.match_case, MATCH_CASE)
+        .on_hover_text("Upper and lower case must match");
+    ui.toggle_value(&mut s.whole_word, WHOLE_WORD)
+        .on_hover_text("No letter, digit or _ right before or after");
+    let mut regex = s.mode == SearchMode::Regex;
+    if ui
+        .toggle_value(&mut regex, REGEX)
+        .on_hover_text("The text is a regular expression (^ and $ are the cell's start and end)")
+        .changed()
+    {
+        s.mode = if regex {
+            SearchMode::Regex
+        } else {
+            SearchMode::Plain
+        };
+    }
+    column_choice(ui, columns, s, view.file_id);
+    let has_hits = s.results().is_some_and(|r| !r.hits.is_empty());
+    if ui
+        .add_enabled(has_hits, egui::Button::new(PREVIOUS))
+        .on_hover_text("Previous match (Shift+F3, Shift+Enter)")
+        .clicked()
+    {
+        *step = Some(false);
+    }
+    if ui
+        .add_enabled(has_hits, egui::Button::new(NEXT))
+        .on_hover_text("Next match (F3, Enter)")
+        .clicked()
+    {
+        *step = Some(true);
+    }
+    let has_results = s.results().is_some();
+    if ui
+        .add_enabled(has_results, egui::Button::selectable(s.list_open, RESULTS))
+        .on_hover_text("List the matching cells")
+        .clicked()
+    {
+        s.list_open = !s.list_open;
+        s.list_follow = true;
+    }
+    status(ui, s, &t, view.counting);
+}
+
+/// Runs the search or moves, after the controls.
+pub(super) fn finish(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>, bar: Bar) {
+    let Bar {
+        columns,
+        before,
+        mut search_now,
+        step,
+    } = bar;
     let s = &mut grid.search;
     let changed = before != (s.mode, s.match_case, s.whole_word, s.column);
     if changed && !s.text.is_empty() && (s.results().is_some() || s.error.is_some()) {

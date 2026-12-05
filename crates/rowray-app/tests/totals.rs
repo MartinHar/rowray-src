@@ -176,7 +176,10 @@ fn cells_ranges_rows_and_overlaps() {
     assert_eq!(t.sum, amounts(0..7));
     assert_eq!(t.numeric, 7);
     // Cmd-click the header: the whole column, still each cell once.
-    let header = h.get_by_label("amount").rect().center();
+    let header = h
+        .get_by_role_and_label(egui::Role::ColumnHeader, "amount")
+        .rect()
+        .center();
     click_at(&mut h, header, Modifiers::COMMAND);
     let t = totals(&mut h);
     assert_eq!(t.sum, amounts(0..30));
@@ -222,7 +225,10 @@ fn cells_ranges_rows_and_overlaps() {
 fn clicking_a_value_copies_it() {
     let dir = TempDir::new("copy");
     let mut h = open(dir.file("n.csv", &numbered(1200)));
-    let header = h.get_by_label("amount").rect().center();
+    let header = h
+        .get_by_role_and_label(egui::Role::ColumnHeader, "amount")
+        .rect()
+        .center();
     click_at(&mut h, header, Modifiers::NONE);
     let t = totals(&mut h);
     assert_eq!(t.sum, amounts(0..1200));
@@ -253,7 +259,10 @@ fn skipped_cells_mixed_currencies_and_percent() {
     let dir = TempDir::new("mixed");
     let text = "case,value\n1,$10\n2,€5\n3,(50)\n4,abc\n5,\n6,12%\n7,007\n";
     let mut h = open(dir.file("m.csv", text.as_bytes()));
-    let header = h.get_by_label("value").rect().center();
+    let header = h
+        .get_by_role_and_label(egui::Role::ColumnHeader, "value")
+        .rect()
+        .center();
     click_at(&mut h, header, Modifiers::NONE);
     let t = totals(&mut h);
     assert_eq!(t.sum, dec("-34.88"));
@@ -278,10 +287,14 @@ fn number_format_can_be_set_per_column() {
     let dir = TempDir::new("format");
     let text = "a,b\n1.234,x\n2.000,y\n";
     let mut h = open(dir.file("f.csv", text.as_bytes()));
-    let header = h.get_by_label("a").rect().center();
+    let header = h
+        .get_by_role_and_label(egui::Role::ColumnHeader, "a")
+        .rect()
+        .center();
     click_at(&mut h, header, Modifiers::NONE);
     assert_eq!(totals(&mut h).sum, dec("3.234"));
-    h.get_by_label("a").click_secondary();
+    h.get_by_role_and_label(egui::Role::ColumnHeader, "a")
+        .click_secondary();
     h.run();
     h.get_by_label(FORMAT_COMMA).click();
     h.run_steps(2);
@@ -296,7 +309,10 @@ fn large_selections_run_on_a_worker_and_can_be_cancelled() {
     let m = gen_fixtures::transactions::generate(&path, 16 << 20, 7).unwrap();
     let mut h = open(path);
     // The whole amount column: on a worker; frames keep coming meanwhile.
-    let header = h.get_by_label("amount").rect().center();
+    let header = h
+        .get_by_role_and_label(egui::Role::ColumnHeader, "amount")
+        .rect()
+        .center();
     click_at(&mut h, header, Modifiers::NONE);
     let mut slowest = Duration::ZERO;
     let start = Instant::now();
@@ -328,7 +344,13 @@ fn large_selections_run_on_a_worker_and_can_be_cancelled() {
     h.get_by_label("Add up again").click();
     h.run_steps(2);
     assert!(matches!(grid(&h).totals.status(), TotalsStatus::Running(_)));
-    let header = h.get_by_label("fee").rect().center();
+    // fee is off screen: the columns panel scrolls the grid to it.
+    h.get_by_role_and_label(egui::Role::Button, "fee").click();
+    h.run_steps(2);
+    let header = h
+        .get_by_role_and_label(egui::Role::ColumnHeader, "fee")
+        .rect()
+        .center();
     click_at(&mut h, header, Modifiers::NONE);
     let t = totals(&mut h);
     let fee = m.sums.iter().find(|s| s.column == "fee").unwrap();
@@ -347,7 +369,10 @@ fn reference_file_column_total_keeps_frames_short() {
     .unwrap();
     let mut h = open(root.join("transactions_1g.csv"));
     for column in ["amount", "price"] {
-        let header = h.get_by_label(column).rect().center();
+        let header = h
+            .get_by_role_and_label(egui::Role::ColumnHeader, column)
+            .rect()
+            .center();
         let t0 = Instant::now();
         click_at(&mut h, header, Modifiers::NONE);
         let mut frames = Vec::new();

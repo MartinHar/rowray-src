@@ -1,5 +1,5 @@
-//! The centre: drop hint, progress with Cancel, errors, the Reload banner, detection
-//! warnings and the grid of the shown file (its first rows while the rest is counted).
+//! The centre of a file tab: progress with Cancel, errors, the Reload banner, detection
+//! warnings and the grid of the file (its first rows while the rest is counted).
 
 use eframe::egui;
 use rowray_core::{CsvSource, FileChange};
@@ -9,8 +9,6 @@ use crate::open_file::{FileState, OpenFile};
 use crate::theme;
 use crate::ui::grid;
 
-/// Text shown when no file is open.
-pub const EMPTY_HINT: &str = "Drop a CSV file here";
 /// Label of the Cancel button while a file opens.
 pub const CANCEL_LABEL: &str = "Cancel";
 /// Label of the Reload button in the "changed on disk" banner.
@@ -18,15 +16,15 @@ pub const RELOAD_LABEL: &str = "Reload";
 
 pub(super) fn draw(ui: &mut egui::Ui, app: &mut RowrayApp, actions: &mut Vec<Action>) {
     let Some(id) = app.active else {
-        empty(ui, actions);
         return;
     };
+    let show_spaces = app.settings.show_spaces;
+    let columns_panel = app.settings.columns_visible;
     let recent = app
         .active_file()
         .is_some_and(|f| app.settings.recent_files.contains(&f.path));
     let history = app.search_history.items();
     let Some(file) = app.files.iter_mut().find(|f| f.id == id) else {
-        empty(ui, actions);
         return;
     };
     if let Some(change) = file.change {
@@ -67,6 +65,8 @@ pub(super) fn draw(ui: &mut egui::Ui, app: &mut RowrayApp, actions: &mut Vec<Act
         counting: shared.is_none(),
         shared,
         history,
+        show_spaces,
+        columns_panel,
     };
     grid::show(ui, grid, &view);
 }
@@ -77,21 +77,6 @@ fn warnings(ui: &mut egui::Ui, source: &CsvSource) {
     for w in source.warnings() {
         ui.label(egui::RichText::new(w.to_string()).color(t.warn));
     }
-}
-
-fn empty(ui: &mut egui::Ui, actions: &mut Vec<Action>) {
-    ui.vertical_centered(|ui| {
-        ui.add_space((ui.available_height() / 2.0 - 50.0).max(0.0));
-        ui.label(egui::RichText::new(EMPTY_HINT).size(18.0).weak());
-        ui.add_space(6.0);
-        let shortcut = ui.ctx().format_shortcut(&egui::KeyboardShortcut::new(
-            egui::Modifiers::COMMAND,
-            egui::Key::O,
-        ));
-        if ui.button(format!("or open one… ({shortcut})")).clicked() {
-            actions.push(Action::OpenDialog);
-        }
-    });
 }
 
 fn banner(ui: &mut egui::Ui, id: u64, change: FileChange, actions: &mut Vec<Action>) {

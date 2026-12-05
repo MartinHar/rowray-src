@@ -1,14 +1,16 @@
-//! Status bar: what the shown file is and how far its job got; then the totals of the
-//! selection (click a value to copy it, click Skipped to list the cells left out).
+//! Status bar: rows and columns of the shown file and how far its job got; encoding,
+//! delimiter and header row (the detection overrides: a change opens the file again); then
+//! the totals of the selection (click a value to copy it, click Skipped to list the cells
+//! left out).
 
 use std::time::{Duration, Instant};
 
 use eframe::egui::{self, RichText, Sense};
-use rowray_core::{Decimal, Totals};
+use rowray_core::{DELIMITERS, Decimal, OpenOptions, TextEncoding, Totals};
 
-use crate::app::RowrayApp;
+use crate::app::{Action, RowrayApp};
 use crate::grid::{GridState, TotalsStatus};
-use crate::open_file::FileState;
+use crate::open_file::{FileState, OpenFile};
 use crate::theme;
 use crate::ui::{delimiter_name, format_bytes, format_count, format_decimal};
 
@@ -20,34 +22,37 @@ pub const SKIPPED_LABEL: &str = "Skipped";
 pub const MIXED_CURRENCIES: &str = "Mixed currencies";
 /// Status bar: cancel the running totals.
 pub const TOTALS_CANCEL: &str = "Stop adding up";
+/// Name of the encoding menu.
+pub const ENCODING_LABEL: &str = "Encoding";
+/// Name of the delimiter menu.
+pub const DELIMITER_LABEL: &str = "Delimiter";
+/// The header row checkbox.
+pub const HEADER_LABEL: &str = "Header row";
 /// How long "Copied" shows after a click.
 const COPIED_FOR: Duration = Duration::from_millis(1500);
 
-pub(super) fn draw(ui: &mut egui::Ui, app: &mut RowrayApp) {
+pub(super) fn draw(ui: &mut egui::Ui, app: &mut RowrayApp, actions: &mut Vec<Action>) {
     ui.horizontal(|ui| {
-        let Some(id) = app.active else {
-            ui.weak("No file open");
-            return;
-        };
-        let Some(file) = app.files.iter_mut().find(|f| f.id == id) else {
-            ui.weak("No file open");
+        ui.spacing_mut().item_spacing.x = 10.0;
+        let file = app
+            .active
+            .and_then(|id| app.files.iter_mut().find(|f| f.id == id));
+        let Some(file) = file else {
+            let n = app.files.len();
+            let text = match n {
+                0 => "No file open".to_owned(),
+                1 => "1 file open".to_owned(),
+                n => format!("{n} files open"),
+            };
+            ui.weak(text);
             return;
         };
         let mut parts: Vec<String> = Vec::new();
-        if let Some(source) = file.state.source() {
-            let d = source.dialect();
-            parts.push(format_bytes(source.file_len()));
-            parts.push(source.encoding().name().to_owned());
-            parts.push(delimiter_name(d.delimiter));
-            if let Some(le) = d.line_ending {
-                parts.push(le.name().to_owned());
-            }
-        }
         match &file.state {
-            FileState::Opening => parts.push("opening…".to_owned()),
+            FileState::Opening => parts.push("Opening…".to_owned()),
             FileState::Indexing { .. } => {
                 let pct = file.progress().map_or(0.0, |(f, _)| f * 100.0);
-                parts.push(format!("counting rows… {pct:.0} %"));
+                parts.push(format!("Rows: counting… {pct:.0} %"));
             }
             FileState::Ready { index, .. } => {
                 parts.push(format!("{} rows", format_count(index.row_count())));
@@ -57,12 +62,109 @@ pub(super) fn draw(ui: &mut egui::Ui, app: &mut RowrayApp) {
                     parts.push(format!("{} broken", format_count(broken)));
                 }
             }
-            FileState::Failed { .. } => parts.push("couldn't open".to_owned()),
-            FileState::Cancelled => parts.push("cancelled".to_owned()),
+            FileState::Failed { .. } => parts.push("Couldn't open".to_owned()),
+            FileState::Cancelled => parts.push("Cancelled".to_owned()),
         }
-        ui.weak(parts.join("  ·  "));
+        if let Some(source) = file.state.source() {
+            parts.push(format_bytes(source.file_len()));
+        }
+        ui.label(RichText::new(parts.join("  ·  ")).strong());
+        if file.state.source().is_some() {
+            overrides(ui, file, actions);
+        }
         totals(ui, &mut file.grid);
     });
+}
+
+/// Encoding, delimiter and header row: the detected (or chosen) value is shown; "Auto"
+/// goes back to detection. A change opens the file again.
+fn overrides(ui: &mut egui::Ui, file: &OpenFile, actions: &mut Vec<Action>) {
+    let source = file.state.source();
+    let opts = &file.options;
+    let id = file.id;
+    let set = |actions: &mut Vec<Action>, f: &dyn Fn(&mut OpenOptions)| {
+        let mut o = opts.clone();
+        f(&mut o);
+        actions.push(Action::SetOptions(id, o));
+    };
+    let shown = |chosen: bool, value: String| {
+        if chosen {
+            value
+        } else {
+            format!("{value} (auto)")
+        }
+    };
+
+    let current = source.map(|s| s.encoding());
+    let text = current.map_or_else(
+        || "Auto".to_owned(),
+        |e| shown(opts.encoding.is_some(), e.name().to_owned()),
+    );
+    let label = ui.weak(ENCODING_LABEL);
+    egui::ComboBox::from_id_salt(("encoding", id))
+        .selected_text(text)
+        .show_ui(ui, |ui| {
+            if ui
+                .selectable_label(opts.encoding.is_none(), "Auto")
+                .clicked()
+            {
+                set(actions, &|o| o.encoding = None);
+            }
+            for e in TextEncoding::ALL {
+                if ui
+                    .selectable_label(opts.encoding == Some(e), e.name())
+                    .clicked()
+                {
+                    set(actions, &|o| o.encoding = Some(e));
+                }
+            }
+        })
+        .response
+        .labelled_by(label.id);
+
+    let current = source.map(|s| s.dialect().delimiter);
+    let text = current.map_or_else(
+        || "Auto".to_owned(),
+        |d| shown(opts.delimiter.is_some(), delimiter_name(d)),
+    );
+    let label = ui.weak(DELIMITER_LABEL);
+    egui::ComboBox::from_id_salt(("delimiter", id))
+        .selected_text(text)
+        .show_ui(ui, |ui| {
+            if ui
+                .selectable_label(opts.delimiter.is_none(), "Auto")
+                .clicked()
+            {
+                set(actions, &|o| o.delimiter = None);
+            }
+            for d in DELIMITERS {
+                if ui
+                    .selectable_label(opts.delimiter == Some(d), delimiter_name(d))
+                    .clicked()
+                {
+                    set(actions, &|o| o.delimiter = Some(d));
+                }
+            }
+        })
+        .response
+        .labelled_by(label.id);
+
+    let mut header = source.map_or(opts.has_header.unwrap_or(true), |s| s.dialect().has_header);
+    let tip = if opts.has_header.is_some() {
+        "First row holds the column names (your choice)"
+    } else {
+        "First row holds the column names (detected)"
+    };
+    if ui
+        .checkbox(&mut header, HEADER_LABEL)
+        .on_hover_text(tip)
+        .changed()
+    {
+        set(actions, &|o| o.has_header = Some(header));
+    }
+    if let Some(le) = source.and_then(|s| s.dialect().line_ending) {
+        ui.weak(le.name());
+    }
 }
 
 fn totals(ui: &mut egui::Ui, grid: &mut GridState) {
