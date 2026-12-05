@@ -4,7 +4,15 @@ All notable changes to Rowray. Versions follow [Semantic Versioning](https://sem
 
 ## [Unreleased]
 ### Added
-- Compare engine (no screen yet; that comes next): matches the rows of two files by one or
+- Compare screen. Start it from Home ("Compare two files"), with "Compare with…" in a
+  file's toolbar, or by dropping two files on Home; each comparison opens in its own tab.
+  The setup suggests a key column, shows the columns of both files (map a renamed column,
+  untick a column to ignore it), the options, and warns about duplicate and empty keys and
+  columns in one file before you start. The results show how many rows changed, were added,
+  removed or are the same, with a bar and the warnings; filter by status or by changed
+  column, jump to the next or previous difference (F7 / Shift+F7), and read old and new
+  values side by side in one table, with a ruler showing where the differences are.
+- Compare engine: matches the rows of two files by one or
   more key columns or by row number, pairs columns by name in any order or by position with
   renamed columns, and finds added, removed and changed rows and the changed cells. Options:
   ignore columns, spaces around values, case, numbers written differently, and a numeric

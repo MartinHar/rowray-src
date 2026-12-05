@@ -8,10 +8,10 @@
 ## Current status
 | Field | Value |
 |---|---|
-| **Current step** | 11 — Compare engine |
-| **Status** | 🧪 11 waiting for Martin's check |
+| **Current step** | 12 — Compare view |
+| **Status** | 🧪 12 waiting for Martin's test |
 | **Current sub-task** | — |
-| **Next action** | Martin: check the step 11 numbers in PERF.md; then step 12 (compare view) |
+| **Next action** | Martin runs the step 12 hand tests ("Manual tests for Martin") |
 | **Last updated** | 2026-12-05 |
 | **Latest version** | none |
 | **CI on `main`** | ✅ green 2026-12-03 (run 47149808346); manual-only from now on (DECISIONS 005) |
@@ -28,13 +28,46 @@
 results. When Martin reports, record the result in the step section and the session log,
 then move the test out of this list. -->
 
-### Step 11 — compare engine (waiting)
-Core only, nothing to click. Read the two step 11 lines at the end of `docs/PERF.md`
-(1 GB pair: about 2 s, 307 MB of memory; targets 60 s and 1.5 GB). To see it run yourself:
-`cargo test --release -p rowray-core --test compare -- --ignored --nocapture`
-→ prints two "compare 1 GB pair" lines and `test reference_pair_1g ... ok`.
+### Step 12 — Compare view (build: `cargo run --release -p rowray-app`)
+**Prepare:** make a folder (e.g. Desktop/rowray-test) with two files, pasted exactly:
 
-Report "all good", or what looks wrong.
+`a.csv`
+```
+id,name,amount,city
+1,Anna,10.00,Yerevan
+2,Ben,20.50,Paris
+3,Cara,30,Rome
+4,Dan,40,Oslo
+5,Eve,50,Lima
+```
+`b.csv` (column `city` renamed `town`, columns in another order)
+```
+id,town,amount,name
+1,Yerevan,10.00,Anna
+2,Paris,20.75,Ben
+4,Bergen,40.0,Dan
+5,Lima,50,eve
+6,Kyiv,60,Finn
+```
+
+1. **Setup.** Home → "Compare two files" → Choose files… → pick both files. A tab "a.csv vs b.csv" opens. If File A shows b.csv, click Swap A and B.
+   *Expect:* key column `id` already chosen; the line under it reads "The key is unique in A and in B."; Columns table: `id` (key), `name =`, `amount =`, `city` "only in A", `town` "only in B"; "Before you start": "1 column is only in A (city). It is not compared." and the same for B (town). No duplicate warnings.
+2. **Compare with the defaults.** Click Compare.
+   *Expect:* "4 differences"; ~ Changed 3 · + Added 1 · − Removed 1 · = Same 1; warning line about the columns in one file. Table, in this order: id 2 changed (amount 20.50 struck through, 20.75), id 3 removed, id 4 changed (amount 40 → 40.0), id 5 changed (name Eve → eve), id 6 added. Click All rows: id 1 appears too, as "= Same". The Status column always has text, not only colour.
+3. **Navigate.** Differences only; press F7 repeatedly, then Shift+F7.
+   *Expect:* the cursor moves 2 → 3 → 4 → 5 → 6 → back to 2 (wraps); Shift+F7 goes backwards. Clicking the ruler at the right jumps near that place. Hover a changed cell: tooltip with the A and B values.
+4. **Renamed column.** Change setup → in the `city` row, open the B drop-down and pick `town`.
+   *Expect:* the row reads `city → town`, "renamed"; the "only in" warnings disappear. Compare: still Changed 3 / Added 1 / Removed 1 / Same 1, but "Changed in" now lists amount 2, city 1, name 1, and id 4 shows Oslo struck through, Bergen.
+5. **Options.** Change setup → tick "Compare numbers by value" → Compare.
+   *Expect:* id 4 is still changed, but only in city (40 = 40.0 now). Then tick "Ignore letter case" → Compare: Changed 2 · Added 1 · Removed 1 · Same 2 (id 5 Eve/eve is now the same).
+6. **Reordered column.** Change setup → untick "Ignore column order".
+   *Expect:* the columns table now pairs by position (`name` with `town`, `city` with `name`); Compare shows every matched row changed. Tick it again: pairing by name comes back.
+7. **Filters.** On the results: "Changed in" → amount only; then each status pill (Changed, Added, Removed, Same); then All rows.
+   *Expect:* each shows only those rows; the count of rows shown matches the counts line.
+8. **Duplicate key warning.** Add the line `2,Ben,20.50,Paris` again at the end of a.csv, open a new comparison (step 1).
+   *Expect:* no key is suggested this time (every column of A now has a repeated value), and the footer says "Choose a key column, or match rows by row number." Click Add column → `id`. Then, before clicking Compare, the key line reads "Unique in B. In A, 1 value appears more than once." and "Before you start" says "A has 1 duplicate key (2). Their rows are paired in order; extra rows count as removed."; after Compare, the counts line shows "1 duplicate key in A" with Show them.
+9. **Your own files.** Compare two small files you edited by hand and check every difference you made appears, and nothing else.
+10. *(Optional)* Big pair: compare `fixtures-data/compare/1g/a.csv` and `b.csv`; scrolling the results should feel smooth.
 
 ## Phase overview
 | # | Step | Phase | Status | Started | Finished | Commit / Martin tested |
@@ -50,8 +83,8 @@ Report "all good", or what looks wrong.
 | 09 | Sort & filter | V1 | ✅ | 2026-12-05 | 2026-12-05 | `3e715c0` / Martin ✓ 2026-12-05 |
 | 09b | Split Desk redesign (DECISIONS 018) | V1 | ✅ | 2026-12-05 | 2026-12-05 | `004b7d4` / Martin ✓ 2026-12-05 |
 | 10 | Copy & export | V1 | ✅ | 2026-12-05 | 2026-12-05 | `70ab3d3` / Martin ✓ 2026-12-05 |
-| 11 | Compare engine | V1 | 🧪 | 2026-12-05 | | |
-| 12 | Compare view | V1 | ⬜ | | | |
+| 11 | Compare engine | V1 | ✅ | 2026-12-05 | 2026-12-05 | `d6906d7` / Martin ✓ 2026-12-05 |
+| 12 | Compare view | V1 | 🧪 | 2026-12-05 | | |
 | 13 | Compare reports & profiles | V1 | ⬜ | | | |
 | 14 | QA checks & column profile | V1 | ⬜ | | | |
 | 15 | Hardening & release v1.0.0 | V1 | ⬜ | | | |
@@ -60,7 +93,7 @@ Report "all good", or what looks wrong.
 | 18 | Masking in reports | V2 | ⬜ | | | |
 | 19 | Command line (optional) | Last | ⬜ | | | |
 
-**V1:** 11 / 16 · **V2:** 0 / 3 · **Optional:** 0 / 1
+**V1:** 12 / 16 · **V2:** 0 / 3 · **Optional:** 0 / 1
 
 ## Performance targets tracker
 | Action | Target | Measured | Date | Machine |
@@ -71,7 +104,7 @@ Report "all good", or what looks wrong.
 | Sort one column | < 5 s | | | |
 | Compare two 1 GB files | < 60 s | 1.3–2.2 s | 2026-12-05 | M3 Pro, 18 GB |
 | Peak memory in compare | < 1.5 GB | 307 MB heap (mappings excluded) | 2026-12-05 | M3 Pro, 18 GB |
-| Scrolling frame p99 | < 16 ms | UI pass 1.50 ms (harness, no GPU); app check by Martin | 2026-12-04 | M3 Pro, 18 GB |
+| Scrolling frame p99 | < 16 ms | UI pass 1.50 ms (harness, no GPU); app check by Martin. Compare results on the 1 GB pair: p99 1.67–1.82 ms | 2026-12-05 | M3 Pro, 18 GB |
 | Download size | < 20 MB | | | |
 
 ## Step details
@@ -340,7 +373,7 @@ Report "all good", or what looks wrong.
 **Known limitations:** A very large non-rectangular selection is copied as its bounding rows × columns (empty where not selected). The note of a finished job hides after 5 s. Masking of sensitive columns comes in step 18; the "Compare report" tab comes in step 13.
 
 ### Step 11 — Compare engine
-**Status:** 🧪 · **Started:** 2026-12-05
+**Status:** ✅ · **Started:** 2026-12-05 · **Finished:** 2026-12-05
 **Plan**
 - [x] Core `compare` module (architecture §6). Column plan: pair columns by name (default; order ignored) or by position, with renames (A name → B name); columns in one file only and renames that match nothing are listed
 - [x] Keys: one or more column pairs, or row number. Normalised key (trim, ignore case) hashed with xxh3; per side a table of (hash, row) sorted in parallel; empty keys listed, never matched
@@ -355,13 +388,40 @@ Report "all good", or what looks wrong.
 - [x] Two reference files compare in < 60 s with peak memory < 1.5 GB (excluding mappings).
 - [x] A forced hash collision still gives correct results.
 **Martin tests by hand**
-- [ ] None (core only). Check the numbers in PERF.md.
+- [x] None (core only). Check the numbers in PERF.md. (Martin ✓ 2026-12-05: 1.65 s / 1.28 s, peak heap 307 MB on his run)
 **Results:** unit tests (18: column plan, normalisation, cell rules, tolerance, ordering, duplicates, empty keys, row number, missing fields, 130-column masks, forced collisions with constant / 1-bit / top-bit hashes), `tests/compare.rs` (manifests of 3 generated pairs, exact and with trim + case + tolerance; ignored columns; proptest against a naive reference incl. self compare and swap; ignored 1 GB test). 1 GB pair: 1.3–2.2 s, peak heap 307 MB, results equal the manifest. Bench in PERF.md. DECISIONS 020.
 **Quality gates (last run):** 2026-12-05 · fmt ✅ · clippy ✅ · test ✅ · deny ✅
 **Known limitations:** core only; the compare screen is step 12, reports and saved profiles step 13. Case folding is lower-casing (no full Unicode case folding, e.g. `ß` ≠ `SS`).
 
+### Step 12 — Compare view
+**Status:** 🧪 · **Started:** 2026-12-05
+**Plan** (Split Desk mockup, DECISIONS 018: results are one table with old → new values, a proportion bar and a difference ruler, instead of the step file's side-by-side grid)
+- [x] Core: `check_keys` (duplicate and empty keys of both files before the run, on a worker) and `suggest_key` (first column unique and filled in a sample of A, names like `id` first)
+- [x] Compare tabs (named `a.csv vs b.csv`, DECISIONS 021) next to file tabs; each compare opens its own two files (progress, Stop). Started from: Home's second slot "Compare two files", "Compare with…" in a file's toolbar, or dropping two files on Home. Files dropped on a setup fill its empty slots
+- [x] Setup screen (mockup): File A / File B with Choose… and swap; Match rows by key columns (chips, add column, suggested key, uniqueness line) or row number; Columns table (A, =/→, B, Compare check, key tag, renamed, only in A / B, map a renamed column); Options: numeric tolerance (absolute / percent), numbers by value, ignore case, ignore spaces, ignore column order; "Before you start" warnings (duplicate and empty keys, columns in one file); Compare button with progress and Stop
+- [x] Results: headline "N differences" with rows, key, options and time; Changed / Added / Removed / Same counts with symbols; proportion bar (small groups at a minimum width, with the note); warnings line with "Show them" (duplicates, empty keys, broken rows, columns in one file); Change setup
+- [x] Filter row: Differences only / All rows / each status; "Changed in" columns menu with counts; previous / next difference (buttons, F7 / Shift+F7)
+- [x] Diff table: Row A, Row B, Status (text + symbol, never colour only), the compared columns; changed cells show the old value struck through and the new one; added / removed rows tinted; only visible rows read; own scrollbars (millions of rows); difference ruler beside the scrollbar (click to jump); tooltip with full A and B values
+- [x] UI tests: setup (suggested key, mapping, warnings before the run), run, counts equal the manifest, filters, next / previous difference; scroll timing on the 1 GB pair (ignored test)
+**Acceptance criteria** (copied from the step file)
+- [x] Counts match the manifest. (UI test on a generated pair, and the 1 GB pair)
+- [x] Smooth scrolling on the reference pair. (harness p99 1.67–1.82 ms; Martin's feel check optional, test 10)
+- [x] Duplicate-key warnings are visible before reading results. (UI test: shown under "Before you start" before the run)
+**Martin tests by hand**
+- [ ] Compare two small files you edited by hand and confirm every difference.
+- [ ] Try a renamed and a reordered column.
+(exact steps in "Manual tests for Martin")
+**Results:** core `check_keys` / `suggest_key` with tests (`53a3f81`). App: `compare/` (setup state, worker jobs, filters and difference navigation with unit tests incl. an exhaustive check of the "Same" lookup), `ui/compare/` (setup, options and warnings, results, table). UI tests (`tests/compare.rs`): setup suggests `id` and warns about duplicates, empty keys and one-file columns before the run; counts equal the manifest; filters, Changed in, F7 / Shift+F7 and buttons; ignoring a column; row-number mode; two files dropped on Home. 1 GB pair in the app: Compare → results 1.25–1.53 s, every filter < 3 ms, scroll p99 1.67–1.82 ms. DECISIONS 021.
+**Quality gates (last run):** 2026-12-05 · fmt ✅ · clippy ✅ · test ✅ · deny ✅
+**Known limitations:** no saved compare profiles and no report export yet (step 13). The key check and results read cell text from the files only for visible rows and the warning examples.
+
 ## Session log
 <!-- Newest first -->
+### 2026-12-05 · Steps 11, 12
+- Martin: step 11 numbers confirmed on his run (1.65 s / 1.28 s, 307 MB); step 11 done.
+- Step 12 built: `check_keys` / `suggest_key` (`53a3f81`); compare tabs, setup, results, filters, diff table with ruler; Home's second slot and "Compare with…". The difference list is made on the worker, "Same" found by binary search, so filters stay under 3 ms on 5 M rows. DECISIONS 021.
+- Tests: all gates green; 4 compare UI tests + ignored 1 GB timing test (p99 1.67–1.82 ms).
+- Next: Martin runs the step 12 hand tests ("Manual tests for Martin").
 ### 2026-12-05 · Steps 10, 11
 - Martin: all step 10 hand tests good; step 10 done.
 - Step 11 built: core `compare` (column plan, key tables, parallel merge join, cell rules, ordering), unit, manifest, proptest and 1 GB tests, bench. DECISIONS 020. All gates green.
