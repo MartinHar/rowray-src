@@ -67,7 +67,7 @@ then move the test out of this list. -->
 | 11 | Compare engine | V1 | ✅ | 2026-12-05 | 2026-12-05 | `d6906d7` / Martin ✓ 2026-12-05 |
 | 12 | Compare view | V1 | ✅ | 2026-12-05 | 2026-12-05 | `40cd764` / Martin ✓ 2026-12-05 |
 | 13 | Compare reports & profiles | V1 | 🧪 | 2026-12-05 | | |
-| 14 | QA checks & column profile | V1 | 🧪 | 2026-12-05 | | |
+| 14 | QA checks & column profile | V1 | 🧪 | 2026-12-05 | | `f576a4f` / waiting |
 | 15 | Hardening & release v1.0.0 | V1 | ⬜ | | | |
 | 16 | Validation rules | V2 | ⬜ | | | |
 | 17 | Group by with totals | V2 | ⬜ | | | |
@@ -443,7 +443,7 @@ then move the test out of this list. -->
 - Automated security review of the core commit: a file with a huge header could defeat the counters' memory budget → capped at 16 384 profiled columns, fewer workers for wide files (`cf5ff83`).
 - Found while testing: the built-in fallback fonts have no ● ▲ ✓ □ � → marks are drawn; wording avoids those glyphs.
 - I tried to look at the page with a screen capture; it caught the screen behind instead, so I deleted it and stopped (no screen captures). Launching the app added a scratchpad `health.csv` to Martin's Recent list (shows "not found"; remove it).
-- Tests: all gates green. Commits: `09a4768` (core), `cf5ff83` (fix), and the app commit.
+- Tests: all gates green. Commits: `09a4768` (core), `cf5ff83` (fix), and `f576a4f` (app).
 - Next: Martin runs the step 13 and 14 hand tests.
 ### 2026-12-05 · Step 13 (implementation)
 - Cleaned the root folder first (Martin asked): build caches in `target/` and `fuzz/target` removed, 26 GB → 3.2 GB; fixtures and fuzz corpus kept.

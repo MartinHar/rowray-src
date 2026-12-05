@@ -36,8 +36,7 @@ fn bench(c: &mut Criterion) {
     g.throughput(Throughput::Bytes(source.bytes().len() as u64));
     g.bench_function("whole file 32 MiB", |b| {
         b.iter(|| {
-            check_file(&hay, false, &[], &CancelToken::new(), &Progress::default())
-                .expect("check")
+            check_file(&hay, false, &[], &CancelToken::new(), &Progress::default()).expect("check")
         })
     });
     // Every third row, as "Show rows" of a large finding would.
