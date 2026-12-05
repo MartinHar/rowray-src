@@ -30,6 +30,8 @@ pub enum Icon {
     List,
     Copy,
     Export,
+    /// Two pages side by side.
+    Compare,
 }
 
 /// Paints `icon` centred in `rect`.
@@ -102,6 +104,12 @@ pub fn paint_icon(painter: &egui::Painter, icon: Icon, rect: Rect, color: Color3
             chevron(painter, p(-0.4, -0.45), p(0.0, -0.85), p(0.4, -0.45), s);
             let tray = vec![p(-0.75, 0.05), p(-0.75, 0.85), p(0.75, 0.85), p(0.75, 0.05)];
             painter.add(egui::Shape::line(tray, s));
+        }
+        Icon::Compare => {
+            for x in [-0.75, 0.15] {
+                let page = Rect::from_min_max(p(x, -0.75), p(x + 0.6, 0.75));
+                painter.rect_stroke(page, 1.0, s, egui::StrokeKind::Middle);
+            }
         }
         Icon::Clock => {
             painter.circle_stroke(c, r * 0.8, s);

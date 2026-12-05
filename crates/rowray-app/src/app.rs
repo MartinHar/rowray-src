@@ -9,6 +9,7 @@ use std::time::Instant;
 use eframe::egui;
 use rowray_core::OpenOptions;
 
+use crate::compare::{CompareDoc, Which};
 use crate::dialog::OpenDialog;
 use crate::open_file::{OpenEnv, OpenFile, canonical_key};
 use crate::search_history::SearchHistory;
@@ -54,6 +55,10 @@ pub enum Action {
     Select(u64),
     /// Show the Home tab.
     ShowHome,
+    /// A new comparison of these files; a missing one is chosen in the Open dialog.
+    NewCompare(Option<PathBuf>, Option<PathBuf>),
+    /// Files dropped on a comparison tab.
+    DropOnCompare(u64, Vec<PathBuf>),
     /// Show the next (or previous) tab, Home included, wrapping.
     CycleTab(bool),
     /// Close an open file.
@@ -87,7 +92,9 @@ pub struct RowrayApp {
     pub search_history: SearchHistory,
     /// Open files, in tab order.
     pub files: Vec<OpenFile>,
-    /// Id of the file shown (`None`: the Home tab).
+    /// Comparison tabs (after the files).
+    pub compares: Vec<CompareDoc>,
+    /// Id of the file or comparison shown (`None`: the Home tab).
     pub active: Option<u64>,
     next_id: u64,
     pending: Vec<PathBuf>,
@@ -110,6 +117,7 @@ impl RowrayApp {
             store,
             search_history: SearchHistory::default(),
             files: Vec::new(),
+            compares: Vec::new(),
             active: None,
             next_id: 1,
             pending: config.files.clone(),
@@ -126,6 +134,18 @@ impl RowrayApp {
     pub fn active_file(&self) -> Option<&OpenFile> {
         let id = self.active?;
         self.files.iter().find(|f| f.id == id)
+    }
+
+    /// The comparison shown, if any.
+    pub fn active_compare(&self) -> Option<&CompareDoc> {
+        let id = self.active?;
+        self.compares.iter().find(|c| c.id == id)
+    }
+
+    /// Ids of every tab after Home, in order: files, then comparisons.
+    pub fn tab_ids(&self) -> Vec<u64> {
+        let files = self.files.iter().map(|f| f.id);
+        files.chain(self.compares.iter().map(|c| c.id)).collect()
     }
 
     /// The settings store (tests flush it).
@@ -153,6 +173,12 @@ impl RowrayApp {
             file.poll(regained);
             if file.take_opened() {
                 self.settings.add_recent(&file.path);
+                self.store.save(&self.settings);
+            }
+        }
+        for doc in &mut self.compares {
+            for path in doc.poll(regained) {
+                self.settings.add_recent(&path);
                 self.store.save(&self.settings);
             }
         }
@@ -193,6 +219,9 @@ impl RowrayApp {
             }
             if r.toggle_columns {
                 actions.push(Action::ToggleColumns);
+            }
+            if r.compare_with {
+                actions.push(Action::NewCompare(Some(file.path.clone()), None));
             }
         }
     }
@@ -237,13 +266,24 @@ impl RowrayApp {
             self.dialog = None;
             actions.extend(paths.into_iter().map(Action::Open));
         }
+        let on_compare = self.active_compare().map(|c| c.id);
+        let on_home = self.active.is_none();
         ctx.input_mut(|i| {
-            actions.extend(
-                i.raw
-                    .dropped_files
-                    .drain(..)
-                    .map(|f| Action::Open(f.path().to_path_buf())),
-            );
+            let dropped: Vec<PathBuf> = i
+                .raw
+                .dropped_files
+                .drain(..)
+                .map(|f| f.path().to_path_buf())
+                .collect();
+            match (on_compare, on_home, dropped.as_slice()) {
+                (_, _, []) => {}
+                (Some(id), ..) => actions.push(Action::DropOnCompare(id, dropped)),
+                // Two files dropped on Home: compare them.
+                (None, true, [a, b]) => {
+                    actions.push(Action::NewCompare(Some(a.clone()), Some(b.clone())));
+                }
+                _ => actions.extend(dropped.into_iter().map(Action::Open)),
+            }
             if i.consume_key(
                 egui::Modifiers::COMMAND | egui::Modifiers::SHIFT,
                 egui::Key::D,
@@ -271,11 +311,12 @@ impl RowrayApp {
             if i.consume_key(egui::Modifiers::CTRL, egui::Key::Tab) {
                 actions.push(Action::CycleTab(true));
             }
+            let tabs = self.tab_ids();
             for (n, key) in TAB_KEYS.iter().enumerate() {
                 if i.consume_key(egui::Modifiers::COMMAND, *key)
-                    && let Some(f) = self.files.get(n)
+                    && let Some(&id) = tabs.get(n)
                 {
-                    actions.push(Action::Select(f.id));
+                    actions.push(Action::Select(id));
                 }
             }
         });
@@ -304,11 +345,28 @@ impl RowrayApp {
             }
             Action::Open(path) => self.open(ctx, &path),
             Action::Select(id) => {
-                if self.files.iter().any(|f| f.id == id) {
+                if self.tab_ids().contains(&id) {
                     self.active = Some(id);
                 }
             }
             Action::ShowHome => self.active = None,
+            Action::NewCompare(a, b) => {
+                let id = self.next_id;
+                self.next_id += 1;
+                let mut doc = CompareDoc::new(id, a.as_deref(), b.as_deref(), self.env(ctx));
+                if a.is_none() {
+                    doc.choose(Which::A, ctx);
+                } else if b.is_none() {
+                    doc.choose(Which::B, ctx);
+                }
+                self.compares.push(doc);
+                self.active = Some(id);
+            }
+            Action::DropOnCompare(id, paths) => {
+                if let Some(doc) = self.compares.iter_mut().find(|c| c.id == id) {
+                    doc.drop_files(&paths);
+                }
+            }
             Action::CycleTab(forward) => self.cycle_tab(forward),
             Action::Close(id) => self.close(id),
             Action::Cancel(id) => {
@@ -373,39 +431,44 @@ impl RowrayApp {
         self.active = Some(id);
     }
 
-    /// Home, then the files, in tab order; wraps around.
+    /// Home, then the files and comparisons, in tab order; wraps around.
     fn cycle_tab(&mut self, forward: bool) {
-        // Tab 0 is Home, tab k is file k - 1.
-        let n = self.files.len() + 1;
+        // Tab 0 is Home, tab k is tab_ids()[k - 1].
+        let tabs = self.tab_ids();
+        let n = tabs.len() + 1;
         let now = self
             .active
-            .and_then(|id| self.files.iter().position(|f| f.id == id))
+            .and_then(|id| tabs.iter().position(|&t| t == id))
             .map_or(0, |p| p + 1);
         let next = if forward {
             (now + 1) % n
         } else {
             (now + n - 1) % n
         };
-        self.active = next.checked_sub(1).map(|k| self.files[k].id);
+        self.active = next.checked_sub(1).map(|k| tabs[k]);
     }
 
     /// Closes a file: its job is cancelled and its mapping (and converted copy) is
     /// released once the worker has let go of it.
     fn close(&mut self, id: u64) {
-        let Some(pos) = self.files.iter().position(|f| f.id == id) else {
+        let tabs = self.tab_ids();
+        let Some(pos) = tabs.iter().position(|&t| t == id) else {
             return;
         };
-        self.files.remove(pos);
+        self.files.retain(|f| f.id != id);
+        self.compares.retain(|c| c.id != id);
         if self.active == Some(id) {
-            let next = pos.min(self.files.len().saturating_sub(1));
-            self.active = self.files.get(next).map(|f| f.id);
+            let tabs = self.tab_ids();
+            let next = pos.min(tabs.len().saturating_sub(1));
+            self.active = tabs.get(next).copied();
         }
     }
 
     fn update_title(&self, ctx: &egui::Context) {
-        let title = match self.active_file() {
-            Some(f) => format!("{} — {}", f.name, crate::APP_NAME),
-            None => crate::APP_NAME.to_owned(),
+        let title = match (self.active_file(), self.active_compare()) {
+            (Some(f), _) => format!("{} — {}", f.name, crate::APP_NAME),
+            (None, Some(c)) => format!("{} — {}", c.name(), crate::APP_NAME),
+            (None, None) => crate::APP_NAME.to_owned(),
         };
         ctx.send_viewport_cmd(egui::ViewportCommand::Title(title));
     }

@@ -78,7 +78,10 @@ pub fn suggest_key(
     let mut seen: Vec<HashSet<Vec<u8>>> = vec![HashSet::new(); plan.pairs.len()];
     let (mut parser, mut record) = (FieldParser::new(delimiter), Record::default());
     for row in 0..rows {
-        let raw = index.row_range(row).and_then(|r| bytes.get(r)).unwrap_or(&[]);
+        let raw = index
+            .row_range(row)
+            .and_then(|r| bytes.get(r))
+            .unwrap_or(&[]);
         parser.parse(raw, &mut record);
         for (k, p) in plan.pairs.iter().enumerate() {
             let cell = record.get(p.a).unwrap_or(&[]).trim_ascii();

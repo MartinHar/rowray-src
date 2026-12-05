@@ -1,7 +1,7 @@
 //! The file toolbar (Split Desk, step 09b): the view switch (only Data for now; Health,
 //! Group and Rules come with steps 14, 17 and 16), the search field, Filter and Sort with
 //! how many conditions and keys are in force; at the right Go to row, Show spaces, Cell
-//! details, Copy and Export (Compare joins them in step 12). The columns panel is shown or
+//! details, Copy and Export and Compare with…. The columns panel is shown or
 //! hidden from Settings.
 
 use eframe::egui;
@@ -18,6 +18,8 @@ pub const DATA_VIEW: &str = "Data";
 pub const SORT_LABEL: &str = "Sort";
 /// Toggle: spaces at the start and end of values show as `·`.
 pub const SHOW_SPACES: &str = "Show spaces";
+/// The button that starts a comparison with this file as A.
+pub const COMPARE_WITH: &str = "Compare with…";
 /// Sort menu: take every key out.
 pub const CLEAR_SORT_MENU: &str = "Clear sort";
 
@@ -120,6 +122,12 @@ fn right(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>, width_id: egu
             egui::Modifiers::COMMAND,
             egui::Key::C,
         ));
+        if kit::primary(ui, Some(kit::Icon::Compare), COMPARE_WITH)
+            .on_hover_text("Compare this file with another one")
+            .clicked()
+        {
+            grid.requests.compare_with = true;
+        }
         if kit::button(ui, Some(kit::Icon::Export), export::EXPORT_BUTTON, None, false)
             .on_hover_text("Export the rows shown (filter and sort applied) to a new CSV file")
             .clicked()

@@ -157,6 +157,8 @@ pub struct ShellRequests {
     pub toggle_spaces: bool,
     /// The columns panel on or off.
     pub toggle_columns: bool,
+    /// Compare this file with another one.
+    pub compare_with: bool,
 }
 
 /// One file's grid.

@@ -18,7 +18,7 @@ mod toolbar;
 
 use fit::{fit_widths, number_width};
 use rows::Paint;
-mod scrollbar;
+pub(crate) mod scrollbar;
 mod skipped;
 mod strip;
 
@@ -52,7 +52,7 @@ pub use search::{
 };
 pub use skipped::SKIPPED_TITLE;
 pub use strip::{DETAILS_LABEL, GOTO_HINT, GOTO_LABEL, NEXT_BROKEN, SHOW_ALL_COLUMNS};
-pub use toolbar::{CLEAR_SORT_MENU, DATA_VIEW, SHOW_SPACES, SORT_LABEL};
+pub use toolbar::{CLEAR_SORT_MENU, COMPARE_WITH, DATA_VIEW, SHOW_SPACES, SORT_LABEL};
 
 /// Height of a row.
 pub const ROW_HEIGHT: f32 = 25.0;

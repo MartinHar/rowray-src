@@ -4,6 +4,7 @@
 
 mod body;
 mod columns;
+pub mod compare;
 pub mod debug_overlay;
 pub mod grid;
 mod home;
@@ -20,7 +21,9 @@ use crate::theme;
 
 pub use body::{CANCEL_LABEL, RELOAD_LABEL};
 pub use columns::{COLUMNS_HEADING, FIND_COLUMN, PIN_HERE, SHOW_ALL as SHOW_ALL_IN_PANEL, UNPIN};
-pub use home::{EMPTY_HINT, HOME_HEADING, OPEN_LABEL, READ_ONLY_NOTE, RECENT_HEADING};
+pub use home::{
+    CHOOSE_TWO, COMPARE_SLOT, EMPTY_HINT, HOME_HEADING, OPEN_LABEL, READ_ONLY_NOTE, RECENT_HEADING,
+};
 pub use status::{
     DELIMITER_LABEL, ENCODING_LABEL, HEADER_LABEL, MIXED_CURRENCIES, SKIPPED_LABEL, SUM_LABEL,
     TOTALS_CANCEL,
@@ -83,7 +86,9 @@ pub fn draw(ui: &mut egui::Ui, app: &mut RowrayApp, actions: &mut Vec<Action>) {
     egui::CentralPanel::default()
         .frame(egui::Frame::new().fill(t.bg).inner_margin(margin))
         .show(ui, |ui| {
-            if app.active.is_some() {
+            if app.active_compare().is_some() {
+                compare::draw(ui, app, actions);
+            } else if app.active.is_some() {
                 body::draw(ui, app, actions);
             } else {
                 home::draw(ui, app, actions);

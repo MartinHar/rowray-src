@@ -1,6 +1,7 @@
 //! Rowray desktop app (egui): the window around the data.
 
 mod app;
+pub mod compare;
 pub mod dialog;
 pub mod fonts;
 pub mod grid;

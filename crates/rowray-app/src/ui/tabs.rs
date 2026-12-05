@@ -40,13 +40,35 @@ pub(super) fn draw(ui: &mut egui::Ui, app: &RowrayApp, actions: &mut Vec<Action>
                 app.active == Some(file.id),
                 &file.name,
                 Some(&file.path.display().to_string()),
-                Some((busy, color)),
+                Some((kit::Icon::File, busy, color)),
             );
             if open {
                 actions.push(Action::Select(file.id));
             }
             if close {
                 actions.push(Action::Close(file.id));
+            }
+        }
+        for doc in &app.compares {
+            let busy = doc.running().is_some()
+                || [&doc.a, &doc.b]
+                    .into_iter()
+                    .flatten()
+                    .any(|f| f.state.is_busy());
+            let name = doc.name();
+            let (open, close) = tab(
+                ui,
+                &t,
+                app.active == Some(doc.id),
+                &name,
+                Some(&format!("Comparison of {name}")),
+                Some((kit::Icon::Compare, busy, None)),
+            );
+            if open {
+                actions.push(Action::Select(doc.id));
+            }
+            if close {
+                actions.push(Action::Close(doc.id));
             }
         }
         ui.add_space(4.0);
@@ -67,14 +89,15 @@ pub(super) fn draw(ui: &mut egui::Ui, app: &RowrayApp, actions: &mut Vec<Action>
     });
 }
 
-/// One tab; returns (clicked, close clicked). `file` is (busy, name colour) for file tabs.
+/// One tab; returns (clicked, close clicked). `file` is (icon, busy, name colour) for file and
+/// comparison tabs.
 fn tab(
     ui: &mut egui::Ui,
     t: &theme::Tokens,
     active: bool,
     name: &str,
     tip: Option<&str>,
-    file: Option<(bool, Option<egui::Color32>)>,
+    file: Option<(kit::Icon, bool, Option<egui::Color32>)>,
 ) -> (bool, bool) {
     let fill = if active {
         t.bg
@@ -102,12 +125,12 @@ fn tab(
             ui.set_max_width(TAB_MAX);
             ui.horizontal_centered(|ui| {
                 ui.spacing_mut().item_spacing.x = 6.0;
-                let (busy, color) = file.unwrap_or((false, None));
+                let (icon, busy, color) = file.unwrap_or((kit::Icon::File, false, None));
                 let text_color = color.unwrap_or(if active { t.text } else { t.muted });
                 if busy {
                     ui.add(egui::Spinner::new().size(12.0));
                 } else if file.is_some() {
-                    kit::icon(ui, kit::Icon::File, text_color);
+                    kit::icon(ui, icon, text_color);
                 }
                 let label = ui.add(
                     egui::Label::new(egui::RichText::new(name).size(12.5).color(text_color))
