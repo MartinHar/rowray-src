@@ -5,6 +5,7 @@
 
 pub mod cell;
 pub mod layout;
+pub mod out;
 pub mod search;
 pub mod selection;
 pub mod totals;
@@ -206,6 +207,8 @@ pub struct GridState {
     pub goto: Option<GoTo>,
     /// Toggles for the app (Show spaces, columns panel).
     pub requests: ShellRequests,
+    /// Copy and export.
+    pub out: out::OutState,
     /// What the last frame drew.
     pub stats: DrawStats,
     /// Test hook: record the drawn cells in [`drawn`](Self::drawn).

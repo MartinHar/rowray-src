@@ -24,6 +24,7 @@ pub(super) fn draw(ui: &mut egui::Ui, app: &mut RowrayApp, actions: &mut Vec<Act
         .active_file()
         .is_some_and(|f| app.settings.recent_files.contains(&f.path));
     let history = app.search_history.items();
+    let open_paths: Vec<std::path::PathBuf> = app.files.iter().map(|f| f.path.clone()).collect();
     let Some(file) = app.files.iter_mut().find(|f| f.id == id) else {
         return;
     };
@@ -67,6 +68,7 @@ pub(super) fn draw(ui: &mut egui::Ui, app: &mut RowrayApp, actions: &mut Vec<Act
         history,
         show_spaces,
         columns_panel,
+        open_paths: &open_paths,
     };
     grid::show(ui, grid, &view);
 }

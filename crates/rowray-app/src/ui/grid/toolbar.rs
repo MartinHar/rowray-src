@@ -1,13 +1,14 @@
 //! The file toolbar (Split Desk, step 09b): the view switch (only Data for now; Health,
 //! Group and Rules come with steps 14, 17 and 16), the search field, Filter and Sort with
-//! how many conditions and keys are in force; at the right Go to row, Show spaces and Cell
-//! details (Copy, Export and Compare join them in later steps). The columns panel is shown
-//! or hidden from Settings.
+//! how many conditions and keys are in force; at the right Go to row, Show spaces, Cell
+//! details, Copy and Export (Compare joins them in step 12). The columns panel is shown or
+//! hidden from Settings.
 
 use eframe::egui;
 
-use super::{View, filter, search, strip};
+use super::{View, export, filter, search, strip};
 use crate::grid::GridState;
+use crate::grid::out::Tab;
 use crate::theme;
 use crate::ui::kit;
 
@@ -33,7 +34,7 @@ pub(super) fn show(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
     };
     let t = theme::tokens(ui);
     let width_id = egui::Id::unique(("toolbar-right", view.file_id));
-    let need = kit::stored_width(ui, width_id, 260.0);
+    let need = kit::stored_width(ui, width_id, 420.0);
     let r = egui::Frame::new()
         .inner_margin(egui::Margin::symmetric(14, 9))
         .show(ui, |ui| {
@@ -115,6 +116,24 @@ fn left_buttons(ui: &mut egui::Ui, grid: &mut GridState) {
 fn right(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>, width_id: egui::Id) {
     let r = ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
         let start = ui.cursor().right();
+        let copy_keys = ui.ctx().format_shortcut(&egui::KeyboardShortcut::new(
+            egui::Modifiers::COMMAND,
+            egui::Key::C,
+        ));
+        if kit::button(ui, Some(kit::Icon::Export), export::EXPORT_BUTTON, None, false)
+            .on_hover_text("Export the rows shown (filter and sort applied) to a new CSV file")
+            .clicked()
+        {
+            grid.out.dialog = Some(Tab::Export);
+        }
+        if kit::button(ui, Some(kit::Icon::Copy), export::COPY_BUTTON, None, false)
+            .on_hover_text(format!(
+                "Copy the selection as TSV, CSV, JSON or Markdown ({copy_keys} copies it as TSV)"
+            ))
+            .clicked()
+        {
+            grid.out.dialog = Some(Tab::Copy);
+        }
         if kit::button(ui, None, strip::DETAILS_LABEL, None, grid.detail_open)
             .on_hover_text("Full value of the selected cell (Space)")
             .clicked()

@@ -5,6 +5,7 @@
 //! points, so 5 million rows scroll as precisely as fifty.
 
 mod detail;
+mod export;
 mod filter;
 mod fit;
 mod header;
@@ -31,6 +32,10 @@ use crate::grid::{ColumnLayout, DrawStats, GridState};
 use crate::theme;
 
 pub use detail::{DETAIL_EMPTY, DETAIL_MAX_BYTES};
+pub use export::{
+    CLOSE_NOTE, COPY_BUTTON, COPY_TAB, EVERY_COLUMN, EXPORT_BUTTON, EXPORT_GO, EXPORT_TAB,
+    OUT_TITLE, PROTECT, SHOWN_COLUMNS, STOP_OUT, WITH_HEADERS,
+};
 pub use filter::{
     ADD_CONDITION, APPLY_FILTER, CLEAR_VIEW, FILTER_LABEL, MATCH_ALL, MATCH_ANY, REMOVE_CONDITION,
     STOP_VIEW, view_summary,
@@ -89,6 +94,8 @@ pub struct View<'a> {
     pub show_spaces: bool,
     /// The columns panel is shown (for its toggle).
     pub columns_panel: bool,
+    /// Paths of every open file (an export never writes over one).
+    pub open_paths: &'a [std::path::PathBuf],
 }
 
 /// A visible column on screen.
@@ -129,9 +136,17 @@ pub fn show(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
             )
             .show(ui, |ui| detail::show(ui, grid, view));
     }
+    if grid.out.running().is_some() || grid.out.note.is_some() {
+        egui::Panel::bottom(egui::Id::unique(("out-note", view.file_id)))
+            .show_separator_line(false)
+            .frame(egui::Frame::new())
+            .show(ui, |ui| export::note(ui, grid));
+    }
     table(ui, grid, view);
     sync::totals(ui.ctx(), grid, view);
+    export::sync(ui.ctx(), grid, view);
     skipped::window(ui.ctx(), grid, view);
+    export::dialog(ui.ctx(), grid, view);
 }
 
 /// Geometry of one frame.

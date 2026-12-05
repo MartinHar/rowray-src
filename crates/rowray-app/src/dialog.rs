@@ -1,8 +1,8 @@
-//! The native Open dialog, without blocking rendering: the dialog is created on the UI
-//! thread (macOS needs that) and awaited on a worker, which sends the chosen paths back.
+//! The native Open and Save dialogs, without blocking rendering: a dialog is created on the
+//! UI thread (macOS needs that) and awaited on a worker, which sends the chosen paths back.
 
 use std::future::Future;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::pin::pin;
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
@@ -24,22 +24,11 @@ impl OpenDialog {
             .add_filter("CSV and text", &["csv", "tsv", "txt", "tab", "psv"])
             .add_filter("All files", &["*"])
             .pick_files();
-        let (tx, rx) = mpsc::channel();
-        let ctx = ctx.clone();
-        let spawned = std::thread::Builder::new()
-            .name("file-dialog".to_owned())
-            .spawn(move || {
-                let files = block_on(future).unwrap_or_default();
-                let _ = tx.send(files.into_iter().map(|f| f.path().to_path_buf()).collect());
-                ctx.request_repaint();
-            });
-        match spawned {
-            Ok(_) => Some(OpenDialog { rx }),
-            Err(e) => {
-                tracing::warn!("can't start the file dialog thread: {e}");
-                None
-            }
-        }
+        let rx = await_on_worker(ctx, async move {
+            let files = future.await.unwrap_or_default();
+            files.into_iter().map(|f| f.path().to_path_buf()).collect()
+        })?;
+        Some(OpenDialog { rx })
     }
 
     /// The chosen paths once the dialog closed (empty if cancelled); `None` while open.
@@ -48,6 +37,68 @@ impl OpenDialog {
             Ok(paths) => Some(paths),
             Err(TryRecvError::Empty) => None,
             Err(TryRecvError::Disconnected) => Some(Vec::new()),
+        }
+    }
+}
+
+/// A Save dialog that is open.
+pub struct SaveDialog {
+    rx: Receiver<Option<PathBuf>>,
+}
+
+impl SaveDialog {
+    /// Shows the dialog, starting in `folder` with `name` filled in. `None` if the worker
+    /// thread couldn't start.
+    pub fn show(
+        ctx: &egui::Context,
+        title: &str,
+        folder: Option<&Path>,
+        name: &str,
+    ) -> Option<Self> {
+        let mut dialog = rfd::AsyncFileDialog::new()
+            .set_title(title)
+            .set_file_name(name)
+            .add_filter("CSV", &["csv"]);
+        if let Some(folder) = folder {
+            dialog = dialog.set_directory(folder);
+        }
+        let future = dialog.save_file();
+        let rx = await_on_worker(
+            ctx,
+            async move { future.await.map(|f| f.path().to_path_buf()) },
+        )?;
+        Some(SaveDialog { rx })
+    }
+
+    /// `Some(Some(path))` once a path was chosen, `Some(None)` if cancelled; `None` while
+    /// the dialog is open.
+    pub fn poll(&self) -> Option<Option<PathBuf>> {
+        match self.rx.try_recv() {
+            Ok(path) => Some(path),
+            Err(TryRecvError::Empty) => None,
+            Err(TryRecvError::Disconnected) => Some(None),
+        }
+    }
+}
+
+/// Awaits `future` on a worker thread and sends its output back.
+fn await_on_worker<T: Send + 'static>(
+    ctx: &egui::Context,
+    future: impl Future<Output = T> + Send + 'static,
+) -> Option<Receiver<T>> {
+    let (tx, rx) = mpsc::channel();
+    let ctx = ctx.clone();
+    let spawned = std::thread::Builder::new()
+        .name("file-dialog".to_owned())
+        .spawn(move || {
+            let _ = tx.send(block_on(future));
+            ctx.request_repaint();
+        });
+    match spawned {
+        Ok(_) => Some(rx),
+        Err(e) => {
+            tracing::warn!("can't start the file dialog thread: {e}");
+            None
         }
     }
 }

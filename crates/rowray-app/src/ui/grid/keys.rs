@@ -4,9 +4,14 @@
 //! Cmd/Ctrl+Home / End (and Cmd+↑ / ↓ on macOS) to the first / last row; Space shows or
 //! hides the cell details; Cmd/Ctrl+G opens Go to row. With Shift the moves stretch the
 //! selection; Cmd/Ctrl+A selects everything; Esc selects only the cursor's cell.
+//! Cmd/Ctrl+C copies the selection as TSV (as spreadsheets do); Cmd/Ctrl+Shift+C copies it
+//! as a Markdown table with the column names (for Jira).
 
 use eframe::egui::{self, Key, Modifiers};
 
+use rowray_core::CopyFormat;
+
+use crate::grid::out::CopyAsk;
 use crate::grid::selection::{Kind, Mode};
 use crate::grid::{GoTo, GridState};
 
@@ -39,6 +44,10 @@ pub(super) fn keyboard(
     let mut goto = false;
     let mut all = false;
     let mut escape = false;
+    let mut copy = None;
+    if grid.out.dialog.is_some() {
+        return;
+    }
     ctx.input_mut(|i| {
         let page = i64::try_from(page).unwrap_or(1);
         let plain: [(Key, Move); 8] = [
@@ -78,7 +87,22 @@ pub(super) fn keyboard(
         goto = i.consume_key(Modifiers::COMMAND, Key::G);
         all = i.consume_key(Modifiers::COMMAND, Key::A);
         escape = i.consume_key(Modifiers::NONE, Key::Escape);
+        // Cmd/Ctrl+C reaches egui as a Copy event, not as a key.
+        if i.consume_key(Modifiers::COMMAND | Modifiers::SHIFT, Key::C) {
+            copy = Some(CopyAsk {
+                format: CopyFormat::Markdown,
+                headers: true,
+            });
+        } else if i.events.iter().any(|e| matches!(e, egui::Event::Copy)) {
+            copy = Some(CopyAsk {
+                format: CopyFormat::Tsv,
+                headers: false,
+            });
+        }
     });
+    if copy.is_some() {
+        grid.out.ask_copy = copy;
+    }
     if all {
         grid.selection.select_all();
     }

@@ -28,6 +28,8 @@ pub enum Icon {
     Down,
     Clock,
     List,
+    Copy,
+    Export,
 }
 
 /// Paints `icon` centred in `rect`.
@@ -87,6 +89,19 @@ pub fn paint_icon(painter: &egui::Painter, icon: Icon, rect: Rect, color: Color3
             for y in [-0.55, 0.0, 0.55] {
                 painter.line_segment([p(-0.75, y), p(0.75, y)], s);
             }
+        }
+        Icon::Copy => {
+            let back = egui::Rect::from_min_max(p(-0.85, -0.85), p(0.35, 0.35));
+            let front = egui::Rect::from_min_max(p(-0.35, -0.35), p(0.85, 0.85));
+            painter.rect_stroke(back, 1.5, s, egui::StrokeKind::Middle);
+            painter.rect_filled(front, 1.5, Color32::TRANSPARENT);
+            painter.rect_stroke(front, 1.5, s, egui::StrokeKind::Middle);
+        }
+        Icon::Export => {
+            painter.line_segment([p(0.0, 0.35), p(0.0, -0.85)], s);
+            chevron(painter, p(-0.4, -0.45), p(0.0, -0.85), p(0.4, -0.45), s);
+            let tray = vec![p(-0.75, 0.05), p(-0.75, 0.85), p(0.75, 0.85), p(0.75, 0.05)];
+            painter.add(egui::Shape::line(tray, s));
         }
         Icon::Clock => {
             painter.circle_stroke(c, r * 0.8, s);
@@ -180,6 +195,47 @@ pub fn button(
             p.rect_filled(tr, 4.0, if selected { t.bg } else { t.hover });
             p.galley(tr.center() - g.size() / 2.0, g, t.muted);
         }
+    }
+    r
+}
+
+/// Accent-filled button (the dialog's main action): an optional icon and the text. Its
+/// accessible name is `text`.
+pub fn primary(ui: &mut egui::Ui, icon: Option<Icon>, text: &str) -> Response {
+    let t = theme::tokens(ui);
+    let font = egui::TextStyle::Button.resolve(ui.style());
+    let galley = ui
+        .painter()
+        .layout_no_wrap(text.to_owned(), font, t.on_accent);
+    let mut w = 12.0 + galley.size().x + 12.0;
+    if icon.is_some() {
+        w += ICON + 6.0;
+    }
+    let (rect, r) = ui.allocate_exact_size(vec2(w, CONTROL_H), Sense::click());
+    let enabled = ui.is_enabled();
+    r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, text));
+    if ui.is_rect_visible(rect) {
+        let p = ui.painter();
+        let fill = if !enabled {
+            t.muted
+        } else if r.hovered() {
+            t.accent.gamma_multiply(0.9)
+        } else {
+            t.accent
+        };
+        p.rect_filled(rect, theme::ROUNDING, fill);
+        let mut x = rect.left() + 12.0;
+        if let Some(i) = icon {
+            let ir =
+                Rect::from_center_size(pos2(x + ICON / 2.0, rect.center().y), vec2(ICON, ICON));
+            paint_icon(p, i, ir, t.on_accent);
+            x += ICON + 6.0;
+        }
+        p.galley(
+            pos2(x, rect.center().y - galley.size().y / 2.0),
+            galley,
+            t.on_accent,
+        );
     }
     r
 }

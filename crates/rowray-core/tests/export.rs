@@ -539,3 +539,84 @@ proptest! {
         }
     }
 }
+
+/// Export of the 1 GB reference file. Run with
+/// `cargo test --release -p rowray-core --test export -- --ignored --nocapture`.
+#[test]
+#[ignore = "needs fixtures-data/transactions_1g.csv"]
+fn reference_file_export() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures-data");
+    let path = root.join("transactions_1g.csv");
+    let dir = TempDir::new("ref");
+    let (s, i) = open(&path, &dir.0);
+    let rows = i.row_count();
+    let reversed: Vec<u32> = (0..rows as u32).rev().collect();
+    for (what, view) in [
+        ("all rows", None),
+        ("reversed view", Some(reversed.as_slice())),
+    ] {
+        let target = dir.0.join("out.csv");
+        let t0 = std::time::Instant::now();
+        let stats = export_to_file(
+            &target,
+            &[s.path()],
+            &s,
+            &i,
+            view,
+            &ExportOptions::like(&s),
+            &CancelToken::new(),
+            &Progress::default(),
+        )
+        .unwrap();
+        let took = t0.elapsed();
+        let size = fs::metadata(&target).unwrap().len();
+        eprintln!(
+            "export {what}: {:.2} s, {} rows, {size} bytes",
+            took.as_secs_f64(),
+            stats.rows
+        );
+        assert_eq!(stats.rows, rows);
+        if view.is_none() {
+            // Every value as stored: the export has the source's bytes.
+            assert_eq!(size, s.file_len());
+        }
+        fs::remove_file(&target).unwrap();
+    }
+}
+
+/// Copying whole columns of the 1 GB reference file (the 50 MB guard). Run with
+/// `cargo test --release -p rowray-core --test export -- --ignored --nocapture`.
+#[test]
+#[ignore = "needs fixtures-data/transactions_1g.csv"]
+fn reference_file_copy_columns() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures-data");
+    let dir = TempDir::new("refcopy");
+    let (s, i) = open(&root.join("transactions_1g.csv"), &dir.0);
+    let names: Vec<String> = (0..20).map(|k| format!("c{k}")).collect();
+    let order: Vec<usize> = (0..20).collect();
+    let rows = i.row_count();
+    for (what, fields) in [("amount", vec![9]), ("id + amount", vec![0, 9])] {
+        let opts = CopyOptions {
+            format: CopyFormat::Tsv,
+            headers: false,
+            order: &order,
+            names: &names,
+            limit: COPY_LIMIT,
+        };
+        let t0 = std::time::Instant::now();
+        let r = copy_text(
+            &s,
+            &i,
+            None,
+            &[block(0..rows, &fields)],
+            &opts,
+            &CancelToken::new(),
+            &Progress::default(),
+        );
+        let took = t0.elapsed().as_secs_f64();
+        match r {
+            Ok(c) => eprintln!("copy {what}: {took:.2} s, {} bytes", c.text.len()),
+            Err(e) => eprintln!("copy {what}: {took:.2} s, {e}"),
+        }
+    }
+}
