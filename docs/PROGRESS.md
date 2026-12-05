@@ -8,10 +8,10 @@
 ## Current status
 | Field | Value |
 |---|---|
-| **Current step** | 09 — Sort & filter (08 waits for Martin's hand test) |
-| **Status** | 🟦 In progress |
-| **Current sub-task** | Core: row view (filter + sort) engine |
-| **Next action** | Claude: build step 09. Martin: step 08 hand test (see "Manual tests for Martin") |
+| **Current step** | 09 — Sort & filter (08 also waits for Martin's hand test) |
+| **Status** | 🧪 Waiting for Martin's test |
+| **Current sub-task** | Martin tests steps 08 and 09 by hand |
+| **Next action** | Martin: run "Manual tests for Martin" (steps 08 and 09) and report |
 | **Last updated** | 2026-12-05 |
 | **Latest version** | none |
 | **CI on `main`** | ✅ green 2026-12-03 (run 47149808346); manual-only from now on (DECISIONS 005) |
@@ -51,6 +51,27 @@ full row count; the search bar works only after that.
 
 Report "all good", or the step number and what you saw.
 
+### Step 09 — Sort & filter (waiting)
+Start Rowray as above and wait for the full row count. Columns used: `symbol`, `amount`,
+`settle_time`, `id` (the first column).
+
+| # | Do this | Expected result |
+|---|---|---|
+| 1 | Right-click the **symbol** header → **Filter by this column…** | A filter bar opens under the strip with one condition: `symbol` · `contains` · an empty field with the cursor in it. |
+| 2 | Change `contains` to **equals**, type `AAPL`, press Enter. | In under a second the strip shows **Showing 231 503 of 5 111 750 rows**. Every `symbol` cell is `AAPL`. The row numbers on the left jump (they are the file's: the first is **14**, `id` 100014). |
+| 3 | Right-click the **amount** header → **Sort descending**. | The strip adds **· sorted by amount (largest first)**; the `amount` header shows **↓**. Top row: `amount` **99998.24**, `id` **1850934**, row number **1 750 934**. |
+| 4 | Click the **amount** header (selects the whole column). | Status bar: **Sum 1 492 076 248.97**, Count **231 503**, Numeric **231 503**, Max **99 998.24**, Min **-99 995.05**, nothing skipped. |
+| 5 | Press Cmd+↓ (last row). | Last row: `amount` **-99995.05**, `id` **408113**. |
+| 6 | Search (Cmd+F) for `MSFT`, Enter. Then for `AAPL`, Enter. | `MSFT`: **No matches** (only the rows shown are searched). `AAPL`: **231 503 matching cells** (one per row shown); F3 steps through the rows shown in their sorted order. |
+| 7 | Click **Go to row…**, type `1`, Enter. Then replace it with `14`, Enter. | `1`: **Row 1 doesn't pass the filter.** `14`: the cursor goes to the row numbered 14 (`id` 100014). |
+| 8 | Right-click **settle_time** → **Sort ascending**. | Strip: **sorted by settle_time (oldest first)**; times go up from the top. |
+| 9 | Right-click **amount** → **Then by this, descending**. | The headers show **↑1** on `settle_time` and **↓2** on `amount`. |
+| 10 | In the filter bar click **Add condition**, set it to `amount` · `number ≥` · `abc`, press Enter. | A red line under it: **Type a number for "number ≥" (dot decimal (1,234.56) in this column).** The rows shown don't change. Then click **Remove** on that condition and **Apply filter**: the red line goes away, still 231 503 rows. |
+| 11 | Click **Clear filter and sort** (in the strip). | **5 111 750** rows in file order again (top row `id` 100001); no arrows in the headers; the filter bar is empty. |
+| 12 | Right-click **amount** → **Sort ascending**, and click **Stop sorting** in the strip while it runs (about half a second, so you may miss it; then skip this row). | It stops and says **Stopped: the rows shown are the previous ones.** |
+
+Report "all good", or the step and row number and what you saw.
+
 ## Phase overview
 | # | Step | Phase | Status | Started | Finished | Commit / Martin tested |
 |---|---|---|---|---|---|---|
@@ -62,7 +83,7 @@ Report "all good", or the step number and what you saw.
 | 06 | Grid view | V1 | ✅ | 2026-12-04 | 2026-12-04 | `de6d0d2` / Martin ✓ 2026-12-04 |
 | 07 | Selection & status bar totals | V1 | ✅ | 2026-12-04 | 2026-12-04 | `cda54e1` / Martin ✓ 2026-12-04 |
 | 08 | Search | V1 | 🧪 | 2026-12-04 | | `d2def1a` / waiting |
-| 09 | Sort & filter | V1 | 🟦 | 2026-12-05 | | |
+| 09 | Sort & filter | V1 | 🧪 | 2026-12-05 | | see session log / waiting |
 | 10 | Copy & export | V1 | ⬜ | | | |
 | 11 | Compare engine | V1 | ⬜ | | | |
 | 12 | Compare view | V1 | ⬜ | | | |
@@ -271,25 +292,34 @@ Report "all good", or the step number and what you saw.
 **Known limitations:** Only the first 1 000 000 matching cells can be stepped through, listed and highlighted (all are counted; the bar says so). Highlights are whole cells, not the matched characters (the results list marks the characters). A match past the first 256 KiB of a very long row is found and counted but that part of the row isn't drawn. Next / previous follow column numbers, not the order of moved columns. The column choice and options are per file and not saved.
 
 ### Step 09 — Sort & filter
-**Status:** 🟦 · **Started:** 2026-12-05
+**Status:** 🧪 · **Started:** 2026-12-05
 **Plan**
-- [ ] Core `view`: a row view is a `Vec<u32>` of data rows (architecture §4); the file is never reordered. Built on a worker from a filter and a sort, all cores, progress and cancel per chunk
-- [ ] Core `filter`: conditions on a column — contains, doesn't contain, equals, regex, is empty, isn't empty, number ≥, number ≤, number between — with Match case; all (AND) or any (OR). Numbers read with `rowray-core::number` (the column's format). Cells that aren't numbers in a number condition, and fields broken rows lack, are counted and shown
-- [ ] Core `sort`: one or more columns, each ascending or descending, compared as text, number or ISO date (Auto picks from the first rows). Keys taken once per row (decimals, never floats), then a stable parallel sort. Within a number or date sort, cells that aren't one come after those that are, by text; empty cells always last. Counted and shown
-- [ ] Core `totals` and `search` take an optional row view: they work on view positions (what the grid shows), in view order
-- [ ] App: the grid shows view positions; the row-number column shows the file's row number; Go to row takes a file row number (says so when the filter hides it); broken-row marks and "Next broken row" follow the view
-- [ ] App: header menu — Sort ascending / descending, Then by ascending / descending, Sort as (Auto / Text / Number / Date), Clear sort, Filter this column…; sort arrows and order in the header
-- [ ] App: filter bar — conditions (column, operator, value, remove), All / Any, Match case, Apply; "Showing N of M rows"; one "Clear filter and sort" button; progress and Stop while the view is built
-- [ ] Totals and search follow the view (search runs again when the view changes); selection and cursor reset when the view changes
-- [ ] Tests: unit tests (each operator, AND/OR, number rules, ISO dates, sort order of mixed cells, stability); proptest against a slow reference (`csv` crate + plain `Vec` sort / filter); totals and search through a view; UI tests (header sort, filter bar, clear, totals of a filtered column, search in a view); ignored 1 GB timing test; bench `sort`
+- [x] Core `view`: a row view is a `Vec<u32>` of data rows (architecture §4); the file is never reordered. Built on a worker from a filter and a sort, all cores, progress and cancel per chunk
+- [x] Core `filter`: conditions on a column — contains, doesn't contain, equals, regex, is empty, isn't empty, number ≥, number ≤, number between — with Match case; all (AND) or any (OR). Numbers read with `rowray-core::number` (the column's format). Cells that aren't numbers in a number condition, and fields broken rows lack, are counted and shown
+- [x] Core `sort`: one or more columns, each ascending or descending, compared as text, number or ISO date (Auto picks from the first rows). Keys taken once per row (decimals, never floats), then a stable parallel sort. Within a number or date sort, cells that aren't one come after those that are, by text; empty cells always last. Counted and shown
+- [x] Core `totals` and `search` take an optional row view: they work on view positions (what the grid shows), in view order
+- [x] App: the grid shows view positions; the row-number column shows the file's row number; Go to row takes a file row number (says so when the filter hides it); broken-row marks and "Next broken row" follow the view
+- [x] App: header menu — Sort ascending / descending, Then by ascending / descending, Sort as (Auto / Text / Number / Date), Clear sort, Filter this column…; sort arrows and order in the header
+- [x] App: filter bar — conditions (column, operator, value, remove), All / Any, Match case, Apply; "Showing N of M rows"; one "Clear filter and sort" button; progress and Stop while the view is built
+- [x] Totals and search follow the view (search runs again when the view changes); selection and cursor reset when the view changes
+- [x] Tests: unit tests (each operator, AND/OR, number rules, ISO dates, sort order of mixed cells, stability); proptest against a slow reference (`csv` crate + plain `Vec` sort / filter); totals and search through a view; UI tests (header sort, filter bar, clear, totals of a filtered column, search in a view); ignored 1 GB timing test; bench `sort`
 **Acceptance criteria** (copied from the step file)
-- [ ] Single-column sort of the reference file < 5 s, cancellable.
-- [ ] Sort is stable and decimal-correct.
+- [x] Single-column sort of the reference file < 5 s, cancellable. (1 GB, release: amount 0.57 s, symbol 0.28 s, settle_time 0.50 s; in the app 0.61–0.67 s with frames ≤ 4 ms. Cancel checked between 16 384-row units: core test with a cancelled token; the app's Stop keeps the previous rows — not covered by a UI test, the 1 GB sort is too quick to stop reliably in one)
+- [x] Sort is stable and decimal-correct. (proptest vs a `csv`-crate + `Vec::sort_by` reference, 256 cases with mixed numbers, `10`/`10.0`, text, ISO dates with offsets, empty and missing fields, 0–2 keys; fixture: amounts ordered, equal amounts in file order; UI: `10.50` and `10.5` keep file order)
 **Martin tests by hand**
-- [ ] Filter one symbol, sort by amount, select the column and check the sum.
+- [ ] Filter one symbol, sort by amount, select the column and check the sum. (exact steps and values in "Manual tests for Martin")
+**Quality gates (last run):** 2026-12-05 · fmt ✓ · clippy ✓ · tests (core 67 unit + 3 view + earlier, app 28 unit + 3 view + earlier UI tests; ignored 1 GB tests run separately and pass) ✓ · deny ✓ · bench `--quick`: index / number / totals / search within noise of step 08 (search/regex checked by alternating builds under load, see PERF.md); new `view` baseline
+**Known limitations:** Filter and sort aren't saved across restarts. Text sorts by code point after ASCII case folding (no locale collation: `é` after `z`). Go to row in a sorted view scans the view (≈ 2–5 ms). A sort's final merge can't be stopped half-way (≈ 0.3 s on 1 GB). Header arrows are drawn in the monospace font (the proportional font has none).
 
 ## Session log
 <!-- Newest first -->
+### 2026-12-05 · Step 09 (implementation)
+**Done:** core `view` (`date` ISO reader, `filter`, `sort`, `build_view`); search and totals take an optional row view; app `grid::view` (state, worker, Stop), grid rows as view positions with the file's row numbers, header sort menu and arrows, filter bar, strip summary and notes, Go to row through the view, totals and search following the view. No new dependencies. DECISIONS 017.
+**Tests:** all four gates pass. proptest vs a slow reference; fixture checks (filtered totals, decimal order with ties, search in a view, dates in UTC); cancel; 3 UI tests; 1 GB: sorts 0.28–0.97 s, filters 0.18–0.22 s, in the app 0.6 s with frames ≤ 4 ms. Found while testing: the proportional font has no ↑ ↓ (arrows drawn in monospace, words in the strip); the filter bar's drop-downs had no accessible names (the harness check caught it; hover texts added). Expected values for Martin's test computed from the 1 GB file with a separate Python script.
+**Commits:** `b400627` feat (core), plus the app feat and this docs commit.
+**Next:** Martin hand-tests steps 08 and 09; then step 10 (copy & export).
+### 2026-12-05 · Step 08 (hand test list)
+**Done:** "Manual tests for Martin" section with exact steps and expected values (`d6cc14c`).
 ### 2026-12-05 · Step 08 (search history)
 **Martin:** step 08 not hand-tested yet. History question answered: keep only while Rowray runs.
 **Done:** search history moved out of `Settings` into an in-memory `search_history` module on the app; never written to disk. A `search_history` left in `settings.json` by the first build is dropped and the file rewritten at start. DECISIONS 016 and CHANGELOG updated.

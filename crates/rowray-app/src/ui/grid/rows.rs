@@ -4,6 +4,7 @@
 
 use eframe::egui::{self, Align2, FontId, Rect, pos2, vec2};
 use rowray_core::Record;
+use rowray_core::view::RowView;
 
 use super::{Col, Geometry, PAD, ROW_HEIGHT, TOOLTIP_BYTES, View};
 use crate::grid::cell::{detail_text, grid_text};
@@ -29,6 +30,8 @@ pub(super) struct Paint<'a, 'u> {
     pub(super) view: &'a View<'a>,
     pub(super) selection: &'a Selection,
     pub(super) search: &'a SearchState,
+    /// The sort and filter view (`None`: grid rows are data rows).
+    pub(super) row_view: Option<&'a RowView>,
 }
 
 impl Paint<'_, '_> {
@@ -54,10 +57,14 @@ impl Paint<'_, '_> {
         let index = self.view.index;
         for (k, rec) in rows.iter().enumerate() {
             let row = first + k as u64;
+            // The data row: for broken-row marks, the row number and long rows.
+            let file_row = self
+                .row_view
+                .map_or(row, |v| v.row(row).unwrap_or(u64::MAX));
             let top = g.body.top() + k as f32 * ROW_HEIGHT - offset;
             let row_rect =
                 Rect::from_min_size(pos2(g.body.left(), top), vec2(g.body.width(), ROW_HEIGHT));
-            let broken = broken_row(index, row);
+            let broken = broken_row(index, file_row);
             if broken.is_some() {
                 painter.rect_filled(row_rect, 0.0, t.warn_bg);
             } else if row % 2 == 1 {
@@ -80,7 +87,7 @@ impl Paint<'_, '_> {
             painter.text(
                 pos2(num_rect.right() - PAD, num_rect.center().y),
                 Align2::RIGHT_CENTER,
-                format_count(row + 1),
+                format_count(file_row.saturating_add(1)),
                 self.font.clone(),
                 if broken.is_some() { t.warn } else { t.muted },
             );
@@ -95,7 +102,7 @@ impl Paint<'_, '_> {
                     index.expected_fields()
                 ));
             }
-            let cut_row = row_is_cut(index, row);
+            let cut_row = row_is_cut(index, file_row);
             for c in cols {
                 let clip = if c.frozen { frozen_clip } else { scroll_clip };
                 let cell_rect = Rect::from_min_size(pos2(c.x, top), vec2(c.w, ROW_HEIGHT));

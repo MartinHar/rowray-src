@@ -8,6 +8,7 @@ pub mod layout;
 pub mod search;
 pub mod selection;
 pub mod totals;
+pub mod view;
 
 use std::sync::Arc;
 
@@ -17,6 +18,7 @@ pub use layout::ColumnLayout;
 pub use search::SearchState;
 pub use selection::Selection;
 pub use totals::{TotalsJob, TotalsStatus};
+pub use view::ViewState;
 
 /// Bytes of one row parsed for the grid. A longer row (one huge cell, or an unclosed
 /// quote that runs to the end of the file) shows its first part; the cells past it show
@@ -170,6 +172,8 @@ pub struct GridState {
     pub detail_open: bool,
     /// Search: the text, options and results.
     pub search: SearchState,
+    /// Sort and filter: which rows are shown, in what order.
+    pub view: ViewState,
     /// The Go to row field, while shown.
     pub goto: Option<GoTo>,
     /// What the last frame drew.
@@ -195,7 +199,7 @@ impl GridState {
         self.formats.resize(columns.len(), None);
         self.columns = Some(Arc::new(columns));
         self.columns_of = of;
-        let total = index.row_count();
+        let total = self.view.len(index);
         if let Some((r, _)) = &mut self.cursor
             && *r >= total
         {
@@ -203,13 +207,35 @@ impl GridState {
         }
     }
 
+    /// Rows shown (all data rows, or those of the sort and filter view).
+    pub fn row_total(&self, index: &RowIndex) -> u64 {
+        self.view.len(index)
+    }
+
+    /// The data row shown at grid row `pos` (see [`ViewState::file_row`]).
+    pub fn file_row(&self, pos: u64) -> u64 {
+        self.view.file_row(pos)
+    }
+
+    /// The rows shown changed (a new sort or filter): back to the top, nothing selected.
+    /// The search runs again on the new rows (the caller asks for it).
+    pub fn rows_changed(&mut self) {
+        self.scroll = 0.0;
+        self.cursor = None;
+        self.scroll_to = None;
+        self.selection.clear();
+        self.selecting = false;
+        self.skipped_open = false;
+        self.totals.clear();
+    }
+
     /// The columns, once [`sync`](Self::sync) ran.
     pub fn columns(&self) -> Option<&Arc<Columns>> {
         self.columns.as_ref()
     }
 
-    /// Parses data rows `first..first + count` (fewer at the end of the file). The
-    /// records are reused from frame to frame. Rows longer than [`MAX_ROW_BYTES`] are
+    /// Parses grid rows `first..first + count` (fewer at the end), through the sort and
+    /// filter view if there is one. The records are reused from frame to frame. Rows longer than [`MAX_ROW_BYTES`] are
     /// parsed up to that length (see [`row_is_cut`]).
     pub fn read_rows(
         &mut self,
@@ -221,22 +247,23 @@ impl GridState {
         let parser = self
             .parser
             .get_or_insert_with(|| FieldParser::new(source.dialect().delimiter));
-        let end = first.saturating_add(count).min(index.row_count());
+        let end = first.saturating_add(count).min(self.view.len(index));
         let n = usize::try_from(end.saturating_sub(first)).unwrap_or(0);
         if self.records.len() < n {
             self.records.resize_with(n, Record::default);
         }
         let bytes = source.bytes();
         for (k, record) in self.records.iter_mut().take(n).enumerate() {
-            let range = index.row_range(first + k as u64).unwrap_or(0..0);
+            let row = self.view.file_row(first + k as u64);
+            let range = index.row_range(row).unwrap_or(0..0);
             let raw = bytes.get(range).unwrap_or(&[]);
             parser.parse(&raw[..raw.len().min(MAX_ROW_BYTES)], record);
         }
         &self.records[..n]
     }
 
-    /// The text of one cell, for the detail pane (bytes as stored, the row cut as in the
-    /// grid). `None` past the end of the row.
+    /// The text of one cell at grid row `row`, for the detail pane (bytes as stored, the
+    /// row cut as in the grid). `None` past the end of the row.
     pub fn cell_bytes(
         &mut self,
         source: &CsvSource,

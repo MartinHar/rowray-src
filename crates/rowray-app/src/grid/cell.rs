@@ -213,5 +213,19 @@ mod tests {
             );
         }
         assert!(has_marks("a↵b") && !has_marks("plain"));
+        // The header's sort arrows and the filter's "number ≥ / ≤".
+        // The header's sort arrows (drawn in monospace: the proportional font lacks them)
+        // and the filter's "number ≥ / ≤" (proportional).
+        for (c, font) in [
+            ('↑', FontId::monospace(13.0)),
+            ('↓', FontId::monospace(13.0)),
+            ('≥', FontId::proportional(13.0)),
+            ('≤', FontId::proportional(13.0)),
+        ] {
+            assert!(
+                ctx.fonts_mut(|f| f.has_glyph(&font, c)),
+                "no glyph for {c:?}"
+            );
+        }
     }
 }

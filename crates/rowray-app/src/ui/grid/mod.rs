@@ -5,11 +5,13 @@
 //! points, so 5 million rows scroll as precisely as fifty.
 
 mod detail;
+mod filter;
 mod header;
 mod keys;
 mod results;
 mod rows;
 mod search;
+mod sync;
 
 use rows::Paint;
 mod scrollbar;
@@ -28,9 +30,14 @@ use crate::theme;
 use crate::ui::format_count;
 
 pub use detail::{DETAIL_EMPTY, DETAIL_MAX_BYTES};
+pub use filter::{
+    ADD_CONDITION, APPLY_FILTER, CLEAR_VIEW, FILTER_LABEL, MATCH_ALL, MATCH_ANY, REMOVE_CONDITION,
+    STOP_VIEW, view_summary,
+};
 pub use header::{
-    AUTO_FIT, AUTO_FIT_ALL, FORMAT_AUTO, FORMAT_COMMA, FORMAT_DOT, FREEZE, HIDE, SHOW_ALL,
-    SHOW_HIDDEN, UNFREEZE,
+    AUTO_FIT, AUTO_FIT_ALL, CLEAR_SORT, FILTER_COLUMN, FORMAT_AUTO, FORMAT_COMMA, FORMAT_DOT,
+    FREEZE, HIDE, REMOVE_SORT, SHOW_ALL, SHOW_HIDDEN, SORT_AS, SORT_ASC, SORT_DESC, THEN_ASC,
+    THEN_DESC, UNFREEZE,
 };
 pub use results::RESULTS_LIST;
 pub use search::{
@@ -88,8 +95,10 @@ struct Col {
 /// Draws the grid of `view` into the rest of `ui`.
 pub fn show(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
     grid.sync(view.source, view.index);
+    sync::view(ui.ctx(), grid, view);
     search::bar(ui, grid, view);
     strip::show(ui, grid, view);
+    filter::bar(ui, grid, view);
     results::panel(ui, grid, view);
     if grid.detail_open {
         let t = theme::tokens(ui);
@@ -105,28 +114,8 @@ pub fn show(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
             .show(ui, |ui| detail::show(ui, grid, view));
     }
     table(ui, grid, view);
-    update_totals(ui.ctx(), grid, view);
+    sync::totals(ui.ctx(), grid, view);
     skipped::window(ui.ctx(), grid, view);
-}
-
-/// Brings the totals of the selection up to date (from two selected cells on).
-fn update_totals(ctx: &egui::Context, grid: &mut GridState, view: &View<'_>) {
-    let total = view.index.row_count();
-    let several = grid
-        .selection
-        .has_several_cells(total, grid.layout.visible().len());
-    if !several {
-        grid.totals.clear();
-        grid.skipped_open = false;
-        return;
-    }
-    let Some((source, index)) = view.shared else {
-        grid.totals.wait();
-        return;
-    };
-    let blocks = grid.selection.blocks(grid.layout.visible(), total);
-    grid.totals
-        .update(ctx, source, index, blocks, &grid.formats);
 }
 
 /// Geometry of one frame.
@@ -188,8 +177,9 @@ fn table(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
     let char_w = ui.fonts_mut(|f| f.glyph_width(&font, '0')).max(1.0);
     let (rect, response) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
     response.widget_info(|| egui::WidgetInfo::labeled(Role::Table, true, GRID_LABEL));
-    let total = view.index.row_count();
-    let g = geometry(rect, &grid.layout, total, char_w);
+    let total = grid.row_total(view.index);
+    // Row numbers are the file's, so the column fits the file's largest.
+    let g = geometry(rect, &grid.layout, view.index.row_count(), char_w);
     let n_visible = grid.layout.visible().len();
 
     let ctx = ui.ctx().clone();
@@ -257,9 +247,11 @@ fn table(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
 
     // Out of the grid while its rows are borrowed; put back below.
     let search = std::mem::take(&mut grid.search);
+    let row_view = grid.view.current().cloned();
     let rows = grid.read_rows(view.source, view.index, first, count);
     let paint = Paint {
         search: &search,
+        row_view: row_view.as_deref(),
         ui,
         t: &t,
         font: &font,
@@ -319,6 +311,8 @@ fn table(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
         view,
         selection: &selection,
         formats: &grid.formats,
+        sort: grid.view.sort(),
+        can_sort: view.shared.is_some(),
     };
     let action = header.show(ui);
     if let Some(action) = action {

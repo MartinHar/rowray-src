@@ -44,6 +44,8 @@ pub(super) fn window(ctx: &egui::Context, grid: &mut GridState, view: &View<'_>)
                 .auto_shrink([false, false])
                 .show_rows(ui, row_h, t.skipped_cells.len(), |ui, range| {
                     for cell in &t.skipped_cells[range] {
+                        // Cells are grid rows; the file's row number is shown.
+                        let file_row = grid.file_row(cell.row);
                         let value = grid
                             .cell_bytes(view.source, view.index, cell.row, cell.field)
                             .map(|v| grid_text(&v, VALUE_CHARS).text);
@@ -55,7 +57,10 @@ pub(super) fn window(ctx: &egui::Context, grid: &mut GridState, view: &View<'_>)
                         ui.horizontal(|ui| {
                             let b = ui.add_enabled(
                                 pos.is_some(),
-                                egui::Button::new(format!("Row {}", format_count(cell.row + 1))),
+                                egui::Button::new(format!(
+                                    "Row {}",
+                                    format_count(file_row.saturating_add(1))
+                                )),
                             );
                             let b = b.on_disabled_hover_text("The column is hidden");
                             if b.clicked() {

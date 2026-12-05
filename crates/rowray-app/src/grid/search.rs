@@ -9,6 +9,7 @@ use std::time::Duration;
 use eframe::egui;
 use rowray_core::search::{Haystack, MAX_KEPT, SearchBatch, SearchSummary, search};
 use rowray_core::stats::CellRef;
+use rowray_core::view::RowView;
 use rowray_core::{
     CancelToken, CsvSource, Error, Matcher, Progress, RowIndex, SearchMode, SearchQuery,
 };
@@ -106,6 +107,9 @@ pub struct SearchState {
     pub note: Option<String>,
     /// A search waits for the full index.
     pub pending: bool,
+    /// The sort and filter view searched (`None`: every row in file order). Results are
+    /// positions in it; the grid sets it and searches again when it changes.
+    pub rows: Option<Arc<RowView>>,
     /// Text to add to the history (taken by the app).
     pub history_add: Option<String>,
     /// The user asked to clear the history (taken by the app).
@@ -234,11 +238,13 @@ impl SearchState {
         let progress = Arc::new(Progress::default());
         let (tx, rx) = mpsc::channel();
         let (source, index) = (Arc::clone(source), Arc::clone(index));
+        let rows = self.rows.clone();
         let (c, p, ctx2) = (cancel.clone(), Arc::clone(&progress), ctx.clone());
         let spawned = std::thread::Builder::new()
             .name("rowray-search".into())
             .spawn(move || {
-                let hay = Haystack::of(&source, &index);
+                let hay =
+                    Haystack::of(&source, &index).with_rows(rows.as_deref().map(RowView::rows));
                 let r = search(&hay, &matcher, MAX_KEPT, &c, &p, |b| {
                     // The receiver may be gone (a newer search); nothing to do then.
                     let _ = tx.send(Msg::Batch(b));

@@ -7,7 +7,8 @@ use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::time::Duration;
 
 use eframe::egui;
-use rowray_core::stats::{SAMPLE_ROWS, bytes_covered, segments};
+use rowray_core::stats::{SAMPLE_ROWS, Segment, bytes_covered, segments};
+use rowray_core::view::RowView;
 use rowray_core::{
     CancelToken, CellBlock, CsvSource, Error, NumberFormat, Progress, RowIndex, Totals,
     compute_totals,
@@ -40,6 +41,8 @@ struct Key {
     blocks: Vec<CellBlock>,
     formats: Vec<Option<NumberFormat>>,
     rows: u64,
+    /// The sort and filter view's generation (its rows are the blocks' rows).
+    view: u64,
 }
 
 struct Running {
@@ -115,7 +118,10 @@ impl TotalsJob {
         }
     }
 
-    /// Brings the totals up to date with `blocks` and `formats` (indexed by field).
+    /// Brings the totals up to date with `blocks` and `formats` (indexed by field). With a
+    /// sort and filter `view` (of generation `generation`), the blocks' rows are positions
+    /// in it.
+    #[allow(clippy::too_many_arguments)]
     pub fn update(
         &mut self,
         ctx: &egui::Context,
@@ -123,11 +129,14 @@ impl TotalsJob {
         index: &Arc<RowIndex>,
         blocks: Vec<CellBlock>,
         formats: &[Option<NumberFormat>],
+        view: Option<&Arc<RowView>>,
+        generation: u64,
     ) {
         let key = Key {
             blocks,
             formats: formats.to_vec(),
-            rows: index.row_count(),
+            rows: view.map_or(index.row_count(), |v| v.len()),
+            view: generation,
         };
         if self.key.as_ref() == Some(&key) {
             self.poll(ctx);
@@ -141,20 +150,24 @@ impl TotalsJob {
         let sample = index
             .row_range(index.row_count().min(SAMPLE_ROWS).saturating_sub(1))
             .map_or(0, |r| r.end as u64);
-        if bytes_covered(index, &segs).saturating_add(sample) <= INLINE_BYTES {
+        let covered = match view {
+            Some(_) => scattered_bytes(source, index, &segs),
+            None => bytes_covered(index, &segs),
+        };
+        if covered.saturating_add(sample) <= INLINE_BYTES {
             let t = compute_totals(
                 source,
                 index,
                 &key.blocks,
                 &key.formats,
-                None,
+                view.map(|v| v.rows()),
                 &CancelToken::new(),
                 &Progress::default(),
             );
             self.status = t.ok().map(|t| TotalsStatus::Done(Arc::new(t)));
         } else {
             self.status = None;
-            self.start(ctx, source, index, &key);
+            self.start(ctx, source, index, view.cloned(), &key);
         }
         self.key = Some(key);
     }
@@ -164,6 +177,7 @@ impl TotalsJob {
         ctx: &egui::Context,
         source: &Arc<CsvSource>,
         index: &Arc<RowIndex>,
+        view: Option<Arc<RowView>>,
         key: &Key,
     ) {
         let cancel = CancelToken::new();
@@ -175,7 +189,15 @@ impl TotalsJob {
         let spawned = std::thread::Builder::new()
             .name("rowray-totals".into())
             .spawn(move || {
-                let r = compute_totals(&source, &index, &blocks, &formats, None, &c, &p);
+                let r = compute_totals(
+                    &source,
+                    &index,
+                    &blocks,
+                    &formats,
+                    view.as_deref().map(RowView::rows),
+                    &c,
+                    &p,
+                );
                 // The receiver may be gone (a newer selection); nothing to do then.
                 let _ = tx.send(r);
                 ctx2.request_repaint();
@@ -213,4 +235,12 @@ impl TotalsJob {
             Err(TryRecvError::Empty) => ctx.request_repaint_after(PROGRESS_REDRAW),
         }
     }
+}
+
+/// Bytes a selection in a sort and filter view reads, estimated: its rows are scattered over
+/// the file, so rows × the average row length.
+fn scattered_bytes(source: &CsvSource, index: &RowIndex, segs: &[Segment]) -> u64 {
+    let rows: u64 = segs.iter().map(|s| s.rows.end - s.rows.start).sum();
+    let average = source.bytes().len() as u64 / index.row_count().max(1);
+    rows.saturating_mul(average.max(1))
 }

@@ -9,6 +9,16 @@ All notable changes to Rowray. Versions follow [Semantic Versioning](https://sem
   Relative entries left in old settings are dropped. Recent entries are aligned left.
 
 ### Added
+- Sort and filter: right-click a column header to sort ascending or descending, add more
+  columns with "Then by", and choose how a column compares (Auto, Text, Number, Date). Numbers
+  sort as exact decimals, ISO dates and times by their moment in UTC; cells that aren't numbers
+  or dates come after them and empty cells always last, and the strip says how many. The sort
+  is stable. The filter bar (Filter, or "Filter by this column…") keeps rows where all or any
+  conditions hold: contains, doesn't contain, equals, doesn't equal, regex, empty, not empty,
+  number ≥, ≤ or between, with Match case. The strip shows "Showing N of M rows" and how the
+  rows are sorted, with progress and Stop while it works (a 1 GB file sorts in about 0.6 s)
+  and one "Clear filter and sort" button. Row numbers stay the file's; Go to row says when the
+  filter hides a row. Totals and search follow the rows shown. The file is never changed.
 - Search: a search bar above the grid (Cmd/Ctrl+F) finds cells in all columns or one column,
   as plain text or a regular expression, with Match case and Whole word. Enter searches (or
   goes to the next match), Shift+Enter goes back, F3 / Shift+F3 work anywhere; moves wrap at

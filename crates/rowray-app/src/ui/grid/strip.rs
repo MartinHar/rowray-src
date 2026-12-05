@@ -7,6 +7,7 @@ use super::View;
 use crate::grid::{GoTo, GridState, next_broken_row, parse_row_number};
 use crate::theme;
 use crate::ui::format_count;
+use crate::ui::grid::filter;
 
 /// Button that opens the Go to row field.
 pub const GOTO_LABEL: &str = "Go to row…";
@@ -21,20 +22,25 @@ pub const SHOW_ALL_COLUMNS: &str = "Show all";
 
 pub(super) fn show(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
     let t = theme::tokens(ui);
-    let total = view.index.row_count();
+    let total = grid.row_total(view.index);
+    let file_total = view.index.row_count();
     ui.horizontal(|ui| {
         let row = grid
             .cursor
             .map_or(grid.scroll.floor().max(0.0) as u64, |(r, _)| r);
         let of = if view.counting {
-            format!("{}+ (counting…)", format_count(total))
+            format!("{}+ (counting…)", format_count(file_total))
         } else {
-            format_count(total)
+            format_count(file_total)
         };
-        let at = if total == 0 {
+        // The file's row number, also when the rows are sorted or filtered.
+        let at = if total == 0 && grid.view.current().is_some() {
+            "No rows pass the filter".to_owned()
+        } else if total == 0 {
             "No rows".to_owned()
         } else {
-            format!("Row {} of {of}", format_count(row.min(total - 1) + 1))
+            let file_row = grid.file_row(row.min(total - 1));
+            format!("Row {} of {of}", format_count(file_row.saturating_add(1)))
         };
         ui.label(at);
         let broken = view.index.broken().len() as u64;
@@ -53,7 +59,7 @@ pub(super) fn show(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
                 .button(NEXT_BROKEN)
                 .on_hover_text("Rows with too many or too few fields, or a quote never closed")
                 .clicked()
-                && let Some(r) = next_broken_row(view.index, grid.cursor.map(|(r, _)| r))
+                && let Some(r) = next_broken(grid, view)
             {
                 grid.cursor = Some((r, grid.cursor.map_or(0, |(_, c)| c)));
                 grid.scroll_to = Some(r);
@@ -89,16 +95,33 @@ pub(super) fn show(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
                 grid.cursor = None;
             }
         }
+        filter::strip_part(ui, grid, view);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.toggle_value(&mut grid.detail_open, DETAILS_LABEL)
                 .on_hover_text("Full value of the selected cell (Space)");
-            goto(ui, grid, total, view.counting);
+            ui.toggle_value(&mut grid.view.bar_open, filter::FILTER_LABEL)
+                .on_hover_text("Show only rows that pass conditions");
+            goto(ui, grid, file_total, view.counting);
         });
     });
     ui.add_space(4.0);
 }
 
-/// The Go to row button, or its field while open (Enter goes, Escape closes).
+/// The next broken row after the cursor (wrapping), as a grid row.
+fn next_broken(grid: &GridState, view: &View<'_>) -> Option<u64> {
+    let after = grid.cursor.map(|(r, _)| r);
+    match grid.view.current() {
+        None => next_broken_row(view.index, after),
+        Some(v) => {
+            let b = v.broken_positions();
+            let next = after.map_or(0, |r| b.partition_point(|&p| u64::from(p) <= r));
+            b.get(next).or_else(|| b.first()).map(|&p| u64::from(p))
+        }
+    }
+}
+
+/// The Go to row button, or its field while open (Enter goes, Escape closes). Row numbers
+/// are the file's (`total` data rows), also when the rows are sorted or filtered.
 fn goto(ui: &mut egui::Ui, grid: &mut GridState, total: u64, counting: bool) {
     let Some(state) = &mut grid.goto else {
         let shortcut = ui.ctx().format_shortcut(&egui::KeyboardShortcut::new(
@@ -144,11 +167,20 @@ fn goto(ui: &mut egui::Ui, grid: &mut GridState, total: u64, counting: bool) {
     }
     if edit.lost_focus() && enter {
         match parse_row_number(&state.text, total) {
-            Ok(r) => {
-                grid.cursor = Some((r, grid.cursor.map_or(0, |(_, c)| c)));
-                grid.scroll_to = Some(r);
-                close = true;
-            }
+            Ok(r) => match grid.view.position_of(r) {
+                Some(p) => {
+                    grid.cursor = Some((p, grid.cursor.map_or(0, |(_, c)| c)));
+                    grid.scroll_to = Some(p);
+                    close = true;
+                }
+                None => {
+                    state.error = Some(format!(
+                        "Row {} doesn't pass the filter.",
+                        format_count(r + 1)
+                    ));
+                    state.focus = true;
+                }
+            },
             Err(mut e) => {
                 if counting {
                     e.push_str(" Still counting rows: more will be reachable soon.");

@@ -32,12 +32,18 @@ pub(super) fn show(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
         .map(|c| c.name(id).to_owned())
         .unwrap_or_default();
     ui.label(egui::RichText::new(&name).monospace());
-    let mut place = format!("Row {}, column {}", format_count(row + 1), id + 1);
-    if let Some(b) = broken_row(view.index, row) {
+    // The cursor is on a grid row; the file's row number is shown.
+    let file_row = grid.file_row(row);
+    let mut place = format!(
+        "Row {}, column {}",
+        format_count(file_row.saturating_add(1)),
+        id + 1
+    );
+    if let Some(b) = broken_row(view.index, file_row) {
         place.push_str(&format!(" · line {}", format_count(b.line)));
     }
     ui.weak(place);
-    if let Some(b) = broken_row(view.index, row) {
+    if let Some(b) = broken_row(view.index, file_row) {
         ui.label(
             egui::RichText::new(format!(
                 "Broken row: {} ({} fields, expected {})",
@@ -50,7 +56,7 @@ pub(super) fn show(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
     }
     ui.add_space(6.0);
     let Some(value) = grid.cell_bytes(view.source, view.index, row, id) else {
-        if row_is_cut(view.index, row) {
+        if row_is_cut(view.index, file_row) {
             ui.weak("This row is too long to read here; this field lies past the part shown.");
         } else {
             ui.weak("This row has no field in this column.");

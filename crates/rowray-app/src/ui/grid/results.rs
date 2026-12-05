@@ -84,16 +84,18 @@ fn list(
             let Some(hit) = r.hits.get(i) else {
                 break;
             };
+            // Results are grid rows (positions in the sort and filter view).
+            let file_row = grid.view.file_row(hit.row);
             let raw = view
                 .index
-                .row_range(hit.row)
+                .row_range(file_row)
                 .and_then(|x| view.source.bytes().get(x))
                 .unwrap_or(&[]);
             parser.parse(&raw[..raw.len().min(MAX_ROW_BYTES)], &mut record);
             let field = record.get(hit.field).unwrap_or(&[]);
             let job = line(
                 t,
-                hit.row,
+                file_row,
                 columns.name(hit.field),
                 hit.field,
                 field,

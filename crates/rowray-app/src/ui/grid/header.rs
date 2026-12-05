@@ -1,13 +1,14 @@
 //! The header row: column names as stored; drag the right edge to resize (double-click it
 //! to fit), drag a header to move the column, click it to select the column (Shift and
-//! Cmd/Ctrl as for cells), right-click for auto-fit, freeze, hide, show and the column's
-//! number format.
+//! Cmd/Ctrl as for cells), right-click for sort and filter, auto-fit, freeze, hide, show and
+//! the column's number format. A sorted column shows an arrow (and its place in the sort).
 
 use eframe::egui::{self, Align2, CursorIcon, FontId, Rect, Role, Sense, pos2, vec2};
 
 use super::{Col, Geometry, PAD, View, fit_width};
 use rowray_core::NumberFormat;
 use rowray_core::stats::detect_formats;
+use rowray_core::view::{SortAs, SortKey};
 
 use crate::grid::cell::has_marks;
 use crate::grid::selection::{Kind, Mode, Selection};
@@ -34,6 +35,22 @@ pub const FORMAT_AUTO: &str = "Numbers: detect";
 pub const FORMAT_DOT: &str = "Numbers: dot decimal (1,234.56)";
 /// Header menu: numbers are written `1.234,56`.
 pub const FORMAT_COMMA: &str = "Numbers: comma decimal (1.234,56)";
+/// Header menu: sort by this column, smallest first.
+pub const SORT_ASC: &str = "Sort ascending";
+/// Header menu: sort by this column, largest first.
+pub const SORT_DESC: &str = "Sort descending";
+/// Header menu: add this column to the sort, smallest first.
+pub const THEN_ASC: &str = "Then by this, ascending";
+/// Header menu: add this column to the sort, largest first.
+pub const THEN_DESC: &str = "Then by this, descending";
+/// Header menu: how the column is compared.
+pub const SORT_AS: &str = "Sort as";
+/// Header menu: take the column out of the sort.
+pub const REMOVE_SORT: &str = "Remove from sort";
+/// Header menu: no sort.
+pub const CLEAR_SORT: &str = "Clear sort";
+/// Header menu: add a filter condition on the column.
+pub const FILTER_COLUMN: &str = "Filter by this column…";
 /// Width of the resize grip at a header's right edge.
 const GRIP: f32 = 6.0;
 
@@ -58,6 +75,18 @@ pub(super) enum HeaderAction {
     Select(usize, Mode),
     /// Number format of a column id (`None`: detect).
     Format(usize, Option<NumberFormat>),
+    /// Sort by a column id alone (descending?).
+    Sort(usize, bool),
+    /// Add a column id to the sort (descending?).
+    ThenBy(usize, bool),
+    /// Compare a sorted column id as.
+    SortAs(usize, SortAs),
+    /// Take a column id out of the sort.
+    Unsort(usize),
+    /// No sort.
+    ClearSort,
+    /// Add a filter condition on a column id.
+    FilterColumn(usize),
 }
 
 /// What the header needs to draw.
@@ -69,6 +98,10 @@ pub(super) struct Header<'a, 'v> {
     pub(super) view: &'a View<'v>,
     pub(super) selection: &'a Selection,
     pub(super) formats: &'a [Option<NumberFormat>],
+    /// The sort in force.
+    pub(super) sort: &'a [SortKey],
+    /// Sort and filter can run (every row counted).
+    pub(super) can_sort: bool,
 }
 
 impl Header<'_, '_> {
@@ -125,14 +158,32 @@ impl Header<'_, '_> {
             } else {
                 font()
             };
-            ui.painter_at(cell.shrink2(vec2(PAD, 0.0)).intersect(clip))
-                .text(
-                    pos2(cell.left() + PAD, cell.center().y),
-                    Align2::LEFT_CENTER,
-                    name,
-                    name_font,
-                    color,
+            let place = self.sort.iter().position(|k| k.column == c.id);
+            let mut name_clip = cell.shrink2(vec2(PAD, 0.0));
+            if let Some(p) = place {
+                let k = self.sort[p];
+                let mark = if self.sort.len() > 1 {
+                    format!("{}{}", super::filter::arrow(k.descending), p + 1)
+                } else {
+                    super::filter::arrow(k.descending).to_owned()
+                };
+                let r = painter.with_clip_rect(clip).text(
+                    pos2(cell.right() - PAD - 2.0, cell.center().y),
+                    Align2::RIGHT_CENTER,
+                    mark,
+                    // The proportional font has no arrows.
+                    FontId::monospace(13.0),
+                    t.accent,
                 );
+                name_clip.max.x = (r.left() - 4.0).max(name_clip.min.x);
+            }
+            ui.painter_at(name_clip.intersect(clip)).text(
+                pos2(cell.left() + PAD, cell.center().y),
+                Align2::LEFT_CENTER,
+                name,
+                name_font,
+                color,
+            );
             painter
                 .with_clip_rect(clip)
                 .vline(cell.right() - 0.5, cell.y_range(), (1.0, t.line));
@@ -219,6 +270,46 @@ impl Header<'_, '_> {
         let (layout, columns) = (self.layout, self.columns);
         let mut action = None;
         ui.label(egui::RichText::new(columns.name(c.id)).strong());
+        ui.separator();
+        let sort = self.sort;
+        let sorted = sort.iter().find(|k| k.column == c.id).copied();
+        let r = ui.add_enabled_ui(self.can_sort, |ui| {
+            if ui.button(SORT_ASC).clicked() {
+                action = Some(HeaderAction::Sort(c.id, false));
+            }
+            if ui.button(SORT_DESC).clicked() {
+                action = Some(HeaderAction::Sort(c.id, true));
+            }
+            let only_this = sort.len() == 1 && sorted.is_some();
+            if !sort.is_empty() && !only_this {
+                if ui.button(THEN_ASC).clicked() {
+                    action = Some(HeaderAction::ThenBy(c.id, false));
+                }
+                if ui.button(THEN_DESC).clicked() {
+                    action = Some(HeaderAction::ThenBy(c.id, true));
+                }
+            }
+            if let Some(k) = sorted {
+                ui.menu_button(SORT_AS, |ui| {
+                    for a in SortAs::ALL {
+                        if ui.radio(k.sort_as == a, a.label()).clicked() {
+                            action = Some(HeaderAction::SortAs(c.id, a));
+                        }
+                    }
+                });
+                if sort.len() > 1 && ui.button(REMOVE_SORT).clicked() {
+                    action = Some(HeaderAction::Unsort(c.id));
+                }
+            }
+            if !sort.is_empty() && ui.button(CLEAR_SORT).clicked() {
+                action = Some(HeaderAction::ClearSort);
+            }
+            if ui.button(FILTER_COLUMN).clicked() {
+                action = Some(HeaderAction::FilterColumn(c.id));
+            }
+        });
+        r.response
+            .on_disabled_hover_text("Sort and filter are available once every row is counted");
         ui.separator();
         if ui.button(AUTO_FIT).clicked() {
             action = Some(HeaderAction::AutoFit(c.id));
@@ -325,6 +416,12 @@ pub(super) fn apply(
                 *slot = f;
             }
         }
+        HeaderAction::Sort(id, desc) => grid.view.sort_by(id, desc),
+        HeaderAction::ThenBy(id, desc) => grid.view.then_by(id, desc),
+        HeaderAction::SortAs(id, a) => grid.view.set_sort_as(id, a),
+        HeaderAction::Unsort(id) => grid.view.unsort(id),
+        HeaderAction::ClearSort => grid.view.clear_sort(),
+        HeaderAction::FilterColumn(id) => grid.view.add_condition(id),
         HeaderAction::Freeze(pos) => grid.layout.set_frozen(pos + 1),
         HeaderAction::Unfreeze => grid.layout.set_frozen(0),
         HeaderAction::Hide(id) => {
