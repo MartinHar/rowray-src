@@ -3,6 +3,14 @@
 All notable changes to Rowray. Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+### Added
+- Copy and export. Cmd/Ctrl+C copies the selected cells as TSV (one cell as its plain
+  value), ready to paste into Excel; Cmd/Ctrl+Shift+C copies a Markdown table for Jira. The
+  Copy button opens "Copy and export" with TSV, CSV, JSON and Markdown, with or without
+  headers, and a preview. Export writes the rows shown (filter and sort applied) to a new
+  CSV file, every column or the columns shown, with optional protection against
+  spreadsheet formulas. Rowray never writes over a file it has open.
+
 ### Changed
 - New look (Split Desk): files open in tabs next to a Home tab (Cmd/Ctrl+1…9, Ctrl+Tab,
   Cmd/Ctrl+W; middle-click closes a tab). Home has the drop box, Open file… and Recent files.

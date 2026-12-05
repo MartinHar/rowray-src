@@ -8,10 +8,10 @@
 ## Current status
 | Field | Value |
 |---|---|
-| **Current step** | 09b — Split Desk redesign: matching the mockup 1:1 |
-| **Status** | 🧪 09b waiting for Martin's look |
+| **Current step** | 10 — Copy & export |
+| **Status** | 🧪 10 waiting for Martin's test |
 | **Current sub-task** | — |
-| **Next action** | Martin: "Manual tests for Martin" (09b look); then step 10 |
+| **Next action** | Martin: "Manual tests for Martin" (step 10); then step 11 |
 | **Last updated** | 2026-12-05 |
 | **Latest version** | none |
 | **CI on `main`** | ✅ green 2026-12-03 (run 47149808346); manual-only from now on (DECISIONS 005) |
@@ -28,21 +28,22 @@
 results. When Martin reports, record the result in the step section and the session log,
 then move the test out of this list. -->
 
-### Step 09b — the look, side by side with the mockup (waiting)
-Run `cargo run -p rowray-app --release -- fixtures-data/transactions_1g.csv` and open
-`docs/design/rowray-design-versions.html` → **4. Split Desk** → **View, search, filter** next to it.
+### Step 10 — copy and export (waiting)
+Run `cargo run -p rowray-app --release -- fixtures-data/transactions_1g.csv`.
 
 | # | Do this | Expected result |
 |---|---|---|
-| 1 | Look at the window as it opens. | Tabs on a grey-lilac bar (file tab white, with a file icon and ×); the toolbar is **one line**: Data, the search field, All columns, Filter, Sort … Go to row…, Show spaces, Cell details. Text is in the Mac's own font (San Francisco), headers in **bold** with a grey type after the name (`amount 1.0`). No strip under the toolbar yet. |
-| 2 | Right-click **symbol** → Filter by this column…, choose **equals**, type `AAPL`, Enter. Right-click **amount** → Sort descending. | One strip line: filter icon, the chip **symbol · equals · AAPL ×**, + Add condition, Aa, "Showing 231 503 of 5 111 750 rows · sorted by amount (largest first)", **Clear filter and sort** at the right. Filter shows **1**, Sort shows **1**. `symbol` has a small filter icon, `amount` an indigo ↓. |
-| 3 | Cmd+F, type `AAPL`, Enter. | The count sits **inside** the field (`1 / 231 503`); ↑ ↓, the list icon (results), Aa, ab, .* and the history chevron are inside it too. |
-| 4 | Look at `price`, `amount`, `quantity`. | Numbers are right-aligned and their decimal points line up. |
-| 5 | Look at the status bar; click the **amount** header. Then select price rows 1–10 and make the window narrower. | `5 111 750 rows`, `Row … of 5 111 750`, columns and size, then **UTF-8 ⌄ · Comma ⌄ · Header ✓** without boxes; the totals at the right edge (Sum, Count, Numeric, Average, Min, Max, Skipped) with the numbers in bold. When they don't fit next to Header ✓ they move to a second line at the right; nothing is drawn on top of anything (fixed 2026-12-05 after your screenshot). |
-| 6 | Settings → Dark. | Same layout in dark; everything readable. |
-| 7 | Make the window narrow (about 1000 pt wide). | Go to row…, Show spaces and Cell details move to a second toolbar line; nothing overlaps. |
+| 1 | Click a cell in **amount**, Shift-click 5 rows down in **currency** (a block of 6 rows × 3 columns). Press **Cmd+C**, paste into Excel (or Numbers). | 6 rows × 3 columns land in separate cells, no header row. The note at the bottom says "Copied 6 rows × 3 columns as TSV". |
+| 2 | Same selection, **Cmd+Shift+C**, paste into a Jira description (or comment). | A table with the column names as its header and the 6 rows. |
+| 3 | Click one **note** cell that holds text, Cmd+C, paste into a text editor. | Just the value, no quotes. "Copied 1 cell". |
+| 4 | Click **Copy** in the toolbar. Try TSV, CSV, JSON, Markdown and With headers on / off; watch the preview; click **Copy as …** and paste. | The preview changes with each choice; the pasted text matches the preview. |
+| 5 | Click the **amount** header (whole column), Cmd+C. | Progress with Stop shows briefly, then "Copied 5 111 750 rows × 1 column as TSV". |
+| 6 | Cmd+A (everything), Cmd+C. | Refused at once: "This selection is too large to copy (over 50 MB). Export the rows to a file instead." Nothing is copied. |
+| 7 | Filter **symbol equals AAPL**, sort **amount** descending, hide a column in the panel. Click **Export**, choose "The columns shown", tick **Protect against spreadsheet formulas**, **Export…**, save on the Desktop. | The Save dialog suggests `transactions_1g (export).csv` next to the source. The note says "Exported 231 503 rows to …". Open the file in Rowray and in Excel: the same rows, in that order, without the hidden column; values unchanged (dates, IDs, leading zeros). |
+| 8 | Export again and in the Save dialog pick **transactions_1g.csv** itself (confirm Replace). | Refused: "… is open in Rowray. Rowray never changes the files it opens: choose another name." The source is unchanged. |
+| 9 | Export all rows (no filter) and click **Stop** in the note while it runs. | "Stopped. Nothing was written." No file is left in the folder. |
 
-Report "looks right", or the row number and what still differs from the mockup.
+Report "all good", or the row number and what happened.
 
 ## Phase overview
 | # | Step | Phase | Status | Started | Finished | Commit / Martin tested |
@@ -56,8 +57,8 @@ Report "looks right", or the row number and what still differs from the mockup.
 | 07 | Selection & status bar totals | V1 | ✅ | 2026-12-04 | 2026-12-04 | `cda54e1` / Martin ✓ 2026-12-04 |
 | 08 | Search | V1 | ✅ | 2026-12-04 | 2026-12-05 | `d2def1a` / Martin ✓ 2026-12-05 |
 | 09 | Sort & filter | V1 | ✅ | 2026-12-05 | 2026-12-05 | `3e715c0` / Martin ✓ 2026-12-05 |
-| 09b | Split Desk redesign (DECISIONS 018) | V1 | 🧪 | 2026-12-05 | | |
-| 10 | Copy & export | V1 | ⬜ | | | |
+| 09b | Split Desk redesign (DECISIONS 018) | V1 | ✅ | 2026-12-05 | 2026-12-05 | `004b7d4` / Martin ✓ 2026-12-05 |
+| 10 | Copy & export | V1 | 🧪 | 2026-12-05 | | |
 | 11 | Compare engine | V1 | ⬜ | | | |
 | 12 | Compare view | V1 | ⬜ | | | |
 | 13 | Compare reports & profiles | V1 | ⬜ | | | |
@@ -68,7 +69,7 @@ Report "looks right", or the row number and what still differs from the mockup.
 | 18 | Masking in reports | V2 | ⬜ | | | |
 | 19 | Command line (optional) | Last | ⬜ | | | |
 
-**V1:** 7 / 16 · **V2:** 0 / 3 · **Optional:** 0 / 1
+**V1:** 10 / 16 · **V2:** 0 / 3 · **Optional:** 0 / 1
 
 ## Performance targets tracker
 | Action | Target | Measured | Date | Machine |
@@ -285,7 +286,7 @@ Report "looks right", or the row number and what still differs from the mockup.
 **Known limitations:** Filter and sort aren't saved across restarts. Text sorts by code point after ASCII case folding (no locale collation: `é` after `z`). Go to row in a sorted view scans the view (≈ 2–5 ms). A sort's final merge can't be stopped half-way (≈ 0.3 s on 1 GB). Header arrows are drawn in the monospace font (the proportional font has none).
 
 ### Step 09b — Split Desk redesign
-**Status:** 🧪 · **Started:** 2026-12-05
+**Status:** ✅ · **Started:** 2026-12-05 · **Finished:** 2026-12-05 (Martin ✓ the look side by side with the mockup)
 **Plan**
 - [x] Core: `column_kinds` (ID, integer, decimal, date, time, text, empty) from the first 200 rows; `header_hash` (xxh3 of the header row) for saved layouts
 - [x] Theme: Split Desk tokens (indigo accent) light and dark, diff colours for step 12; contrast test extended
@@ -326,8 +327,35 @@ Report "looks right", or the row number and what still differs from the mockup.
 - Cell copy (Cmd+C) arrives in step 10; Show spaces is display-only already.
 - Health, Group and Rules views and File B appear in the steps that build them.
 
+### Step 10 — Copy & export
+**Status:** 🧪 · **Started:** 2026-12-05
+**Plan**
+- [x] Core `export` module: copy a selection as TSV, CSV, JSON or Markdown, with or without headers. Uses the same blocks as totals, works through the sort and filter view, stops at 50 MB, can be cancelled and shows progress
+- [x] Core: export the rows shown (filter and sort applied) to a new CSV: all columns or the shown columns in their order, the source's line ending and BOM, minimal RFC 4180 quoting. Optional formula protection (`'` before `= + - @`, never before a plain number). Changes are counted, never silent
+- [x] Core: writing to a file refuses the source file (and any open file), writes to a temporary file next to the target, then renames it
+- [x] App: Cmd/Ctrl+C copies the selection as TSV (one cell = its plain value); Cmd/Ctrl+Shift+C copies as Markdown with headers
+- [x] App: Copy and Export buttons in the toolbar open the "Copy and export" dialog (as in the mockup): Copy selection (format, With headers, preview, size note) and Export rows (rows and columns, formula protection)
+- [x] App: big copies and exports run on a worker with progress and Stop; the result is shown as a note
+- [x] Tests: round trip (export, re-read with the `csv` crate oracle, identical values; proptest), each copy format, the size guard, formula protection, never overwriting the source, app tests for keys and the dialog
+- [x] Quality gates; benchmark of exporting the 1 GB file
+**Acceptance criteria** (copied from the step file)
+- [x] Exported CSV re-opens with identical values.
+- [x] Export never overwrites the source file.
+**Martin tests by hand**
+- [ ] Paste a selection into Jira and Excel.
+- [ ] Export a filtered view and open it.
+**Results:** core `tests/export.rs` (7 tests; proptest: export read back by the `csv` crate through random views, chosen columns, formula protection, line endings, BOM; TSV copy read back), app `tests/out.rs` (5 tests). 1 GB export 3.05 s (reversed view 2.86 s), same size as the source. Benchmarks in PERF.md. Security review fixes: temp file `create_new`, formula guard covers header, tab, CR and leading spaces.
+**Quality gates (last run):** 2026-12-05 · fmt ✅ · clippy ✅ · test ✅ (core 125 + 2 ignored 1 GB tests, app 76) · deny ✅
+**Known limitations:** A very large non-rectangular selection is copied as its bounding rows × columns (empty where not selected). The note of a finished job hides after 5 s. Masking of sensitive columns comes in step 18; the "Compare report" tab comes in step 13.
+
 ## Session log
 <!-- Newest first -->
+### 2026-12-05 · Steps 09b, 10
+- Martin: 09b looks right (after the status-bar overlap fix `004b7d4`); 09b done.
+- Step 10 built: core copy formats and CSV export (`089203b`), security-review fixes (`250bfee`), app keys, toolbar buttons, "Copy and export" dialog, worker jobs with Stop, notes. DECISIONS 019.
+- Tests: all gates green (core 125 + 2 ignored 1 GB tests, app 76); proptest round trips; 1 GB export 3.05 s.
+- Next: Martin runs the step 10 hand tests ("Manual tests for Martin").
+
 ### 2026-12-05 · Step 09b (status bar overlap)
 - Martin's screenshot: the totals (Sum …) were drawn over "Header ✓" when the window was too narrow for one status line.
 - Done: the status bar remembers the totals' width and puts them on a second line at the right when they don't fit; new test (fails on the old code). All gates green.
