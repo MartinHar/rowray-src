@@ -51,3 +51,7 @@ harness = false
 [[bench]]
 name = "view"
 harness = false
+
+[[bench]]
+name = "export"
+harness = false

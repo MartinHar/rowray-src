@@ -118,6 +118,36 @@ pub enum Error {
     )]
     TooManyRows,
 
+    /// A copy would put more than the clipboard limit on the clipboard.
+    #[error(
+        "This selection is too large to copy (over {limit_mb} MB). \
+         Export the rows to a file instead."
+    )]
+    CopyTooLarge {
+        /// The limit, in MB.
+        limit_mb: u64,
+    },
+
+    /// The export target is a file Rowray has open (it never changes those).
+    #[error(
+        "{} is open in Rowray. Rowray never changes the files it opens: choose another name.",
+        path.display()
+    )]
+    ExportOverSource {
+        /// The chosen target.
+        path: PathBuf,
+    },
+
+    /// Writing an export failed (disk full, no permission…).
+    #[error("Can't write {place}: {source}")]
+    Write {
+        /// The target's path, or "the export".
+        place: String,
+        /// The OS error.
+        #[source]
+        source: io::Error,
+    },
+
     /// The job was cancelled through its [`CancelToken`](crate::CancelToken).
     #[error("Cancelled.")]
     Cancelled,

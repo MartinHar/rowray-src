@@ -9,6 +9,7 @@ mod convert;
 mod dialect;
 mod encoding;
 mod error;
+pub mod export;
 mod index;
 pub mod job;
 mod mmap;
@@ -25,6 +26,10 @@ pub use convert::{ConvertStats, convert_to_utf8};
 pub use dialect::{DELIMITERS, Dialect, LineEnding, detect_dialect};
 pub use encoding::{DetectedEncoding, TextEncoding, detect_encoding};
 pub use error::Error;
+pub use export::{
+    COPY_LIMIT, Copied, CopyFormat, CopyOptions, ExportOptions, ExportStats, copy_text,
+    export_to_file, write_csv,
+};
 pub use index::{BrokenKind, BrokenRecord, RowIndex};
 pub use job::{CancelToken, Progress};
 pub use number::{Currency, Number, NumberFormat, Reading, read_number};
