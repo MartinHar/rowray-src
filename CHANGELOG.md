@@ -4,6 +4,14 @@ All notable changes to Rowray. Versions follow [Semantic Versioning](https://sem
 
 ## [Unreleased]
 ### Added
+- Health view: the file toolbar's switch now has **Data | Health**. Health reads every row
+  (on all cores, with progress and Stop) and lists what is wrong: rows with the wrong
+  number of fields, a quote never closed, bytes that aren't valid UTF-8 or characters that
+  couldn't be read, values with spaces at the start or end, empty rows, blank lines, rows
+  with another line ending, duplicate or empty column names. "Show rows" shows just those
+  rows in the grid (a chip in the filter strip; × shows every row again). Below, a profile
+  of every column: type, empty, unique, duplicated, min and max as stored; click an empty
+  count to see those rows. Unique counts use fixed memory and say "≈" when estimated.
 - Compare reports: "Report…" on the results saves an HTML report that opens offline in any
   browser (files, options, summary, warnings, changes per column and the first 10 000
   differences, with the total) or a CSV of every difference, ready to attach to a ticket.

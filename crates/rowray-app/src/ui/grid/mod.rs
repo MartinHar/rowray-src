@@ -9,7 +9,9 @@ mod export;
 mod filter;
 mod fit;
 mod header;
+mod health;
 mod keys;
+mod profile;
 mod results;
 mod rows;
 mod search;
@@ -38,13 +40,18 @@ pub use export::{
 };
 pub use filter::{
     ADD_CONDITION, APPLY_FILTER, CLEAR_VIEW, FILTER_LABEL, MATCH_ALL, MATCH_ANY, REMOVE_CONDITION,
-    STOP_VIEW, view_summary,
+    REMOVE_ROWS, STOP_VIEW, view_summary,
 };
 pub use header::{
     AUTO_FIT, AUTO_FIT_ALL, CLEAR_SORT, FILTER_COLUMN, FORMAT_AUTO, FORMAT_COMMA, FORMAT_DOT,
     FREEZE, HIDE, REMOVE_SORT, SHOW_ALL, SHOW_HIDDEN, SORT_AS, SORT_ASC, SORT_DESC, THEN_ASC,
     THEN_DESC, UNFREEZE,
 };
+pub use health::{
+    CHECK_AGAIN, COLUMNS_HEADING, HEALTH_VIEW, PROBLEMS, ROWS_CHIP, SHOW_ROWS, STOP_CHECK,
+    finding_text, summary,
+};
+pub use profile::{distinct_text, empty_link_label, type_text};
 pub use results::RESULTS_LIST;
 pub use search::{
     ALL_COLUMNS, CLEAR_HISTORY, CLEAR_SEARCH, HISTORY, MATCH_CASE, NEXT, PREVIOUS, REGEX, RESULTS,
@@ -120,6 +127,17 @@ pub fn show(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
     // Toolbar, strip and grid sit flush, divided by lines (as in the mockup).
     ui.spacing_mut().item_spacing.y = 0.0;
     toolbar::show(ui, grid, view);
+    if grid.page == crate::grid::Page::Health {
+        // Filter, sort or a search started from the toolbar are about rows: show them.
+        if grid.view.bar_open || grid.search.pending {
+            grid.page = crate::grid::Page::Data;
+        } else {
+            health::show(ui, grid, view);
+            export::sync(ui.ctx(), grid, view);
+            export::dialog(ui.ctx(), grid, view);
+            return;
+        }
+    }
     strip::show(ui, grid, view);
     filter::note_lines(ui, grid);
     results::panel(ui, grid, view);

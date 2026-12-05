@@ -8,10 +8,10 @@
 ## Current status
 | Field | Value |
 |---|---|
-| **Current step** | 13 — Compare reports & profiles |
-| **Status** | 🧪 waiting for Martin's test |
+| **Current step** | 14 — QA checks & column profile (step 13 🧪 waits for Martin's hand tests) |
+| **Status** | 🧪 waiting for Martin's tests (steps 13 and 14) |
 | **Current sub-task** | — |
-| **Next action** | Martin runs the step 13 hand tests ("Manual tests for Martin") |
+| **Next action** | Martin runs the step 13 and step 14 hand tests ("Manual tests for Martin") |
 | **Last updated** | 2026-12-05 |
 | **Latest version** | none |
 | **CI on `main`** | ✅ green 2026-12-03 (run 47149808346); manual-only from now on (DECISIONS 005) |
@@ -40,6 +40,16 @@ then move the test out of this list. -->
    - Expected: under "Before you start": "Profile “Small daily”: Key column “id” is not in a.csv. Choose another key." and Compare stays disabled until you choose a key.
 5. **Rename and delete** on Home: Rename → type a new name → Save; Delete → "Yes, delete". The list follows; restart Rowray and the change is kept.
 
+**Step 14 — Health (file check & column profile)** (build: `cargo run --release -p rowray-app`; make the test files with `cargo run --release -p gen-fixtures -- variants --out ~/Desktop/variants`)
+1. **Broken file.** Open `~/Desktop/variants/broken_rows.csv`, click **Health** (next to Data).
+   - Expected: "Health of broken_rows.csv", "4 problems that break rows. Checked 100 rows in 0.0 s." Red dots for "Wrong number of fields: 21 / 17 / 22 instead of 20" (1 row each, rows 11, 26, 61) and "Quote opened and never closed" (row 100). The Health switch shows a red 4.
+   - Click **Show rows** on each: the grid shows just that row, a chip "Health: …" in the strip; × on the chip shows all 100 rows again.
+2. **Health file.** Open `health.csv`, click Health.
+   - Expected: nothing that breaks rows, 7 things to look at: invalid UTF-8 (2 rows: 501, 1401), values with spaces (33 rows), empty rows (151, 1501), blank lines (3 lines, after rows 301 and 1201), rows that don't end like most (LF; rows 701, 702, 1801), “symbol” used 2 times (columns 6, 15), column 20 has no name. Show rows on each; turn on Show spaces for the spaces rows to see the `·`.
+   - Columns table: `fee` has empty cells: click its number → grid filtered "fee is empty". id min 100001; trade_date a date; unique counts without "≈".
+3. **Big file.** Open `fixtures-data/transactions_1g.csv`, click Health: progress bar, the window stays smooth, done in about 1–2 s. Unique of `id`, `txn_ref`, `amount` show "≈"; hover one for the explanation. Try **Stop checking** while it runs, then **Check again**.
+4. Look at it in light and dark: anything hard to read or badly placed?
+
 ## Phase overview
 | # | Step | Phase | Status | Started | Finished | Commit / Martin tested |
 |---|---|---|---|---|---|---|
@@ -57,7 +67,7 @@ then move the test out of this list. -->
 | 11 | Compare engine | V1 | ✅ | 2026-12-05 | 2026-12-05 | `d6906d7` / Martin ✓ 2026-12-05 |
 | 12 | Compare view | V1 | ✅ | 2026-12-05 | 2026-12-05 | `40cd764` / Martin ✓ 2026-12-05 |
 | 13 | Compare reports & profiles | V1 | 🧪 | 2026-12-05 | | |
-| 14 | QA checks & column profile | V1 | ⬜ | | | |
+| 14 | QA checks & column profile | V1 | 🧪 | 2026-12-05 | | |
 | 15 | Hardening & release v1.0.0 | V1 | ⬜ | | | |
 | 16 | Validation rules | V2 | ⬜ | | | |
 | 17 | Group by with totals | V2 | ⬜ | | | |
@@ -364,6 +374,25 @@ then move the test out of this list. -->
 **Quality gates (last run):** 2026-12-05 · fmt ✅ · clippy ✅ · test ✅ · deny ✅
 **Known limitations:** core only; the compare screen is step 12, reports and saved profiles step 13. Case folding is lower-casing (no full Unicode case folding, e.g. `ß` ≠ `SS`).
 
+### Step 14 — QA checks & column profile
+**Status:** 🧪 · **Started:** 2026-12-05
+**Plan** (Split Desk mockup: a **Health** view next to Data in the file toolbar, with a badge of problems; "Health of file.csv", a findings table with "Show rows", then a Columns table)
+- [x] Core `check` module: one pass over every row on all cores, progress and cancel. Findings: wrong field count (one line per field count, from the index), quote never closed, text that isn't valid UTF-8 (UTF-8 files) or characters that could not be read (converted files, `�`), values with spaces at the start or end (cells and rows), rows with every field empty, blank lines (skipped when reading), mixed line endings (rows not ending like most), duplicate or empty header names. Each finding: rows (data rows, ascending), cells, first row; "breaks rows" or "to look at"
+- [x] Core column profile in the same pass: type over every cell (same rules as the badges), number format, empty, missing (broken rows), unique, duplicated (= filled − unique), min and max (numbers by value, dates by time, others as text; shown as stored)
+- [x] Unique counting with bounded memory: exact up to a per-column limit (set from a memory budget), then an estimate from the k smallest hashes (KMV, ≈ 1 % error) marked "≈". Never `f64` for money: the estimate is a count only
+- [x] Core view: a filter can hold a row set ("rows of a finding"), combined with the conditions; the set compares by identity so the per-frame check stays cheap
+- [x] Generator: new `variants/health.csv` with a `checks` manifest (spaces, empty rows, blank lines, mixed line endings, invalid UTF-8 outside the detection samples, duplicate and empty header names, plus per-column empty / unique / min / max)
+- [x] App: Data | Health switch with a problem count; Health page (heading, summary line, findings table with Show rows, OK line, Columns table, Check again, progress + Stop); runs on a worker when Health is first opened; Show rows → Data with the row-set filter shown as a chip (×); click an Empty count → "is empty" filter on that column
+- [x] Tests: core manifest tests (`broken_rows.csv`, `health.csv`, transactions empty counts), profile against a naive `csv`-crate reference (proptest), KMV accuracy, row-set view; UI tests (Health page, Show rows, chip clear, responsiveness while checking); ignored 1 GB timing test; bench `check`
+**Acceptance criteria** (copied from the step file)
+- [x] Findings match the fixture manifests. (core `tests/check.rs`: `broken_rows.csv` field counts and quote = manifest; new `health.csv` = its `checks` manifest, every finding, rows, counts and the profile of all 20 columns; transactions empty counts = manifest; profile and row findings = a `csv`-crate reference, incl. 128 proptest files; UI `tests/health.rs` the same through the page)
+- [x] Profiling the reference file never freezes the UI. (1 GB in the app: 1.30 s, frames p99 1.49 ms, max 3.28 ms; Stop and Check again tested)
+**Martin tests by hand**
+- [ ] Open a deliberately broken file and follow each finding. (exact steps in "Manual tests for Martin")
+**Results:** core `check` (findings + profile in one parallel pass, KMV unique counter, 1 GB in 1.17 s), `view::RowSet` (filter by a finding's rows), generator `variants/health.csv` with a `checks` manifest. App: `grid/health` (worker job, Page), `ui/grid/health` and `ui/grid/profile` (page, findings, virtualized column table), Data | Health switch with a finding count, row-set chip. Fix after the security review: very wide files capped at 16 384 profiled columns and fewer workers (`cf5ff83`). DECISIONS 023.
+**Quality gates (last run):** 2026-12-05 · fmt ✅ · clippy ✅ · test ✅ · deny ✅ · bench `check` new; `view` filter A/B +3 % (noise, PERF)
+**Known limitations:** the check runs when Health is opened, not on open (no badge count until then). Unique counts are exact up to 17 476 values per column on a 12-core Mac (then "≈", ≈ 1 % off). Duplicate values can't be listed row by row (counts only). Text min/max is code-point order.
+
 ### Step 13 — Compare reports & profiles
 **Status:** 🧪 · **Started:** 2026-12-05
 **Plan** (Split Desk mockup: "Report…" and "Save profile" in the results headline, "Save as profile" / "Load profile" on the setup, "Saved comparisons" on Home with "Run on new files…")
@@ -408,6 +437,14 @@ then move the test out of this list. -->
 
 ## Session log
 <!-- Newest first -->
+### 2026-12-05 · Step 14 (implementation)
+- Martin: "continue, I will test later" → step 13 stays 🧪; built step 14.
+- Core: file check + column profile in one pass (1 GB: 1.17 s), KMV unique counts, row-set filter; generator `health.csv` with a manifest. App: Health view (Data | Health switch), findings with Show rows, column profile, Stop / Check again.
+- Automated security review of the core commit: a file with a huge header could defeat the counters' memory budget → capped at 16 384 profiled columns, fewer workers for wide files (`cf5ff83`).
+- Found while testing: the built-in fallback fonts have no ● ▲ ✓ □ � → marks are drawn; wording avoids those glyphs.
+- I tried to look at the page with a screen capture; it caught the screen behind instead, so I deleted it and stopped (no screen captures). Launching the app added a scratchpad `health.csv` to Martin's Recent list (shows "not found"; remove it).
+- Tests: all gates green. Commits: `09a4768` (core), `cf5ff83` (fix), and the app commit.
+- Next: Martin runs the step 13 and 14 hand tests.
 ### 2026-12-05 · Step 13 (implementation)
 - Cleaned the root folder first (Martin asked): build caches in `target/` and `fuzz/target` removed, 26 GB → 3.2 GB; fixtures and fuzz corpus kept.
 - Built: HTML report and CSV of differences (core), Report dialog with progress and Stop, profiles (save, load, run on new files, rename, delete, missing-column warnings). DECISIONS 022.

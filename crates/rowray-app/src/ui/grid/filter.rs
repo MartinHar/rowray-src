@@ -220,7 +220,7 @@ pub(super) fn chips(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) ->
         return false;
     };
     let v = &mut grid.view;
-    if !v.bar_open && v.applied().conditions.is_empty() {
+    if !v.bar_open && v.applied().is_empty() {
         return false;
     }
     let t = theme::tokens(ui);
@@ -229,6 +229,13 @@ pub(super) fn chips(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) ->
     let mut remove = None;
     let error = v.error.clone();
     kit::icon(ui, kit::Icon::Filter, t.muted);
+    let mut clear_rows = false;
+    if let Some(set) = &v.applied().only {
+        clear_rows = rows_chip(ui, &t, &set.label, set.rows().len() as u64);
+    }
+    if clear_rows {
+        v.clear_rows();
+    }
     for (k, c) in v.draft.conditions.iter_mut().enumerate() {
         let focus = v.focus_value == Some(k);
         let out = condition_chip(ui, &t, &columns, c, (view.file_id, k), focus);
@@ -298,6 +305,34 @@ pub(super) fn chips(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) ->
         grid.view.apply_filter();
     }
     true
+}
+
+/// Accessible name of the × that takes a finding's rows out of the filter.
+pub const REMOVE_ROWS: &str = "Show every row again";
+
+/// The rows of a Health finding as one chip: `[Health: … | ×]`; `true` when × is clicked.
+fn rows_chip(ui: &mut egui::Ui, t: &theme::Tokens, label: &str, rows: u64) -> bool {
+    let mut remove = false;
+    egui::Frame::new()
+        .fill(t.selected)
+        .stroke(egui::Stroke::new(1.0, t.accent))
+        .corner_radius(theme::ROUNDING)
+        .inner_margin(egui::Margin::symmetric(8, 0))
+        .show(ui, |ui| {
+            ui.set_height(kit::CONTROL_H - 2.0);
+            ui.horizontal_centered(|ui| {
+                ui.spacing_mut().item_spacing.x = 6.0;
+                let short: String = label.chars().take(60).collect();
+                let more = if short.len() < label.len() { "…" } else { "" };
+                ui.label(format!("{short}{more}")).on_hover_text(format!(
+                    "{label}: {} {}",
+                    crate::ui::format_count(rows),
+                    if rows == 1 { "row" } else { "rows" }
+                ));
+                remove = kit::icon_button(ui, kit::Icon::Close, REMOVE_ROWS, true).clicked();
+            });
+        });
+    remove
 }
 
 /// What the user did in one condition chip.

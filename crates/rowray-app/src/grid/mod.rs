@@ -4,6 +4,7 @@
 //! about 10 µs).
 
 pub mod cell;
+pub mod health;
 pub mod layout;
 pub mod out;
 pub mod search;
@@ -18,6 +19,7 @@ use rowray_core::{
     header_hash,
 };
 
+pub use health::{HealthState, HealthStatus, Page};
 pub use layout::ColumnLayout;
 pub use search::SearchState;
 pub use selection::Selection;
@@ -205,6 +207,10 @@ pub struct GridState {
     pub search: SearchState,
     /// Sort and filter: which rows are shown, in what order.
     pub view: ViewState,
+    /// The page shown: the rows, or the file's health.
+    pub page: Page,
+    /// The file check and column profile (step 14).
+    pub health: HealthState,
     /// The Go to row field, while shown.
     pub goto: Option<GoTo>,
     /// Toggles for the app (Show spaces, columns panel).

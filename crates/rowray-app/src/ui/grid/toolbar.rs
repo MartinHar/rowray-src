@@ -1,14 +1,14 @@
-//! The file toolbar (Split Desk, step 09b): the view switch (only Data for now; Health,
-//! Group and Rules come with steps 14, 17 and 16), the search field, Filter and Sort with
+//! The file toolbar (Split Desk, step 09b): the view switch (Data and Health; Group and
+//! Rules come with steps 17 and 16), the search field, Filter and Sort with
 //! how many conditions and keys are in force; at the right Go to row, Show spaces, Cell
 //! details, Copy and Export and Compare with…. The columns panel is shown or
 //! hidden from Settings.
 
 use eframe::egui;
 
-use super::{View, export, filter, search, strip};
-use crate::grid::GridState;
+use super::{View, export, filter, health, search, strip};
 use crate::grid::out::Tab;
+use crate::grid::{GridState, Page};
 use crate::theme;
 use crate::ui::kit;
 
@@ -43,7 +43,7 @@ pub(super) fn show(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
             let mut inline = true;
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 8.0;
-                data_switch(ui, &t);
+                page_switch(ui, &t, grid);
                 ui.add_space(2.0);
                 search::controls(ui, grid, view, &mut bar);
                 ui.add_space(2.0);
@@ -63,25 +63,90 @@ pub(super) fn show(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
     search::finish(ui, grid, view, bar);
 }
 
-/// The view switch: one segment per view the app has.
-fn data_switch(ui: &mut egui::Ui, t: &theme::Tokens) {
-    let galley = ui.painter().layout_no_wrap(
-        DATA_VIEW.to_owned(),
-        egui::FontId::proportional(12.5),
-        t.on_accent,
-    );
-    let size = egui::vec2(galley.size().x + 20.0, kit::CONTROL_H);
-    let (rect, r) = ui.allocate_exact_size(size, egui::Sense::hover());
-    r.widget_info(|| egui::WidgetInfo::selected(egui::Role::Tab, true, true, DATA_VIEW));
-    ui.painter().rect_filled(rect, theme::ROUNDING, t.accent);
-    ui.painter()
-        .galley(rect.center() - galley.size() / 2.0, galley, t.on_accent);
-    r.on_hover_text("The rows of the file");
+/// The view switch: Data (the rows) and Health (the file check, with how many findings
+/// once checked; red when some break rows).
+fn page_switch(ui: &mut egui::Ui, t: &theme::Tokens, grid: &mut GridState) {
+    let check = grid.health.result();
+    let count = check.as_ref().map(|c| (c.findings.len(), c.breaking() > 0));
+    let font = egui::FontId::proportional(12.5);
+    let segments = [
+        (Page::Data, DATA_VIEW, "The rows of the file", None),
+        (
+            Page::Health,
+            health::HEALTH_VIEW,
+            "Broken rows, odd values and a profile of every column",
+            count.filter(|(n, _)| *n > 0),
+        ),
+    ];
+    ui.spacing_mut().item_spacing.x = 0.0;
+    for (k, (page, label, hint, tag)) in segments.into_iter().enumerate() {
+        let on = grid.page == page;
+        let ink = if on { t.on_accent } else { t.text };
+        let galley = ui
+            .painter()
+            .layout_no_wrap(label.to_owned(), font.clone(), ink);
+        let tag_galley = tag.map(|(n, _)| {
+            ui.painter()
+                .layout_no_wrap(n.to_string(), egui::FontId::proportional(11.0), ink)
+        });
+        let tag_w = tag_galley.as_ref().map_or(0.0, |g| g.size().x + 12.0 + 6.0);
+        let size = egui::vec2(galley.size().x + 20.0 + tag_w, kit::CONTROL_H);
+        let (rect, r) = ui.allocate_exact_size(size, egui::Sense::click());
+        r.widget_info(|| egui::WidgetInfo::selected(egui::Role::Tab, true, on, label));
+        let corners = if k == 0 {
+            egui::CornerRadius {
+                nw: 6,
+                sw: 6,
+                ..Default::default()
+            }
+        } else {
+            egui::CornerRadius {
+                ne: 6,
+                se: 6,
+                ..Default::default()
+            }
+        };
+        let fill = if on {
+            t.accent
+        } else if r.hovered() {
+            t.hover
+        } else {
+            t.bg
+        };
+        ui.painter().rect(
+            rect,
+            corners,
+            fill,
+            egui::Stroke::new(1.0, if on { t.accent } else { t.line }),
+            egui::StrokeKind::Inside,
+        );
+        let x = rect.left() + 10.0;
+        ui.painter().galley(
+            egui::pos2(x, rect.center().y - galley.size().y / 2.0),
+            galley.clone(),
+            ink,
+        );
+        if let (Some(g), Some((_, red))) = (tag_galley, tag) {
+            let tr = egui::Rect::from_min_size(
+                egui::pos2(x + galley.size().x + 6.0, rect.center().y - 9.0),
+                egui::vec2(g.size().x + 12.0, 18.0),
+            );
+            let bg = if red { t.removed_bg } else { t.warn_bg };
+            let fg = if red { t.removed } else { t.warn };
+            ui.painter().rect_filled(tr, 4.0, bg);
+            ui.painter().galley(tr.center() - g.size() / 2.0, g, fg);
+        }
+        if r.on_hover_text(hint).clicked() {
+            grid.page = page;
+        }
+    }
+    ui.spacing_mut().item_spacing.x = 8.0;
 }
 
 /// Filter and Sort, each with how many conditions or keys are in force.
 fn left_buttons(ui: &mut egui::Ui, grid: &mut GridState) {
-    let conditions = grid.view.applied().conditions.len();
+    let applied = grid.view.applied();
+    let conditions = applied.conditions.len() + usize::from(applied.only.is_some());
     if kit::button(
         ui,
         Some(kit::Icon::Filter),

@@ -15,7 +15,8 @@ use eframe::egui;
 use rowray_core::search::Haystack;
 use rowray_core::stats::detect_formats;
 use rowray_core::view::{
-    Condition, Filter, FilterError, FilterOp, RowFilter, RowView, SortAs, SortKey, build_view,
+    Condition, Filter, FilterError, FilterOp, RowFilter, RowSet, RowView, SortAs, SortKey,
+    build_view,
 };
 use rowray_core::{CancelToken, CsvSource, Error, NumberFormat, Progress, RowIndex};
 
@@ -135,7 +136,7 @@ impl ViewState {
 
     /// A filter or a sort is set.
     pub fn is_active(&self) -> bool {
-        !self.applied.conditions.is_empty() || !self.sort.is_empty()
+        !self.applied.is_empty() || !self.sort.is_empty()
     }
 
     /// What to show while it builds.
@@ -221,6 +222,34 @@ impl ViewState {
         self.focus_value = Some(self.draft.conditions.len() - 1);
     }
 
+    /// Shows only `rows` (a finding's), with the conditions and sort in force.
+    pub fn show_rows(&mut self, rows: RowSet) {
+        self.draft.only = Some(rows.clone());
+        self.applied.only = Some(rows);
+        self.stopped = false;
+    }
+
+    /// Takes the row set out of the filter (the conditions stay).
+    pub fn clear_rows(&mut self) {
+        self.draft.only = None;
+        self.applied.only = None;
+        self.stopped = false;
+    }
+
+    /// Filters to the rows where `column` is empty, at once (an edited, unapplied filter
+    /// is applied with it).
+    pub fn filter_empty(&mut self, column: usize) {
+        let empty = Condition {
+            column,
+            op: FilterOp::Empty,
+            ..Condition::default()
+        };
+        if !self.draft.conditions.contains(&empty) {
+            self.draft.conditions.push(empty);
+        }
+        self.apply_filter();
+    }
+
     /// No filter and no sort (the edited filter too).
     pub fn clear_all(&mut self) {
         self.draft = Filter::default();
@@ -271,7 +300,7 @@ impl ViewState {
         self.error = None;
         self.failed = None;
         let had_view = self.current.is_some();
-        if asked.filter.conditions.is_empty() && asked.sort.is_empty() {
+        if asked.filter.is_empty() && asked.sort.is_empty() {
             self.asked = Some(asked);
             if had_view {
                 self.set_current(None);

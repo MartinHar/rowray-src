@@ -76,7 +76,7 @@ fn right(ui: &mut egui::Ui, grid: &mut GridState, width_id: egui::Id) {
 fn needed(grid: &GridState, view: &View<'_>) -> bool {
     let v = &grid.view;
     v.bar_open
-        || !v.applied().conditions.is_empty()
+        || !v.applied().is_empty()
         || v.current().is_some()
         || v.is_active()
         || v.failed.is_some()
