@@ -5,6 +5,7 @@
 #![deny(unsafe_code)]
 
 pub mod columns;
+pub mod compare;
 mod convert;
 mod dialect;
 mod encoding;

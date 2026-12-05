@@ -148,6 +148,14 @@ pub enum Error {
         source: io::Error,
     },
 
+    /// A comparison by key with no key column.
+    #[error("Choose at least one key column, or match rows by row number.")]
+    NoKeyColumns,
+
+    /// A key column of a comparison isn't among the columns found in both files.
+    #[error("A key column must be in both files. Choose the key columns again.")]
+    KeyColumnMissing,
+
     /// The job was cancelled through its [`CancelToken`](crate::CancelToken).
     #[error("Cancelled.")]
     Cancelled,
