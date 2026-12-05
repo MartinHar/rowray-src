@@ -83,7 +83,7 @@ Report "all good", or the step and row number and what you saw.
 | 06 | Grid view | V1 | ✅ | 2026-12-04 | 2026-12-04 | `de6d0d2` / Martin ✓ 2026-12-04 |
 | 07 | Selection & status bar totals | V1 | ✅ | 2026-12-04 | 2026-12-04 | `cda54e1` / Martin ✓ 2026-12-04 |
 | 08 | Search | V1 | 🧪 | 2026-12-04 | | `d2def1a` / waiting |
-| 09 | Sort & filter | V1 | 🧪 | 2026-12-05 | | see session log / waiting |
+| 09 | Sort & filter | V1 | 🧪 | 2026-12-05 | | `3e715c0` / waiting |
 | 10 | Copy & export | V1 | ⬜ | | | |
 | 11 | Compare engine | V1 | ⬜ | | | |
 | 12 | Compare view | V1 | ⬜ | | | |
@@ -316,7 +316,7 @@ Report "all good", or the step and row number and what you saw.
 ### 2026-12-05 · Step 09 (implementation)
 **Done:** core `view` (`date` ISO reader, `filter`, `sort`, `build_view`); search and totals take an optional row view; app `grid::view` (state, worker, Stop), grid rows as view positions with the file's row numbers, header sort menu and arrows, filter bar, strip summary and notes, Go to row through the view, totals and search following the view. No new dependencies. DECISIONS 017.
 **Tests:** all four gates pass. proptest vs a slow reference; fixture checks (filtered totals, decimal order with ties, search in a view, dates in UTC); cancel; 3 UI tests; 1 GB: sorts 0.28–0.97 s, filters 0.18–0.22 s, in the app 0.6 s with frames ≤ 4 ms. Found while testing: the proportional font has no ↑ ↓ (arrows drawn in monospace, words in the strip); the filter bar's drop-downs had no accessible names (the harness check caught it; hover texts added). Expected values for Martin's test computed from the 1 GB file with a separate Python script.
-**Commits:** `b400627` feat (core), plus the app feat and this docs commit.
+**Commits:** `b400627` feat (core), `3e715c0` feat (app, with these docs).
 **Next:** Martin hand-tests steps 08 and 09; then step 10 (copy & export).
 ### 2026-12-05 · Step 08 (hand test list)
 **Done:** "Manual tests for Martin" section with exact steps and expected values (`d6cc14c`).
