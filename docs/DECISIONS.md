@@ -110,4 +110,11 @@ Rust + egui; no index cache (re-indexing 1 GB should be fast enough); number rul
 - **Not shown before it exists**: Health, Group, Rules, File B, saved comparisons, Copy / Export and "Compare with…" appear in the steps that build them; no disabled placeholders.
 
 **Decision (Claude, technical; Martin can change):**
-- **Column layout saved per file**: order, hidden and pinned columns are kept in `settings.json` for the 50 most recent files, by path, with the header names. Header names are not cell values, so the "don't store file contents" rule is kept. If the header no longer matches, the default layout is used.
+- **Column layout saved per file**: order, widths, hidden and pinned columns are kept in `settings.json` for the 50 most recently used files, by path, with the column count and an xxh3 hash of the header row. No header names are stored, so the settings file holds nothing from inside a file. If the hash or the count no longer matches, the default layout is used.
+- **Column kinds** (type badges) are read from the first 200 rows: a kind wins when at least 80 % of the filled cells have it; codes (`TX-1`, `007`) mixed with plain numbers stay ID. Display only: sort and filter keep their own "Auto" reading.
+
+**Notes from building it (Claude, 2026-12-05):**
+- egui's built-in font has a single weight, so headings are **larger, not bold**. Bundling a bold face would be a new font file and license; not done without asking.
+- The settings button reads **Settings**: the built-in fonts have no ⚙ glyph.
+- Filter, Sort, Show spaces and Columns sit at the **right of the strip**, not in the toolbar, so the toolbar never wraps; when the window is narrow the strip's right group moves to a line of its own.
+- Tabs carry the accessibility role *Tab* (selected state), which also keeps tests from mixing a tab up with a Recent entry of the same name.

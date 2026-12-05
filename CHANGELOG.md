@@ -3,12 +3,24 @@
 All notable changes to Rowray. Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+### Changed
+- New look (Split Desk): files open in tabs next to a Home tab (Cmd/Ctrl+1…9, Ctrl+Tab,
+  Cmd/Ctrl+W; middle-click closes a tab). Home has the drop box, Open file… and Recent files.
+  The theme is under Settings. Encoding, delimiter and Header row moved to the status bar.
+  New indigo colours in light and dark, checked for contrast.
+
 ### Fixed
 - A file opened from the command line with a relative path is saved in Recent as a full path,
   so it no longer shows twice and still opens when Rowray is started from another folder.
   Relative entries left in old settings are dropped. Recent entries are aligned left.
 
 ### Added
+- Columns panel on the left: find a column by name, show or hide it, drag to reorder, pin up
+  to a column, click a name to go to it. The layout of each file comes back the next time it
+  opens, as long as its header is the same (only a hash of the header is saved, no names).
+- Type badges on each column (ID, 123, 1.0, date, time, Aa), read from the first 200 rows.
+- Show spaces (Cmd/Ctrl+.): spaces at the start and end of values show as `·` and empty
+  cells say "empty". Display only: totals, search, sort and filter use the stored value.
 - Sort and filter: right-click a column header to sort ascending or descending, add more
   columns with "Then by", and choose how a column compares (Auto, Text, Number, Date). Numbers
   sort as exact decimals, ISO dates and times by their moment in UTC; cells that aren't numbers
