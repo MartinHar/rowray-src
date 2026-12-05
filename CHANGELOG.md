@@ -4,6 +4,12 @@ All notable changes to Rowray. Versions follow [Semantic Versioning](https://sem
 
 ## [Unreleased]
 ### Added
+- Compare engine (no screen yet; that comes next): matches the rows of two files by one or
+  more key columns or by row number, pairs columns by name in any order or by position with
+  renamed columns, and finds added, removed and changed rows and the changed cells. Options:
+  ignore columns, spaces around values, case, numbers written differently, and a numeric
+  tolerance (absolute or percent). Duplicate and empty keys, columns in one file only and
+  broken rows are reported. Two 1 GB files compare in about 2 seconds.
 - Copy and export. Cmd/Ctrl+C copies the selected cells as TSV (one cell as its plain
   value), ready to paste into Excel; Cmd/Ctrl+Shift+C copies a Markdown table for Jira. The
   Copy button opens "Copy and export" with TSV, CSV, JSON and Markdown, with or without

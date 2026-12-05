@@ -32,3 +32,6 @@
 | 2026-12-05 | 10 | M3 Pro, 18 GB | 32 MiB transactions (bench) | `export/all rows 32 MiB` · `reversed view` · `3 columns, protected` (to a sink) | 86.1 ms (≈ 397 MiB/s) · 86.7 ms · 43.9 ms |
 | 2026-12-05 | 10 | M3 Pro, 18 GB | 32 MiB transactions (bench) | `copy/10k rows x 20` TSV · CSV · JSON · Markdown (200 000 cells) | 6.3 · 6.6 · 8.5 · 6.8 ms (≈ 31–42 ns per cell) |
 | 2026-12-05 | 10 | M3 Pro, 18 GB | `transactions_1g.csv` | Copy a whole column as TSV (`copy_text`, release): amount · id + amount | 1.16 s, 34.5 MB · refused past 50 MB after 0.88 s (the app refuses Cmd+A at once from its size estimate) |
+| 2026-12-05 | 11 | M3 Pro, 18 GB | `compare/1g` pair (2 × 1.06 GB, 5 041 242 rows each) | Compare by `id` with 2 renamed + reordered columns (`compare`, release, files in page cache): exact · trim, case, tolerance 0.01 | 1.32–1.78 s · 1.27–2.21 s (target < 60 s); peak heap 307 MB (target < 1.5 GB, counting allocator, mappings excluded), result 77 MB; results equal the manifest |
+| 2026-12-05 | 11 | M3 Pro, 18 GB | ≈ 32 MiB pair (bench, 157 k rows each) | `compare/by key, exact` · `by key, trim case tolerance` · `by row number` | 42.1 ms (1.46 GiB/s) · 46.7 ms · 15.0 ms |
+

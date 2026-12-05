@@ -8,10 +8,10 @@
 ## Current status
 | Field | Value |
 |---|---|
-| **Current step** | 10 — Copy & export |
-| **Status** | 🧪 10 waiting for Martin's test |
+| **Current step** | 11 — Compare engine |
+| **Status** | 🧪 11 waiting for Martin's check |
 | **Current sub-task** | — |
-| **Next action** | Martin: "Manual tests for Martin" (step 10); then step 11 |
+| **Next action** | Martin: check the step 11 numbers in PERF.md; then step 12 (compare view) |
 | **Last updated** | 2026-12-05 |
 | **Latest version** | none |
 | **CI on `main`** | ✅ green 2026-12-03 (run 47149808346); manual-only from now on (DECISIONS 005) |
@@ -28,22 +28,13 @@
 results. When Martin reports, record the result in the step section and the session log,
 then move the test out of this list. -->
 
-### Step 10 — copy and export (waiting)
-Run `cargo run -p rowray-app --release -- fixtures-data/transactions_1g.csv`.
+### Step 11 — compare engine (waiting)
+Core only, nothing to click. Read the two step 11 lines at the end of `docs/PERF.md`
+(1 GB pair: about 2 s, 307 MB of memory; targets 60 s and 1.5 GB). To see it run yourself:
+`cargo test --release -p rowray-core --test compare -- --ignored --nocapture`
+→ prints two "compare 1 GB pair" lines and `test reference_pair_1g ... ok`.
 
-| # | Do this | Expected result |
-|---|---|---|
-| 1 | Click a cell in **amount**, Shift-click 5 rows down in **currency** (a block of 6 rows × 3 columns). Press **Cmd+C**, paste into Excel (or Numbers). | 6 rows × 3 columns land in separate cells, no header row. The note at the bottom says "Copied 6 rows × 3 columns as TSV". |
-| 2 | Same selection, **Cmd+Shift+C**, paste into a Jira description (or comment). | A table with the column names as its header and the 6 rows. |
-| 3 | Click one **note** cell that holds text, Cmd+C, paste into a text editor. | Just the value, no quotes. "Copied 1 cell". |
-| 4 | Click **Copy** in the toolbar. Try TSV, CSV, JSON, Markdown and With headers on / off; watch the preview; click **Copy as …** and paste. | The preview changes with each choice; the pasted text matches the preview. |
-| 5 | Click the **amount** header (whole column), Cmd+C. | Progress with Stop shows briefly, then "Copied 5 111 750 rows × 1 column as TSV". |
-| 6 | Cmd+A (everything), Cmd+C. | Refused at once: "This selection is too large to copy (over 50 MB). Export the rows to a file instead." Nothing is copied. |
-| 7 | Filter **symbol equals AAPL**, sort **amount** descending, hide a column in the panel. Click **Export**, choose "The columns shown", tick **Protect against spreadsheet formulas**, **Export…**, save on the Desktop. | The Save dialog suggests `transactions_1g (export).csv` next to the source. The note says "Exported 231 503 rows to …". Open the file in Rowray and in Excel: the same rows, in that order, without the hidden column; values unchanged (dates, IDs, leading zeros). |
-| 8 | Export again and in the Save dialog pick **transactions_1g.csv** itself (confirm Replace). | Refused: "… is open in Rowray. Rowray never changes the files it opens: choose another name." The source is unchanged. |
-| 9 | Export all rows (no filter) and click **Stop** in the note while it runs. | "Stopped. Nothing was written." No file is left in the folder. |
-
-Report "all good", or the row number and what happened.
+Report "all good", or what looks wrong.
 
 ## Phase overview
 | # | Step | Phase | Status | Started | Finished | Commit / Martin tested |
@@ -58,8 +49,8 @@ Report "all good", or the row number and what happened.
 | 08 | Search | V1 | ✅ | 2026-12-04 | 2026-12-05 | `d2def1a` / Martin ✓ 2026-12-05 |
 | 09 | Sort & filter | V1 | ✅ | 2026-12-05 | 2026-12-05 | `3e715c0` / Martin ✓ 2026-12-05 |
 | 09b | Split Desk redesign (DECISIONS 018) | V1 | ✅ | 2026-12-05 | 2026-12-05 | `004b7d4` / Martin ✓ 2026-12-05 |
-| 10 | Copy & export | V1 | 🧪 | 2026-12-05 | | |
-| 11 | Compare engine | V1 | ⬜ | | | |
+| 10 | Copy & export | V1 | ✅ | 2026-12-05 | 2026-12-05 | `70ab3d3` / Martin ✓ 2026-12-05 |
+| 11 | Compare engine | V1 | 🧪 | 2026-12-05 | | |
 | 12 | Compare view | V1 | ⬜ | | | |
 | 13 | Compare reports & profiles | V1 | ⬜ | | | |
 | 14 | QA checks & column profile | V1 | ⬜ | | | |
@@ -69,7 +60,7 @@ Report "all good", or the row number and what happened.
 | 18 | Masking in reports | V2 | ⬜ | | | |
 | 19 | Command line (optional) | Last | ⬜ | | | |
 
-**V1:** 10 / 16 · **V2:** 0 / 3 · **Optional:** 0 / 1
+**V1:** 11 / 16 · **V2:** 0 / 3 · **Optional:** 0 / 1
 
 ## Performance targets tracker
 | Action | Target | Measured | Date | Machine |
@@ -78,8 +69,8 @@ Report "all good", or the row number and what happened.
 | Full indexing | < 10 s | 0.8–3.2 s | 2026-12-04 | M3 Pro, 18 GB |
 | Full-text search | < 3 s | 0.17–0.36 s plain text, 0.65–1.5 s regex, 2.0 s worst case (`0`, 30 M cells) | 2026-12-04 | M3 Pro, 18 GB |
 | Sort one column | < 5 s | | | |
-| Compare two 1 GB files | < 60 s | | | |
-| Peak memory in compare | < 1.5 GB | | | |
+| Compare two 1 GB files | < 60 s | 1.3–2.2 s | 2026-12-05 | M3 Pro, 18 GB |
+| Peak memory in compare | < 1.5 GB | 307 MB heap (mappings excluded) | 2026-12-05 | M3 Pro, 18 GB |
 | Scrolling frame p99 | < 16 ms | UI pass 1.50 ms (harness, no GPU); app check by Martin | 2026-12-04 | M3 Pro, 18 GB |
 | Download size | < 20 MB | | | |
 
@@ -328,7 +319,7 @@ Report "all good", or the row number and what happened.
 - Health, Group and Rules views and File B appear in the steps that build them.
 
 ### Step 10 — Copy & export
-**Status:** 🧪 · **Started:** 2026-12-05
+**Status:** ✅ · **Started:** 2026-12-05 · **Finished:** 2026-12-05
 **Plan**
 - [x] Core `export` module: copy a selection as TSV, CSV, JSON or Markdown, with or without headers. Uses the same blocks as totals, works through the sort and filter view, stops at 50 MB, can be cancelled and shows progress
 - [x] Core: export the rows shown (filter and sort applied) to a new CSV: all columns or the shown columns in their order, the source's line ending and BOM, minimal RFC 4180 quoting. Optional formula protection (`'` before `= + - @`, never before a plain number). Changes are counted, never silent
@@ -342,14 +333,40 @@ Report "all good", or the row number and what happened.
 - [x] Exported CSV re-opens with identical values.
 - [x] Export never overwrites the source file.
 **Martin tests by hand**
-- [ ] Paste a selection into Jira and Excel.
-- [ ] Export a filtered view and open it.
+- [x] Paste a selection into Jira and Excel. (Martin ✓ 2026-12-05, all 9 hand tests)
+- [x] Export a filtered view and open it.
 **Results:** core `tests/export.rs` (7 tests; proptest: export read back by the `csv` crate through random views, chosen columns, formula protection, line endings, BOM; TSV copy read back), app `tests/out.rs` (5 tests). 1 GB export 3.05 s (reversed view 2.86 s), same size as the source. Benchmarks in PERF.md. Security review fixes: temp file `create_new`, formula guard covers header, tab, CR and leading spaces.
 **Quality gates (last run):** 2026-12-05 · fmt ✅ · clippy ✅ · test ✅ (core 125 + 2 ignored 1 GB tests, app 76) · deny ✅
 **Known limitations:** A very large non-rectangular selection is copied as its bounding rows × columns (empty where not selected). The note of a finished job hides after 5 s. Masking of sensitive columns comes in step 18; the "Compare report" tab comes in step 13.
 
+### Step 11 — Compare engine
+**Status:** 🧪 · **Started:** 2026-12-05
+**Plan**
+- [x] Core `compare` module (architecture §6). Column plan: pair columns by name (default; order ignored) or by position, with renames (A name → B name); columns in one file only and renames that match nothing are listed
+- [x] Keys: one or more column pairs, or row number. Normalised key (trim, ignore case) hashed with xxh3; per side a table of (hash, row) sorted in parallel; empty keys listed, never matched
+- [x] Merge join of the two sorted tables in parallel hash ranges; every hash run is checked on the real key bytes (collisions split correctly); duplicates reported and paired in order of appearance
+- [x] Cell compare of each pair in A order, in parallel: trim → ignore case → numbers as numbers (column formats detected per file) → tolerance (absolute or percent); ignored columns skipped. Stores only row pairs, status and a changed-column bitmask, plus changes per column
+- [x] Result order: A order, added rows placed after the matched row that comes before them in B; counts; broken rows of each file counted
+- [x] Progress and cancel; u32 row numbers (refuse > 4 294 967 295 rows)
+- [x] Tests: manifest (exact, and with trim / case / numbers / tolerance only the real value changes remain), property tests against a naive reference (self compare, swap = added ↔ removed), forced hash collision, row-number mode, options
+- [x] Ignored 1 GB test: time and peak heap (counting allocator); criterion bench; PERF.md
+**Acceptance criteria** (copied from the step file)
+- [x] Results equal every fixture manifest exactly.
+- [x] Two reference files compare in < 60 s with peak memory < 1.5 GB (excluding mappings).
+- [x] A forced hash collision still gives correct results.
+**Martin tests by hand**
+- [ ] None (core only). Check the numbers in PERF.md.
+**Results:** unit tests (18: column plan, normalisation, cell rules, tolerance, ordering, duplicates, empty keys, row number, missing fields, 130-column masks, forced collisions with constant / 1-bit / top-bit hashes), `tests/compare.rs` (manifests of 3 generated pairs, exact and with trim + case + tolerance; ignored columns; proptest against a naive reference incl. self compare and swap; ignored 1 GB test). 1 GB pair: 1.3–2.2 s, peak heap 307 MB, results equal the manifest. Bench in PERF.md. DECISIONS 020.
+**Quality gates (last run):** 2026-12-05 · fmt ✅ · clippy ✅ · test ✅ · deny ✅
+**Known limitations:** core only; the compare screen is step 12, reports and saved profiles step 13. Case folding is lower-casing (no full Unicode case folding, e.g. `ß` ≠ `SS`).
+
 ## Session log
 <!-- Newest first -->
+### 2026-12-05 · Steps 10, 11
+- Martin: all step 10 hand tests good; step 10 done.
+- Step 11 built: core `compare` (column plan, key tables, parallel merge join, cell rules, ordering), unit, manifest, proptest and 1 GB tests, bench. DECISIONS 020. All gates green.
+- 1 GB pair compares in 1.3–2.2 s with a 307 MB peak heap; results equal the manifest.
+- Next: Martin checks the PERF numbers; then step 12 (compare view).
 ### 2026-12-05 · Steps 09b, 10
 - Martin: 09b looks right (after the status-bar overlap fix `004b7d4`); 09b done.
 - Step 10 built: core copy formats and CSV export (`089203b`), security-review fixes (`250bfee`), app keys, toolbar buttons, "Copy and export" dialog, worker jobs with Stop, notes. DECISIONS 019.
