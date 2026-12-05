@@ -9,11 +9,11 @@
 | Field | Value |
 |---|---|
 | **Current step** | 15 — Hardening & release v1.0.0 |
-| **Status** | 🟦 step 15 waits for Martin's release answer |
-| **Current sub-task** | waiting for Martin: public repo, release-candidate tag |
-| **Next action** | Martin answers the step 15 questions (public repo, version 1.0.0, push + tag `v1.0.0-rc.1`) |
+| **Status** | 🧪 v1.0.0 published; waiting for Martin's download test |
+| **Current sub-task** | Martin installs v1.0.0 from the public repo on a Mac and a Windows machine |
+| **Next action** | Martin's download test (Manual tests for Martin), then step 15 ✅ and V1 done |
 | **Last updated** | 2026-12-05 |
-| **Latest version** | none |
+| **Latest version** | v1.0.0 (2026-12-05) · https://github.com/MartinHar/rowray/releases/tag/v1.0.0 |
 | **CI on `main`** | ✅ green 2026-12-03 (run 47149808346); manual-only from now on (DECISIONS 005) |
 
 ## Blockers / questions for Martin
@@ -30,7 +30,11 @@
 results. When Martin reports, record the result in the step section and the session log,
 then move the test out of this list. -->
 
-(none waiting; step 15's download test comes after the release candidate)
+**Step 15 · Download and install v1.0.0**
+1. Mac: open https://github.com/MartinHar/rowray/releases/latest, download `Rowray-1.0.0-macos-universal.dmg`, open it, drag Rowray to Applications. Launch it; macOS blocks it once → System Settings → Privacy & Security → Open Anyway. Expected: Rowray opens; Settings → About Rowray says 1.0.0; right-click a `.csv` in Finder → Open With lists Rowray; a CSV opens.
+2. Windows 10/11: download `Rowray-1.0.0-windows-x64.zip`, extract, run `Rowray.exe`; SmartScreen → More info → Run anyway. Expected: Rowray opens (icon on the window and the taskbar), About says 1.0.0, a CSV opens by drag and drop.
+3. Optional: `shasum -a 256 <file>` / `Get-FileHash <file>` matches `SHA256SUMS.txt`.
+4. The public page shows the README with the screenshot and no source code.
 
 ## Phase overview
 | # | Step | Phase | Status | Started | Finished | Commit / Martin tested |
@@ -50,7 +54,7 @@ then move the test out of this list. -->
 | 12 | Compare view | V1 | ✅ | 2026-12-05 | 2026-12-05 | `40cd764` / Martin ✓ 2026-12-05 |
 | 13 | Compare reports & profiles | V1 | ✅ | 2026-12-05 | 2026-12-05 | `7bf7f78` / Martin ✓ 2026-12-05 |
 | 14 | QA checks & column profile | V1 | ✅ | 2026-12-05 | 2026-12-05 | `f576a4f` / Martin ✓ 2026-12-05 |
-| 15 | Hardening & release v1.0.0 | V1 | 🟦 | 2026-12-05 | | |
+| 15 | Hardening & release v1.0.0 | V1 | 🧪 | 2026-12-05 | | |
 | 16 | Validation rules | V2 | ⬜ | | | |
 | 17 | Group by with totals | V2 | ⬜ | | | |
 | 18 | Masking in reports | V2 | ⬜ | | | |
@@ -68,7 +72,7 @@ then move the test out of this list. -->
 | Compare two 1 GB files | < 60 s | 1.3–2.2 s | 2026-12-05 | M3 Pro, 18 GB |
 | Peak memory in compare | < 1.5 GB | 307 MB heap (mappings excluded) | 2026-12-05 | M3 Pro, 18 GB |
 | Scrolling frame p99 | < 16 ms | UI pass 1.50 ms (harness, no GPU); app check by Martin. Compare results on the 1 GB pair: p99 1.67–1.82 ms | 2026-12-05 | M3 Pro, 18 GB |
-| Download size | < 20 MB | macOS universal dmg 12.6 MB (local build); Windows zip measured on the first release run | 2026-12-05 | M3 Pro, 18 GB |
+| Download size | < 20 MB | v1.0.0: macOS universal dmg 12.6 MB, Windows x64 zip 6.6 MB | 2026-12-05 | M3 Pro, 18 GB |
 
 ## Step details
 
@@ -357,7 +361,7 @@ then move the test out of this list. -->
 **Known limitations:** core only; the compare screen is step 12, reports and saved profiles step 13. Case folding is lower-casing (no full Unicode case folding, e.g. `ß` ≠ `SS`).
 
 ### Step 15 — Hardening & release v1.0.0
-**Status:** 🟦 · **Started:** 2026-12-05
+**Status:** 🧪 · **Started:** 2026-12-05
 **Plan** (Braceray's crash handler, icon tool, About dialog, release workflow and public-repo scripts, adapted)
 - [x] Crash handling: panic hook writes a local crash log (version, OS, thread, location, message, backtrace) and a second process shows "Rowray hit a bug" with the log's path; "Open issue on GitHub" only on the user's click. Text in quotes or backticks in the message is removed (a Rust panic can quote a string, e.g. a slice error), so no cell value reaches the log
 - [x] Icon: SVG (rows on a dark tile with a scan beam), `tools/icon` renders PNG / `.ico` / `.icns` (outputs committed); window and Dock icon; Windows `.exe` icon and version info (`build.rs`, `winresource`)
@@ -369,10 +373,10 @@ then move the test out of this list. -->
 - [x] Fuzz: add targets for the file check and compare; every target 10 minutes, no crash
 - [x] Measure every target (sort and download size still open in the tracker); audit: no network calls, no cell values in logs (Windows zip size on the first release run)
 - [x] Version 1.0.0, CHANGELOG (user-facing 1.0.0 section = release notes; the development log kept below as 0.1.0, never released)
-- [ ] **Ask Martin** before creating the public repo `MartinHar/rowray`, pushing, tagging (release candidate) or publishing
+- [x] **Ask Martin** before creating the public repo `MartinHar/rowray`, pushing, tagging (release candidate) or publishing
 **Acceptance criteria** (copied from the step file)
 - [ ] Release checklist in testing-strategy.md completed.
-- [ ] The public repo has downloads and docs only, no code.
+- [x] The public repo has downloads and docs only, no code. (https://github.com/MartinHar/rowray, release v1.0.0 = latest)
 **Martin tests by hand**
 - [ ] Download from the public repo and install on a Mac and a Windows machine.
 **Release checklist** (testing-strategy.md)
@@ -381,7 +385,7 @@ then move the test out of this list. -->
 - [ ] Downloads launch on a clean Mac (Apple Silicon) and Windows machine (local dmg: universal, ad-hoc signed, launches; clean machines are Martin's test)
 - [x] No network calls; no cell values in logs (no HTTP code or crate; no log subscriber; the crash log removes quoted text; the issue page opens only on click)
 - [x] LICENSE and THIRD_PARTY_LICENSES.md included in every download (release workflow; local dmg checked)
-- [ ] Source code is not in the public repo (sync script refuses code files; checked once the repo exists)
+- [x] Source code is not in the public repo (public repo holds only .github issue templates, images, LICENSE, README.md, SECURITY.md, THIRD_PARTY_LICENSES.md; checked 2026-12-05)
 **Results:** app `crash` (+ tests), `ui/about`, icons and `tools/icon`, `build.rs`; `packaging/macos`, `packaging/windows`, `packaging/public-repo`; `release.yml`; `scripts/publish-release.sh`, `scripts/sync-public-repo.sh`; fuzz `check_any_bytes`, `compare_any_bytes`. Found on the way: the × on tabs never closed them (fixed, `b4fae65`); UI tests that gave up while a worker ran under load (fixed). DECISIONS 024.
 **Quality gates (last run):** 2026-12-05 · fmt ✅ · clippy ✅ · test ✅ · deny ✅
 
@@ -448,6 +452,11 @@ then move the test out of this list. -->
 
 ## Session log
 <!-- Newest first -->
+### 2026-12-05 · Step 15 (release v1.0.0)
+- Martin: "yes … I want the 1st version be available at github", then "you do everything!".
+- Version 1.0.0 + user-facing CHANGELOG section (`9b7e97f`); gates ✅; pushed `main` and tag `v1.0.0` to `rowray-src`; Release run 47525962973 green (dmg 12.6 MB universal, signature ok; zip 6.6 MB; checksums ok).
+- Created public `MartinHar/rowray` (default branch renamed master → main to match the scripts), synced docs, published v1.0.0 as latest: https://github.com/MartinHar/rowray/releases/tag/v1.0.0
+- Next: Martin's download test on a Mac and a Windows machine (Manual tests), then step 15 ✅.
 ### 2026-12-05 · Steps 13, 14 (done)
 - Martin: "I have checked 13 and 14" → both done. His notes during the tests: tab × didn't close (fixed `b4fae65`), compare columns not resizable (I-003).
 ### 2026-12-05 · Step 15 (implementation)
