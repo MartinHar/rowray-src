@@ -8,6 +8,7 @@ use eframe::egui::{self, Key, Modifiers};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 use rowray_app::grid::selection::{Kind, Mode};
+use rowray_app::grid::view::ViewStatus;
 use rowray_app::grid::{GridState, TotalsStatus};
 use rowray_app::open_file::FileState;
 use rowray_app::settings::SettingsStore;
@@ -15,6 +16,7 @@ use rowray_app::ui::grid::SEARCH_HINT;
 use rowray_app::ui::{FIND_COLUMN, HEADER_LABEL, HOME_HEADING, HOME_TAB, PIN_HERE, RECENT_HEADING};
 use rowray_app::{Action, AppConfig, RowrayApp};
 use rowray_core::ColumnKind;
+use rowray_core::view::{Condition, FilterOp};
 
 /// A folder removed at the end of the test.
 struct TempDir(PathBuf);
@@ -404,6 +406,37 @@ fn show_spaces_marks_the_display_only() {
             }
             assert!(start.elapsed() < Duration::from_secs(10));
         }
+    }
+
+    // Sort and filter read the stored value: " padded " sorts before "plain" (a `·` would
+    // sort after it), and no cell contains `·`.
+    let view_done = |h: &mut Harness<'static, RowrayApp>, generation: u64| {
+        wait(h, "view", |app| {
+            let v = &app.files[0].grid.view;
+            v.generation() != generation && v.status() == ViewStatus::Idle
+        });
+    };
+    let generation = grid(&h).view.generation();
+    grid_mut(&mut h).view.sort_by(0, false);
+    view_done(&mut h, generation);
+    assert_eq!(grid(&h).file_row(0), 0, "\" padded \" sorts first");
+    assert_eq!(grid(&h).file_row(1), 1);
+    for (value, want) in [("·", 0), (" padded ", 1)] {
+        let generation = grid(&h).view.generation();
+        let v = &mut grid_mut(&mut h).view;
+        v.draft.conditions = vec![Condition {
+            column: 0,
+            op: FilterOp::Contains,
+            value: value.into(),
+            value2: String::new(),
+        }];
+        v.apply_filter();
+        view_done(&mut h, generation);
+        assert_eq!(
+            grid(&h).view.current().map(|v| v.len()),
+            Some(want),
+            "filter {value:?}"
+        );
     }
 
     // Off again from the Settings menu's action.
