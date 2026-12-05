@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Rowray app icon: rows of a table on a dark rounded square, the middle row lit by an
+     indigo scan beam. Rendered to PNG / .ico / .icns by `cargo run -p rowray-icon`
+     (tools/icon). -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#22253f"/>
+      <stop offset="1" stop-color="#0d0f1c"/>
+    </linearGradient>
+    <linearGradient id="beam" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#8b86f5" stop-opacity="0"/>
+      <stop offset="0.12" stop-color="#8b86f5" stop-opacity="0.95"/>
+      <stop offset="0.5" stop-color="#d9d7ff" stop-opacity="1"/>
+      <stop offset="0.88" stop-color="#8b86f5" stop-opacity="0.95"/>
+      <stop offset="1" stop-color="#8b86f5" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="glow" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#6d66f0" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#6d66f0" stop-opacity="0.7"/>
+      <stop offset="1" stop-color="#6d66f0" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="blur" x="-20%" y="-200%" width="140%" height="500%">
+      <feGaussianBlur stdDeviation="30"/>
+    </filter>
+    <clipPath id="tile">
+      <rect x="100" y="100" width="824" height="824" rx="185"/>
+    </clipPath>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+  <g clip-path="url(#tile)">
+    <rect x="120" y="440" width="784" height="144" fill="url(#glow)" filter="url(#blur)"/>
+  </g>
+  <!-- header row -->
+  <g fill="#e8eaf8">
+    <rect x="236" y="290" width="150" height="56" rx="16"/>
+    <rect x="416" y="290" width="170" height="56" rx="16"/>
+    <rect x="616" y="290" width="172" height="56" rx="16"/>
+  </g>
+  <!-- data rows -->
+  <g fill="#e8eaf8" fill-opacity="0.32">
+    <rect x="236" y="382" width="150" height="44" rx="14"/>
+    <rect x="416" y="382" width="170" height="44" rx="14"/>
+    <rect x="616" y="382" width="172" height="44" rx="14"/>
+    <rect x="236" y="598" width="150" height="44" rx="14"/>
+    <rect x="416" y="598" width="170" height="44" rx="14"/>
+    <rect x="616" y="598" width="172" height="44" rx="14"/>
+    <rect x="236" y="678" width="150" height="44" rx="14"/>
+    <rect x="416" y="678" width="170" height="44" rx="14"/>
+    <rect x="616" y="678" width="172" height="44" rx="14"/>
+  </g>
+  <!-- the row in the beam -->
+  <rect x="150" y="478" width="724" height="68" rx="34" fill="url(#beam)"/>
+  <g fill="#1a1740" fill-opacity="0.55">
+    <rect x="236" y="500" width="150" height="24" rx="12"/>
+    <rect x="416" y="500" width="170" height="24" rx="12"/>
+    <rect x="616" y="500" width="172" height="24" rx="12"/>
+  </g>
+  <rect x="101.5" y="101.5" width="821" height="821" rx="183.5" fill="none" stroke="#ffffff" stroke-opacity="0.07" stroke-width="3"/>
+</svg>

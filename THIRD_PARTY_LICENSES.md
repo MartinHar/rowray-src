@@ -13,8 +13,8 @@ are licensed under the SIL Open Font License 1.1 and the Ubuntu Font Licence 1.0
 - Unicode License v3 (20 crates)
 - Apache License 2.0 (14 crates)
 - BSD 3-Clause "New" or "Revised" License (4 crates)
+- Boost Software License 1.0 (3 crates)
 - zlib License (3 crates)
-- Boost Software License 1.0 (2 crates)
 - BSD 2-Clause "Simplified" License (1 crates)
 - ISC License (1 crates)
 - SIL Open Font License 1.1 (1 crates)
@@ -1545,6 +1545,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 Used by:
 - error-code 3.4.0
+- xxhash-rust 0.8.21
 
 ```text
 Boost Software License - Version 1.0 - August 17th, 2003

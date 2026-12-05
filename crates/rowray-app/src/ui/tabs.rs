@@ -1,5 +1,6 @@
 //! The tab bar (Split Desk, step 09b): Home, then one tab per open file (spinner while it
-//! opens, × to close), a + button to open a file, and the Settings menu at the right.
+//! opens, × to close), a + button to open a file, and the Settings menu at the right
+//! (theme, Show spaces, columns panel, About Rowray).
 
 use eframe::egui::{self, Sense};
 
@@ -164,7 +165,7 @@ fn tab(
     ((r.inner || whole.clicked()) && !close, close)
 }
 
-/// Settings: theme, Show spaces, columns panel.
+/// Settings: theme, Show spaces, columns panel, About Rowray.
 fn settings_menu(ui: &mut egui::Ui, app: &RowrayApp, actions: &mut Vec<Action>) {
     let w = &mut ui.visuals_mut().widgets;
     w.inactive.bg_stroke = egui::Stroke::NONE;
@@ -203,7 +204,12 @@ fn settings_menu(ui: &mut egui::Ui, app: &RowrayApp, actions: &mut Vec<Action>) 
         {
             actions.push(Action::ToggleColumns);
         }
+        ui.separator();
+        if ui.button(super::about::TITLE).clicked() {
+            actions.push(Action::ShowAbout);
+            ui.close();
+        }
     })
     .response
-    .on_hover_text("Theme, Show spaces and the columns panel");
+    .on_hover_text("Theme, Show spaces, the columns panel and About Rowray");
 }

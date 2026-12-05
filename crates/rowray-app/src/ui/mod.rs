@@ -2,6 +2,7 @@
 //! panel and the centre (Home or a file). Widgets push [`Action`]s; the app applies them
 //! after the frame.
 
+pub mod about;
 mod body;
 mod columns;
 pub mod compare;
@@ -95,6 +96,7 @@ pub fn draw(ui: &mut egui::Ui, app: &mut RowrayApp, actions: &mut Vec<Action>) {
                 home::draw(ui, app, actions);
             }
         });
+    app.about.show(ui.ctx());
     drop_overlay(ui);
 }
 

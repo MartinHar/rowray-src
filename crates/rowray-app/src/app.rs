@@ -86,6 +86,8 @@ pub enum Action {
     Profile(ProfileEdit),
     /// A new comparison set up by the profile of this name; its files are chosen next.
     RunProfile(String),
+    /// Show the About Rowray window.
+    ShowAbout,
 }
 
 /// The application.
@@ -112,6 +114,8 @@ pub struct RowrayApp {
     cpu_usage: Option<f32>,
     /// The window title last sent.
     title: String,
+    /// The About Rowray window.
+    pub about: crate::ui::about::About,
 }
 
 impl RowrayApp {
@@ -135,6 +139,7 @@ impl RowrayApp {
             frame_stats: FrameStats::default(),
             cpu_usage: None,
             title: String::new(),
+            about: Default::default(),
         }
     }
 
@@ -422,6 +427,7 @@ impl RowrayApp {
                 self.settings.columns_visible = !self.settings.columns_visible;
                 self.store.save(&self.settings);
             }
+            Action::ShowAbout => self.about.open = true,
             Action::ToggleSpaces => {
                 self.settings.show_spaces = !self.settings.show_spaces;
                 self.store.save(&self.settings);

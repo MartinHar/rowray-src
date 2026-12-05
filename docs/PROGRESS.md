@@ -8,10 +8,10 @@
 ## Current status
 | Field | Value |
 |---|---|
-| **Current step** | 14 — QA checks & column profile (step 13 🧪 waits for Martin's hand tests) |
-| **Status** | 🧪 waiting for Martin's tests (steps 13 and 14) |
-| **Current sub-task** | — |
-| **Next action** | Martin runs the step 13 and step 14 hand tests ("Manual tests for Martin") |
+| **Current step** | 15 — Hardening & release v1.0.0 (steps 13 and 14 🧪 wait for Martin's hand tests) |
+| **Status** | 🟦 step 15 in progress; 🧪 steps 13 and 14 wait for Martin's tests |
+| **Current sub-task** | crash log, icon, About |
+| **Next action** | Claude builds step 15 up to the release-candidate tag, then asks Martin before the public repo, tag or release; Martin runs the step 13 and 14 hand tests when he can |
 | **Last updated** | 2026-12-05 |
 | **Latest version** | none |
 | **CI on `main`** | ✅ green 2026-12-03 (run 47149808346); manual-only from now on (DECISIONS 005) |
@@ -68,7 +68,7 @@ then move the test out of this list. -->
 | 12 | Compare view | V1 | ✅ | 2026-12-05 | 2026-12-05 | `40cd764` / Martin ✓ 2026-12-05 |
 | 13 | Compare reports & profiles | V1 | 🧪 | 2026-12-05 | | |
 | 14 | QA checks & column profile | V1 | 🧪 | 2026-12-05 | | `f576a4f` / waiting |
-| 15 | Hardening & release v1.0.0 | V1 | ⬜ | | | |
+| 15 | Hardening & release v1.0.0 | V1 | 🟦 | 2026-12-05 | | |
 | 16 | Validation rules | V2 | ⬜ | | | |
 | 17 | Group by with totals | V2 | ⬜ | | | |
 | 18 | Masking in reports | V2 | ⬜ | | | |
@@ -373,6 +373,26 @@ then move the test out of this list. -->
 **Results:** unit tests (18: column plan, normalisation, cell rules, tolerance, ordering, duplicates, empty keys, row number, missing fields, 130-column masks, forced collisions with constant / 1-bit / top-bit hashes), `tests/compare.rs` (manifests of 3 generated pairs, exact and with trim + case + tolerance; ignored columns; proptest against a naive reference incl. self compare and swap; ignored 1 GB test). 1 GB pair: 1.3–2.2 s, peak heap 307 MB, results equal the manifest. Bench in PERF.md. DECISIONS 020.
 **Quality gates (last run):** 2026-12-05 · fmt ✅ · clippy ✅ · test ✅ · deny ✅
 **Known limitations:** core only; the compare screen is step 12, reports and saved profiles step 13. Case folding is lower-casing (no full Unicode case folding, e.g. `ß` ≠ `SS`).
+
+### Step 15 — Hardening & release v1.0.0
+**Status:** 🟦 · **Started:** 2026-12-05
+**Plan** (Braceray's crash handler, icon tool, About dialog, release workflow and public-repo scripts, adapted)
+- [ ] Crash handling: panic hook writes a local crash log (version, OS, thread, location, message, backtrace) and a second process shows "Rowray hit a bug" with the log's path; "Open issue on GitHub" only on the user's click. Text in quotes or backticks in the message is removed (a Rust panic can quote a string, e.g. a slice error), so no cell value reaches the log
+- [ ] Icon: SVG (rows on a dark tile with a scan beam), `tools/icon` renders PNG / `.ico` / `.icns` (outputs committed); window and Dock icon; Windows `.exe` icon and version info (`build.rs`, `winresource`)
+- [ ] About Rowray (Settings menu): icon, version, tagline, license, project link, privacy line, third-party licenses viewer
+- [ ] macOS bundle: `Info.plist` with CSV / TSV / TXT document types (Alternate, I-001), `make-app.sh` (ad-hoc signed); Windows `README.txt`
+- [ ] Release workflow on tag `v*`: Windows x64 zip, macOS universal dmg, SHA256SUMS, notes from CHANGELOG; LICENSE and THIRD_PARTY_LICENSES.md in every download
+- [ ] `packaging/public-repo/` (README, SECURITY.md, issue templates, images), `scripts/publish-release.sh`, `scripts/sync-public-repo.sh`
+- [ ] User README with install steps for unsigned apps
+- [ ] Fuzz: add targets for the file check and compare; every target 10 minutes, no crash
+- [ ] Measure every target (sort and download size still open in the tracker); audit: no network calls, no cell values in logs
+- [ ] Version 1.0.0, CHANGELOG
+- [ ] **Ask Martin** before creating the public repo `MartinHar/rowray`, pushing, tagging (release candidate) or publishing
+**Acceptance criteria** (copied from the step file)
+- [ ] Release checklist in testing-strategy.md completed.
+- [ ] The public repo has downloads and docs only, no code.
+**Martin tests by hand**
+- [ ] Download from the public repo and install on a Mac and a Windows machine.
 
 ### Step 14 — QA checks & column profile
 **Status:** 🧪 · **Started:** 2026-12-05
