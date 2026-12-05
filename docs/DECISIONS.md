@@ -114,7 +114,15 @@ Rust + egui; no index cache (re-indexing 1 GB should be fast enough); number rul
 - **Column kinds** (type badges) are read from the first 200 rows: a kind wins when at least 80 % of the filled cells have it; codes (`TX-1`, `007`) mixed with plain numbers stay ID. Display only: sort and filter keep their own "Auto" reading.
 
 **Notes from building it (Claude, 2026-12-05):**
-- egui's built-in font has a single weight, so headings are **larger, not bold**. Bundling a bold face would be a new font file and license; not done without asking.
+- ~~egui's built-in font has a single weight, so headings are larger, not bold.~~ Superseded below (system fonts).
 - The settings button reads **Settings**: the built-in fonts have no ⚙ glyph.
-- Filter, Sort, Show spaces and Columns sit at the **right of the strip**, not in the toolbar, so the toolbar never wraps; when the window is narrow the strip's right group moves to a line of its own.
+- ~~Filter, Sort, Show spaces and Columns sit at the right of the strip.~~ Superseded below (1:1 pass).
+
+**1:1 pass with the mockup (Martin 2026-12-05: "make it look exactly like the mockup; the filter controls are too spread out"):**
+- **Fonts**: Rowray reads the **system's own UI font at start** — San Francisco (`/System/Library/Fonts/SFNS.ttf`, variable: text optical size, weight 600 for bold) on macOS, Segoe UI (+ Semibold) on Windows, with SF Mono / Consolas for monospace. Nothing is bundled or redistributed, so no font license applies; the fonts are read in `main` before the window opens. egui's built-in fonts stay behind them as fallbacks, and the tests always use only the built-in ones (the same layout on every machine). Headings and header names are real bold now.
+- **Number cells are monospace and right-aligned**: San Francisco's digits differ in width, so decimals wouldn't line up; equal-width slots left visible gaps around `1`. Cells with marks (`↵ → □ ·`) are monospace too (the UI font lacks those glyphs).
+- **Toolbar** as in the mockup: Data, one search field (icon, text, count `1 / 52`, ↑ ↓, results list, Aa / ab / .*, history, clear), the column choice, Filter n, Sort n; at the right Go to row, Show spaces, Cell details (Copy, Export, Compare join later). The columns panel is shown or hidden from Settings only. Screen readers (and tests) still get the full names ("Match case", "1 of 52 matching cells").
+- **Strip** = the mockup's filter strip: conditions as chips `[column | test | value ×]`, + Add condition, all / any (from two conditions), Aa, Apply while edited, the summary, Clear at the right. It shows only when it has something to say (filter, sort, broken rows, frozen / hidden columns). "Row N of M" moved to the status bar.
+- **Status bar**: `5 111 750 rows`, the cursor's row, columns and size, borderless Encoding / Delimiter / Header chips, totals at the right in the mockup's order (Sum, Count, Numeric, Average, Min, Max, Skipped), laid out right to left in one pass.
+- **Icons** are drawn (search, filter, sort, file, close, chevrons, list, clock): the fonts have none.
 - Tabs carry the accessibility role *Tab* (selected state), which also keeps tests from mixing a tab up with a Recent entry of the same name.

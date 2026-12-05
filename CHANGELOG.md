@@ -8,6 +8,12 @@ All notable changes to Rowray. Versions follow [Semantic Versioning](https://sem
   Cmd/Ctrl+W; middle-click closes a tab). Home has the drop box, Open file… and Recent files.
   The theme is under Settings. Encoding, delimiter and Header row moved to the status bar.
   New indigo colours in light and dark, checked for contrast.
+- The look now follows the Split Desk mockup closely: the system's own font (San Francisco on
+  macOS, Segoe UI on Windows) with bold headings; one compact search field with the match
+  count, previous / next, the results list and the Aa / ab / .* options inside; Filter and
+  Sort buttons with counts; filter conditions as chips on one line; bold column headers with
+  the type right after the name; numbers right-aligned so decimals line up; the cursor's row
+  and borderless encoding, delimiter and header chips in the status bar, totals at the right.
 
 ### Fixed
 - A file opened from the command line with a relative path is saved in Recent as a full path,

@@ -9,9 +9,9 @@
 | Field | Value |
 |---|---|
 | **Current step** | 09b — Split Desk redesign: matching the mockup 1:1 |
-| **Status** | 🟦 In progress (09b follow-up) |
-| **Current sub-task** | 09b: toolbar, filter strip, grid, status bar and fonts as in the mockup |
-| **Next action** | Finish the mockup pass, then Martin looks at it side by side with the mockup |
+| **Status** | 🧪 09b waiting for Martin's look |
+| **Current sub-task** | — |
+| **Next action** | Martin: "Manual tests for Martin" (09b look); then step 10 |
 | **Last updated** | 2026-12-05 |
 | **Latest version** | none |
 | **CI on `main`** | ✅ green 2026-12-03 (run 47149808346); manual-only from now on (DECISIONS 005) |
@@ -28,7 +28,21 @@
 results. When Martin reports, record the result in the step section and the session log,
 then move the test out of this list. -->
 
-_None waiting._
+### Step 09b — the look, side by side with the mockup (waiting)
+Run `cargo run -p rowray-app --release -- fixtures-data/transactions_1g.csv` and open
+`docs/design/rowray-design-versions.html` → **4. Split Desk** → **View, search, filter** next to it.
+
+| # | Do this | Expected result |
+|---|---|---|
+| 1 | Look at the window as it opens. | Tabs on a grey-lilac bar (file tab white, with a file icon and ×); the toolbar is **one line**: Data, the search field, All columns, Filter, Sort … Go to row…, Show spaces, Cell details. Text is in the Mac's own font (San Francisco), headers in **bold** with a grey type after the name (`amount 1.0`). No strip under the toolbar yet. |
+| 2 | Right-click **symbol** → Filter by this column…, choose **equals**, type `AAPL`, Enter. Right-click **amount** → Sort descending. | One strip line: filter icon, the chip **symbol · equals · AAPL ×**, + Add condition, Aa, "Showing 231 503 of 5 111 750 rows · sorted by amount (largest first)", **Clear filter and sort** at the right. Filter shows **1**, Sort shows **1**. `symbol` has a small filter icon, `amount` an indigo ↓. |
+| 3 | Cmd+F, type `AAPL`, Enter. | The count sits **inside** the field (`1 / 231 503`); ↑ ↓, the list icon (results), Aa, ab, .* and the history chevron are inside it too. |
+| 4 | Look at `price`, `amount`, `quantity`. | Numbers are right-aligned and their decimal points line up. |
+| 5 | Look at the status bar; click the **amount** header. | `5 111 750 rows`, `Row … of 5 111 750`, columns and size, then **UTF-8 ⌄ · Comma ⌄ · Header ✓** without boxes; the totals at the right edge (Sum, Count, Numeric, Average, Min, Max, Skipped) with the numbers in bold. |
+| 6 | Settings → Dark. | Same layout in dark; everything readable. |
+| 7 | Make the window narrow (about 1000 pt wide). | Go to row…, Show spaces and Cell details move to a second toolbar line; nothing overlaps. |
+
+Report "looks right", or the row number and what still differs from the mockup.
 
 ## Phase overview
 | # | Step | Phase | Status | Started | Finished | Commit / Martin tested |
@@ -42,7 +56,7 @@ _None waiting._
 | 07 | Selection & status bar totals | V1 | ✅ | 2026-12-04 | 2026-12-04 | `cda54e1` / Martin ✓ 2026-12-04 |
 | 08 | Search | V1 | ✅ | 2026-12-04 | 2026-12-05 | `d2def1a` / Martin ✓ 2026-12-05 |
 | 09 | Sort & filter | V1 | ✅ | 2026-12-05 | 2026-12-05 | `3e715c0` / Martin ✓ 2026-12-05 |
-| 09b | Split Desk redesign (DECISIONS 018) | V1 | 🟦 | 2026-12-05 | | |
+| 09b | Split Desk redesign (DECISIONS 018) | V1 | 🧪 | 2026-12-05 | | |
 | 10 | Copy & export | V1 | ⬜ | | | |
 | 11 | Compare engine | V1 | ⬜ | | | |
 | 12 | Compare view | V1 | ⬜ | | | |
@@ -271,7 +285,7 @@ _None waiting._
 **Known limitations:** Filter and sort aren't saved across restarts. Text sorts by code point after ASCII case folding (no locale collation: `é` after `z`). Go to row in a sorted view scans the view (≈ 2–5 ms). A sort's final merge can't be stopped half-way (≈ 0.3 s on 1 GB). Header arrows are drawn in the monospace font (the proportional font has none).
 
 ### Step 09b — Split Desk redesign
-**Status:** 🟦 · **Started:** 2026-12-05
+**Status:** 🧪 · **Started:** 2026-12-05
 **Plan**
 - [x] Core: `column_kinds` (ID, integer, decimal, date, time, text, empty) from the first 200 rows; `header_hash` (xxh3 of the header row) for saved layouts
 - [x] Theme: Split Desk tokens (indigo accent) light and dark, diff colours for step 12; contrast test extended
@@ -299,12 +313,12 @@ _None waiting._
 - [x] Change encoding and delimiter from the status bar. (Martin ✓ 2026-12-05)
 - [x] Look at light and dark: anything hard to read? (Martin ✓ 2026-12-05: readable, but the look isn't 1:1 with the mockup; filter and toolbar controls too spread out → follow-up below)
 **Follow-up: match the mockup 1:1** (Martin 2026-12-05)
-- [ ] Fonts: the system UI font at runtime (San Francisco / Segoe UI; nothing bundled), real bold for headings and header names; built-in fonts as fallback
-- [ ] Toolbar: Data, one search field (icon, count, History and Aa / ab / .* inside), column, ↑ ↓, Results, Filter n, Sort n; Go to row, Show spaces, Columns, Cell details at the right
-- [ ] Strip: panel band; filter conditions as chips [column | test | value ×], + Add condition, summary, Clear at the right
-- [ ] Grid: 25 pt rows, no zebra, thin lines; "Row" numbers; bold header names with inline type badge and accent sort arrow; numbers right-aligned with aligned digits
-- [ ] Columns panel (accent checkboxes, hint), status bar (borderless chips, totals at the right), tabs (icons); drawn icons
-- [ ] Screenshots side by side with the mockup; all gates; 1 GB frame time
+- [x] Fonts: the system UI font at runtime (San Francisco / Segoe UI; nothing bundled), real bold for headings and header names; built-in fonts as fallback
+- [x] Toolbar: Data, one search field (icon, count, ↑ ↓, results list, Aa / ab / .*, history inside), column, Filter n, Sort n; Go to row, Show spaces, Cell details at the right (Columns toggle in Settings only, to fit)
+- [x] Strip: panel band, shown only when needed; filter conditions as chips [column | test | value ×], + Add condition, summary, Clear at the right ("Row N of M" moved to the status bar)
+- [x] Grid: 25 pt rows, no zebra, thin lines; "Row" numbers; bold header names with inline type badge and accent sort arrow; numbers right-aligned in monospace (equal slots for SF digits left gaps)
+- [x] Columns panel (accent checkboxes, hint), status bar (borderless chips, totals at the right), tabs (icons); drawn icons
+- [x] Screenshots side by side with the mockup (light, dark, Home, grid, filtered + sorted); all gates; 1 GB scroll p99 0.70 ms, max 0.74 ms; totals / search / sort frames ≤ 3.2 ms
 **Quality gates (last run):** 2026-12-05 · fmt ✅ · clippy ✅ · test ✅ · deny ✅ (`scripts/ci-local.sh`)
 **Known limitations:**
 - Headings are larger but not bold: egui's built-in font has one weight (DECISIONS 018).
@@ -313,6 +327,12 @@ _None waiting._
 
 ## Session log
 <!-- Newest first -->
+### 2026-12-05 · Step 09b (1:1 with the mockup)
+- Done: system fonts at runtime (bold headings), compact search field, Filter / Sort with counts, filter chips on a strip shown only when needed, grid restyle (25 pt rows, bold headers with inline type, mono right-aligned numbers), status bar chips and right-aligned totals (one pass: no jump), Home and tabs with drawn icons, columns panel with accent checkboxes (DECISIONS 018 notes).
+- Tests: all gates green; 1 GB scroll p99 0.70 ms. Compared screenshots with the mockup (light / dark / Home / filtered + sorted).
+- Commits: `6d84700` (app), docs.
+- Next: Martin compares with the mockup ("Manual tests for Martin").
+
 ### 2026-12-05 · Steps 08, 09, 09b (hand tests)
 - Martin ran every hand test of 08, 09 and 09b: all good. 08 and 09 done. 09b stays open: the app doesn't look 1:1 like the mockup (toolbar and filter controls too spread out); follow-up plan in the step section.
 
