@@ -8,10 +8,10 @@
 ## Current status
 | Field | Value |
 |---|---|
-| **Current step** | 15 — Hardening & release v1.0.0 (steps 13 and 14 🧪 wait for Martin's hand tests) |
-| **Status** | 🟦 step 15 in progress; 🧪 steps 13 and 14 wait for Martin's tests |
+| **Current step** | 15 — Hardening & release v1.0.0 |
+| **Status** | 🟦 step 15 waits for Martin's release answer |
 | **Current sub-task** | waiting for Martin: public repo, release-candidate tag |
-| **Next action** | Martin answers the step 15 questions (public repo, version 1.0.0, push + tag `v1.0.0-rc.1`); runs the step 13 and 14 hand tests when he can |
+| **Next action** | Martin answers the step 15 questions (public repo, version 1.0.0, push + tag `v1.0.0-rc.1`) |
 | **Last updated** | 2026-12-05 |
 | **Latest version** | none |
 | **CI on `main`** | ✅ green 2026-12-03 (run 47149808346); manual-only from now on (DECISIONS 005) |
@@ -30,27 +30,7 @@
 results. When Martin reports, record the result in the step section and the session log,
 then move the test out of this list. -->
 
-**Step 13 — compare reports & profiles** (build: `cargo run --release -p rowray-app`)
-1. **Report to Jira.** Home → Compare two files → choose `fixtures-data/compare/small/a.csv` and `b.csv`. In the columns table map the two renamed columns (`amount` → `total_amount`, `customer_name` → `customer`), click Compare. Click **Report…** → HTML report → **Save report…**, save to the Desktop.
-   - Expected: a note at the bottom "Saved a vs b report.html · all 100 differences". The file opens offline in Safari/Chrome (turn Wi-Fi off to be sure): 100 differences, Changed 60 · Added 20 · Removed 20, warnings about 10 duplicate keys in each file and 1 empty key each, a table with old (struck, red) → new (green) values.
-   - Attach the HTML file to a test Jira ticket and open the attachment preview: the same content, nothing missing.
-2. **CSV of differences.** Report… → CSV of differences → Save report… → open it in Excel or Numbers.
-   - Expected: columns status, row_a, row_b, id, column, value_a, value_b; 60 changed rows give one line per changed cell, plus 20 "added" and 20 "removed" lines; values exactly as in the files (leading zeros, dates as written).
-3. **Profile on new files.** On the results click **Save as profile**, name it "Small daily", Save. Go to Home: "Saved comparisons" lists it with "key id · …". Make copies of the two files elsewhere and change a few values in the copy of b.csv with a text editor. On Home click **Run on new files…** → choose the two copies.
-   - Expected: the setup opens with "Profile: Small daily", the key `id` and both renames already set; Compare shows your edits as changed cells (plus the 100 known differences).
-4. **Missing column warning.** In your copy of a.csv rename the header `id` to `ref`, run the profile again on it.
-   - Expected: under "Before you start": "Profile “Small daily”: Key column “id” is not in a.csv. Choose another key." and Compare stays disabled until you choose a key.
-5. **Rename and delete** on Home: Rename → type a new name → Save; Delete → "Yes, delete". The list follows; restart Rowray and the change is kept.
-
-**Step 14 — Health (file check & column profile)** (build: `cargo run --release -p rowray-app`; make the test files with `cargo run --release -p gen-fixtures -- variants --out ~/Desktop/variants`)
-1. **Broken file.** Open `~/Desktop/variants/broken_rows.csv`, click **Health** (next to Data).
-   - Expected: "Health of broken_rows.csv", "4 problems that break rows. Checked 100 rows in 0.0 s." Red dots for "Wrong number of fields: 21 / 17 / 22 instead of 20" (1 row each, rows 11, 26, 61) and "Quote opened and never closed" (row 100). The Health switch shows a red 4.
-   - Click **Show rows** on each: the grid shows just that row, a chip "Health: …" in the strip; × on the chip shows all 100 rows again.
-2. **Health file.** Open `health.csv`, click Health.
-   - Expected: nothing that breaks rows, 7 things to look at: invalid UTF-8 (2 rows: 501, 1401), values with spaces (33 rows), empty rows (151, 1501), blank lines (3 lines, after rows 301 and 1201), rows that don't end like most (LF; rows 701, 702, 1801), “symbol” used 2 times (columns 6, 15), column 20 has no name. Show rows on each; turn on Show spaces for the spaces rows to see the `·`.
-   - Columns table: `fee` has empty cells: click its number → grid filtered "fee is empty". id min 100001; trade_date a date; unique counts without "≈".
-3. **Big file.** Open `fixtures-data/transactions_1g.csv`, click Health: progress bar, the window stays smooth, done in about 1–2 s. Unique of `id`, `txn_ref`, `amount` show "≈"; hover one for the explanation. Try **Stop checking** while it runs, then **Check again**.
-4. Look at it in light and dark: anything hard to read or badly placed?
+(none waiting; step 15's download test comes after the release candidate)
 
 ## Phase overview
 | # | Step | Phase | Status | Started | Finished | Commit / Martin tested |
@@ -68,15 +48,15 @@ then move the test out of this list. -->
 | 10 | Copy & export | V1 | ✅ | 2026-12-05 | 2026-12-05 | `70ab3d3` / Martin ✓ 2026-12-05 |
 | 11 | Compare engine | V1 | ✅ | 2026-12-05 | 2026-12-05 | `d6906d7` / Martin ✓ 2026-12-05 |
 | 12 | Compare view | V1 | ✅ | 2026-12-05 | 2026-12-05 | `40cd764` / Martin ✓ 2026-12-05 |
-| 13 | Compare reports & profiles | V1 | 🧪 | 2026-12-05 | | |
-| 14 | QA checks & column profile | V1 | 🧪 | 2026-12-05 | | `f576a4f` / waiting |
+| 13 | Compare reports & profiles | V1 | ✅ | 2026-12-05 | 2026-12-05 | `7bf7f78` / Martin ✓ 2026-12-05 |
+| 14 | QA checks & column profile | V1 | ✅ | 2026-12-05 | 2026-12-05 | `f576a4f` / Martin ✓ 2026-12-05 |
 | 15 | Hardening & release v1.0.0 | V1 | 🟦 | 2026-12-05 | | |
 | 16 | Validation rules | V2 | ⬜ | | | |
 | 17 | Group by with totals | V2 | ⬜ | | | |
 | 18 | Masking in reports | V2 | ⬜ | | | |
 | 19 | Command line (optional) | Last | ⬜ | | | |
 
-**V1:** 13 / 16 · **V2:** 0 / 3 · **Optional:** 0 / 1
+**V1:** 15 / 16 · **V2:** 0 / 3 · **Optional:** 0 / 1
 
 ## Performance targets tracker
 | Action | Target | Measured | Date | Machine |
@@ -406,7 +386,7 @@ then move the test out of this list. -->
 **Quality gates (last run):** 2026-12-05 · fmt ✅ · clippy ✅ · test ✅ · deny ✅
 
 ### Step 14 — QA checks & column profile
-**Status:** 🧪 · **Started:** 2026-12-05
+**Status:** ✅ · **Started:** 2026-12-05 · **Finished:** 2026-12-05
 **Plan** (Split Desk mockup: a **Health** view next to Data in the file toolbar, with a badge of problems; "Health of file.csv", a findings table with "Show rows", then a Columns table)
 - [x] Core `check` module: one pass over every row on all cores, progress and cancel. Findings: wrong field count (one line per field count, from the index), quote never closed, text that isn't valid UTF-8 (UTF-8 files) or characters that could not be read (converted files, `�`), values with spaces at the start or end (cells and rows), rows with every field empty, blank lines (skipped when reading), mixed line endings (rows not ending like most), duplicate or empty header names. Each finding: rows (data rows, ascending), cells, first row; "breaks rows" or "to look at"
 - [x] Core column profile in the same pass: type over every cell (same rules as the badges), number format, empty, missing (broken rows), unique, duplicated (= filled − unique), min and max (numbers by value, dates by time, others as text; shown as stored)
@@ -419,13 +399,13 @@ then move the test out of this list. -->
 - [x] Findings match the fixture manifests. (core `tests/check.rs`: `broken_rows.csv` field counts and quote = manifest; new `health.csv` = its `checks` manifest, every finding, rows, counts and the profile of all 20 columns; transactions empty counts = manifest; profile and row findings = a `csv`-crate reference, incl. 128 proptest files; UI `tests/health.rs` the same through the page)
 - [x] Profiling the reference file never freezes the UI. (1 GB in the app: 1.30 s, frames p99 1.49 ms, max 3.28 ms; Stop and Check again tested)
 **Martin tests by hand**
-- [ ] Open a deliberately broken file and follow each finding. (exact steps in "Manual tests for Martin")
+- [x] Open a deliberately broken file and follow each finding. (Martin ✓ 2026-12-05) (exact steps in "Manual tests for Martin")
 **Results:** core `check` (findings + profile in one parallel pass, KMV unique counter, 1 GB in 1.17 s), `view::RowSet` (filter by a finding's rows), generator `variants/health.csv` with a `checks` manifest. App: `grid/health` (worker job, Page), `ui/grid/health` and `ui/grid/profile` (page, findings, virtualized column table), Data | Health switch with a finding count, row-set chip. Fix after the security review: very wide files capped at 16 384 profiled columns and fewer workers (`cf5ff83`). DECISIONS 023.
 **Quality gates (last run):** 2026-12-05 · fmt ✅ · clippy ✅ · test ✅ · deny ✅ · bench `check` new; `view` filter A/B +3 % (noise, PERF)
 **Known limitations:** the check runs when Health is opened, not on open (no badge count until then). Unique counts are exact up to 17 476 values per column on a 12-core Mac (then "≈", ≈ 1 % off). Duplicate values can't be listed row by row (counts only). Text min/max is code-point order.
 
 ### Step 13 — Compare reports & profiles
-**Status:** 🧪 · **Started:** 2026-12-05
+**Status:** ✅ · **Started:** 2026-12-05 · **Finished:** 2026-12-05
 **Plan** (Split Desk mockup: "Report…" and "Save profile" in the results headline, "Save as profile" / "Load profile" on the setup, "Saved comparisons" on Home with "Run on new files…")
 - [x] Core `compare::report`: CSV of differences (one row per changed cell, added or removed row: status, Row A, Row B, key, column, value in A, value in B; every difference, values as stored, optional formula protection) and a self-contained HTML report (files, options, summary, warnings, changes per column, the first 10 000 differences with the total stated; inline CSS, no script, no external resource, every value HTML-escaped). Both written through the export's temporary file + rename; a compared file is never the target.
 - [x] App: "Report…" dialog on the results (HTML report / CSV of differences, formula protection for CSV), Save dialog, worker with progress and Stop, note when done.
@@ -438,8 +418,8 @@ then move the test out of this list. -->
 - [x] Cell values containing HTML are shown as text. (core test with `<script>`, `<img onerror>`, `&`, quotes, a file name with `<>`)
 - [x] A saved profile reproduces the same result. (UI test: saved from the results, loaded through the setup's menu on the same files: same options, counts and rows)
 **Martin tests by hand**
-- [ ] Attach a report to a test Jira ticket.
-- [ ] Re-run a saved profile on new files.
+- [x] Attach a report to a test Jira ticket. (Martin ✓ 2026-12-05)
+- [x] Re-run a saved profile on new files. (Martin ✓ 2026-12-05)
 (exact steps in "Manual tests for Martin")
 **Results:** core `compare::report` (CSV and HTML writers, `utc_stamp`), `export::write_new_file` (temp file + rename shared with export). App: `profiles` (stored by header name, applied when the files' columns are read, missing columns named), `compare::report` (dialog state, Save dialog, worker, note), `ui/compare/dialogs` (Report, Save as profile, Load profile, note), Home "Saved comparisons". Tests: core `tests/report.rs` (5 + ignored 1 GB), app `profiles` unit tests (4), UI `tests/reports.rs` (4). DECISIONS 022.
 **Quality gates (last run):** 2026-12-05 · fmt ✅ · clippy ✅ · test ✅ · deny ✅ · bench export / compare within noise (PERF)
@@ -468,6 +448,8 @@ then move the test out of this list. -->
 
 ## Session log
 <!-- Newest first -->
+### 2026-12-05 · Steps 13, 14 (done)
+- Martin: "I have checked 13 and 14" → both done. His notes during the tests: tab × didn't close (fixed `b4fae65`), compare columns not resizable (I-003).
 ### 2026-12-05 · Step 15 (implementation)
 - Martin: "CONTINUE" → step 15 built while steps 13 and 14 wait for hand tests.
 - Built: crash log without cell values + dialog, icon + `tools/icon`, About Rowray, `.exe` resources, macOS bundle with CSV document types (I-001), release workflow, public-repo files and scripts, two fuzz targets. Local universal dmg 12.6 MB, launches. Fuzz 10 min × 5, no crash. DECISIONS 024.
