@@ -8,10 +8,10 @@
 ## Current status
 | Field | Value |
 |---|---|
-| **Current step** | 09b — Split Desk redesign (08, 09 and 09b wait for Martin's hand test) |
-| **Status** | 🧪 08, 09 and 09b waiting for Martin's test |
-| **Current sub-task** | — |
-| **Next action** | Martin: run "Manual tests for Martin" (08 and 09 on the saved build, then 09b) and report; then step 10 |
+| **Current step** | 09b — Split Desk redesign: matching the mockup 1:1 |
+| **Status** | 🟦 In progress (09b follow-up) |
+| **Current sub-task** | 09b: toolbar, filter strip, grid, status bar and fonts as in the mockup |
+| **Next action** | Finish the mockup pass, then Martin looks at it side by side with the mockup |
 | **Last updated** | 2026-12-05 |
 | **Latest version** | none |
 | **CI on `main`** | ✅ green 2026-12-03 (run 47149808346); manual-only from now on (DECISIONS 005) |
@@ -28,74 +28,7 @@
 results. When Martin reports, record the result in the step section and the session log,
 then move the test out of this list. -->
 
-**Steps 08 and 09 are tested on a saved build** (the app's layout changes in step 09b): use
-`target/hand-test/rowray-step08-09 fixtures-data/transactions_1g.csv` instead of the `cargo run` line below.
-
-**Before you start:** in a terminal in the project folder, run
-`cargo run -p rowray-app --release -- fixtures-data/transactions_1g.csv`
-(the 1 GB reference file: 5 111 750 rows, 20 columns). Wait until the status bar shows the
-full row count; the search bar works only after that.
-
-### Step 08 — Search (waiting)
-| # | Do this | Expected result |
-|---|---|---|
-| 1 | Right after opening (don't click any cell), press Cmd+F, type `NEEDLE_RARE`, press Enter. | In well under a second the bar shows **1 of 52 matching cells**. The grid jumps to the row with `id` **100008**; its `note` cell is outlined and tinted. |
-| 2 | Press Enter (or F3) three times. | Count goes 2, 3, 4 of 52; the `id` goes **200008**, **300008**, **400008** (one match every 100 000 rows). |
-| 3 | Press Shift+F3 (or Shift+Enter) until you are on 1 of 52, then once more. | Goes back to `id` 100008, then to **52 of 52**, `id` **5200008**, with the note "Continued from the bottom". |
-| 4 | Press F3 once. | Back to **1 of 52**, `id` 100008, note "Continued from the top". |
-| 5 | Click **Results**. Click the 10th line of the list. | The list has 52 lines (row, column `note`, the text with `NEEDLE_RARE` marked). The grid jumps to `id` **1000008**. |
-| 6 | Clear the field, type `needle_common`, press Enter (Match case off). | **48 554** matching cells (cells with `needle_common` in any letter case). The count rises while it runs and finishes in under a second. |
-| 7 | Turn on **Match case**. | The search runs again by itself: **33 840** matching cells. |
-| 8 | Press F3 a few times quickly, then scroll the results list to the end. | Each press moves to the next tinted cell without a stall; the list scrolls smoothly to line 33 840. |
-| 9 | Turn on **Regex**, type `(abc`, press Enter. | A red line under the bar: **This regular expression isn't valid: unclosed group.** No crash. |
-| 10 | Type the regex `^.*e.*e.*e.*$`, press Enter, and click **Stop** while it counts (it takes about 1–2 s; if it ends before you click, that is fine — skip this row). | It stops; the matches found so far stay and the bar says not every row was searched. |
-| 11 | Open **History**. | It lists your searches this session, newest first. Clicking one fills the field and searches. |
-| 12 | Quit Rowray and start it again with the same command. Open **History**. | History is **empty** (greyed out). Searches are never saved to disk. |
-
-Report "all good", or the step number and what you saw.
-
-### Step 09 — Sort & filter (waiting)
-Start Rowray as above and wait for the full row count. Columns used: `symbol`, `amount`,
-`settle_time`, `id` (the first column).
-
-| # | Do this | Expected result |
-|---|---|---|
-| 1 | Right-click the **symbol** header → **Filter by this column…** | A filter bar opens under the strip with one condition: `symbol` · `contains` · an empty field with the cursor in it. |
-| 2 | Change `contains` to **equals**, type `AAPL`, press Enter. | In under a second the strip shows **Showing 231 503 of 5 111 750 rows**. Every `symbol` cell is `AAPL`. The row numbers on the left jump (they are the file's: the first is **14**, `id` 100014). |
-| 3 | Right-click the **amount** header → **Sort descending**. | The strip adds **· sorted by amount (largest first)**; the `amount` header shows **↓**. Top row: `amount` **99998.24**, `id` **1850934**, row number **1 750 934**. |
-| 4 | Click the **amount** header (selects the whole column). | Status bar: **Sum 1 492 076 248.97**, Count **231 503**, Numeric **231 503**, Max **99 998.24**, Min **-99 995.05**, nothing skipped. |
-| 5 | Press Cmd+↓ (last row). | Last row: `amount` **-99995.05**, `id` **408113**. |
-| 6 | Search (Cmd+F) for `MSFT`, Enter. Then for `AAPL`, Enter. | `MSFT`: **No matches** (only the rows shown are searched). `AAPL`: **231 503 matching cells** (one per row shown); F3 steps through the rows shown in their sorted order. |
-| 7 | Click **Go to row…**, type `1`, Enter. Then replace it with `14`, Enter. | `1`: **Row 1 doesn't pass the filter.** `14`: the cursor goes to the row numbered 14 (`id` 100014). |
-| 8 | Right-click **settle_time** → **Sort ascending**. | Strip: **sorted by settle_time (oldest first)**; times go up from the top. |
-| 9 | Right-click **amount** → **Then by this, descending**. | The headers show **↑1** on `settle_time` and **↓2** on `amount`. |
-| 10 | In the filter bar click **Add condition**, set it to `amount` · `number ≥` · `abc`, press Enter. | A red line under it: **Type a number for "number ≥" (dot decimal (1,234.56) in this column).** The rows shown don't change. Then click **Remove** on that condition and **Apply filter**: the red line goes away, still 231 503 rows. |
-| 11 | Click **Clear filter and sort** (in the strip). | **5 111 750** rows in file order again (top row `id` 100001); no arrows in the headers; the filter bar is empty. |
-| 12 | Right-click **amount** → **Sort ascending**, and click **Stop sorting** in the strip while it runs (about half a second, so you may miss it; then skip this row). | It stops and says **Stopped: the rows shown are the previous ones.** |
-
-Report "all good", or the step and row number and what you saw.
-
-### Step 09b — Split Desk redesign (waiting)
-Run the new build: `cargo run -p rowray-app --release` (no file). For test 4 first make a
-small file with padded values: in the project folder run
-`printf 'name,amount\n padded ,  5 \nplain,7\n,1\n' > target/padded.csv`
-
-| # | Do this | Expected result |
-|---|---|---|
-| 1 | Look at the window before opening anything. | Tabs at the top: **Home** (selected), **+**, **Settings** at the right. Home shows **Open a CSV file to read it**, a line saying Rowray never changes the file, a dashed box **Drop a CSV file here** with **Open file…**, and **Recent files** below. |
-| 2 | Open `fixtures-data/transactions_10k.csv` with **Open file…**, drag `fixtures-data/variants/semicolon.csv` onto the window, then click **Home** and open a third file from **Recent files**. | Each file opens in its own tab, to the right of Home, and becomes the shown tab. |
-| 3 | Press Cmd+1, Cmd+2, Cmd+3, then Ctrl+Tab and Ctrl+Shift+Tab. Close one tab with its **×**, one with a middle click, one with Cmd+W. | Cmd+N shows the Nth file; Ctrl+Tab goes to the next tab (Home included) and back. Each close removes that tab; with none left, Home shows. |
-| 4 | Open `target/padded.csv`. Click **Show spaces** in the strip (or Cmd+.). Then click the first cell of `name` and press Space (Cell details). | The cells show `·padded·` and `··5·`; the empty cell shows a grey **empty**. Cell details shows the value as stored (` padded `, no `·`). Clicking the `amount` header sums **13** (spaces don't stop it counting). Cmd+. again turns the marks off. |
-| 5 | Open `transactions_10k.csv`. In the **Columns** panel on the left type `amo` in **Find column**. | Only `amount` is listed, with its type badge **1.0** (decimal). Clear the field. |
-| 6 | Untick `email`; drag `amount` up to just under `id`; right-click `symbol` → **Pin up to here**. | `email` disappears from the grid (the panel shows it greyed, the count says 19 of 20); `amount` is the second column; columns up to `symbol` stay put when you scroll right, and say **pinned** in the panel. Click a name in the panel: the grid scrolls to that column. |
-| 7 | Quit Rowray, start it again and open `transactions_10k.csv` from Recent. | The layout from row 6 is back: `email` hidden, `amount` second, columns pinned up to `symbol`. |
-| 8 | Look at the headers. | Each header has a small grey badge at its right: `id` **123**, `txn_ref` **ID**, `account` **ID** (leading zeros), `quantity` **123**, `amount` **1.0**, `trade_date` **date**, `customer_name` **Aa**. Hover a badge in the panel for its meaning. |
-| 9 | Open `fixtures-data/variants/windows1252.csv`. In the status bar set **Encoding** to **UTF-8**, then back to **Auto**. | With UTF-8, `customer_name` row 1 shows `Zo�` (replacement character); with Auto it is `Zoë` again and the box says the detected encoding. |
-| 10 | Open `fixtures-data/variants/semicolon.csv`. Set **Delimiter** to **Comma**, then **Auto**. Untick **Header row**, then tick it again. | Comma: each row is one long column. Auto: 20 columns again, box says Semicolon (auto). Header row off: the names become row 1 (201 rows); on: 200 rows. |
-| 11 | Settings → Theme: Light, then Dark. Look at Home, the grid, the columns panel, the strip and the filter bar in each. | Everything is easy to read in both; the selected tab and buttons in force show in indigo. Tell me anything hard to read or that looks off. |
-| 12 | Make the window narrow (about 900 points wide) with a file open. | The strip's buttons move to a second line rather than overlap; nothing is cut off. |
-
-Report "all good", or the row number and what you saw.
+_None waiting._
 
 ## Phase overview
 | # | Step | Phase | Status | Started | Finished | Commit / Martin tested |
@@ -107,9 +40,9 @@ Report "all good", or the row number and what you saw.
 | 05 | App shell | V1 | ✅ | 2026-12-04 | 2026-12-04 | `6463bfa` / Martin ✓ 2026-12-04 |
 | 06 | Grid view | V1 | ✅ | 2026-12-04 | 2026-12-04 | `de6d0d2` / Martin ✓ 2026-12-04 |
 | 07 | Selection & status bar totals | V1 | ✅ | 2026-12-04 | 2026-12-04 | `cda54e1` / Martin ✓ 2026-12-04 |
-| 08 | Search | V1 | 🧪 | 2026-12-04 | | `d2def1a` / waiting |
-| 09 | Sort & filter | V1 | 🧪 | 2026-12-05 | | `3e715c0` / waiting |
-| 09b | Split Desk redesign (DECISIONS 018) | V1 | 🧪 | 2026-12-05 | | |
+| 08 | Search | V1 | ✅ | 2026-12-04 | 2026-12-05 | `d2def1a` / Martin ✓ 2026-12-05 |
+| 09 | Sort & filter | V1 | ✅ | 2026-12-05 | 2026-12-05 | `3e715c0` / Martin ✓ 2026-12-05 |
+| 09b | Split Desk redesign (DECISIONS 018) | V1 | 🟦 | 2026-12-05 | | |
 | 10 | Copy & export | V1 | ⬜ | | | |
 | 11 | Compare engine | V1 | ⬜ | | | |
 | 12 | Compare view | V1 | ⬜ | | | |
@@ -296,7 +229,7 @@ Report "all good", or the row number and what you saw.
 **Known limitations:** Column number formats aren't saved across restarts. A selection is lost when columns are moved, hidden or shown. Copying selected cells is step 10 (here only the totals are copied). Ranges added with Cmd/Ctrl-click are kept as a list: thousands of separate clicks would slow the totals' set-up (not the reading). `$` is always read as USD.
 
 ### Step 08 — Search
-**Status:** 🧪 · **Started:** 2026-12-04
+**Status:** ✅ · **Done:** 2026-12-05 · **Started:** 2026-12-04
 **Plan**
 - [x] Core `search`: a query (text, plain / regex, match case, whole word, all columns or one) compiles to one `regex::bytes` matcher per cell (plain text escaped; case-insensitive = Unicode simple case folding; whole word = no letter, digit or `_` right before or after). Invalid regex → a clear one-line message
 - [x] Fast path: plain text without `"` is first looked for in each row's raw bytes; a row with no hit and no quote character is skipped unparsed (its cells are its raw bytes split at delimiters). Rows with a quote (`"ab"cd` reads as `abcd`), any row for a regex, and text with `"` are parsed and checked cell by cell
@@ -313,12 +246,12 @@ Report "all good", or the row number and what you saw.
 - [x] Full search of the reference file < 3 s and cancellable. (1 GB, release: plain 0.17–0.36 s, regex 0.65–1.5 s, worst case `0` with 30 M matching cells 1.97 s; in the app 0.2 s with frames ≤ 6.2 ms. Cancel between 4096-row units: core test stops after the first batch; UI test: Stop on a running regex search keeps the matches and says "not every row was searched")
 - [x] An invalid regex shows a clear message. ("This regular expression isn't valid: unclosed group." under the bar; unit + UI tests)
 **Martin tests by hand**
-- [ ] Search for a common and a rare value; jump through results.
+- [x] Search for a common and a rare value; jump through results. (Martin ✓ 2026-12-05, all 12 rows)
 **Quality gates (last run):** 2026-12-04 · fmt ✓ · clippy ✓ · tests (core 59 unit + 6 search + 7 stats…, app 27 unit + 6 search + 8 grid + 9 shell + 5 totals; ignored 1 GB tests run separately and pass) ✓ · deny ✓ · bench `--quick`: index / number / totals within noise of step 07 (≤ 6 %, p > 0.05); new `search` baseline in PERF.md
 **Known limitations:** Only the first 1 000 000 matching cells can be stepped through, listed and highlighted (all are counted; the bar says so). Highlights are whole cells, not the matched characters (the results list marks the characters). A match past the first 256 KiB of a very long row is found and counted but that part of the row isn't drawn. Next / previous follow column numbers, not the order of moved columns. The column choice and options are per file and not saved.
 
 ### Step 09 — Sort & filter
-**Status:** 🧪 · **Started:** 2026-12-05
+**Status:** ✅ · **Done:** 2026-12-05 · **Started:** 2026-12-05
 **Plan**
 - [x] Core `view`: a row view is a `Vec<u32>` of data rows (architecture §4); the file is never reordered. Built on a worker from a filter and a sort, all cores, progress and cancel per chunk
 - [x] Core `filter`: conditions on a column — contains, doesn't contain, equals, regex, is empty, isn't empty, number ≥, number ≤, number between — with Match case; all (AND) or any (OR). Numbers read with `rowray-core::number` (the column's format). Cells that aren't numbers in a number condition, and fields broken rows lack, are counted and shown
@@ -333,12 +266,12 @@ Report "all good", or the row number and what you saw.
 - [x] Single-column sort of the reference file < 5 s, cancellable. (1 GB, release: amount 0.57 s, symbol 0.28 s, settle_time 0.50 s; in the app 0.61–0.67 s with frames ≤ 4 ms. Cancel checked between 16 384-row units: core test with a cancelled token; the app's Stop keeps the previous rows — not covered by a UI test, the 1 GB sort is too quick to stop reliably in one)
 - [x] Sort is stable and decimal-correct. (proptest vs a `csv`-crate + `Vec::sort_by` reference, 256 cases with mixed numbers, `10`/`10.0`, text, ISO dates with offsets, empty and missing fields, 0–2 keys; fixture: amounts ordered, equal amounts in file order; UI: `10.50` and `10.5` keep file order)
 **Martin tests by hand**
-- [ ] Filter one symbol, sort by amount, select the column and check the sum. (exact steps and values in "Manual tests for Martin")
+- [x] Filter one symbol, sort by amount, select the column and check the sum. (Martin ✓ 2026-12-05, all 12 rows)
 **Quality gates (last run):** 2026-12-05 · fmt ✓ · clippy ✓ · tests (core 67 unit + 3 view + earlier, app 28 unit + 3 view + earlier UI tests; ignored 1 GB tests run separately and pass) ✓ · deny ✓ · bench `--quick`: index / number / totals / search within noise of step 08 (search/regex checked by alternating builds under load, see PERF.md); new `view` baseline
 **Known limitations:** Filter and sort aren't saved across restarts. Text sorts by code point after ASCII case folding (no locale collation: `é` after `z`). Go to row in a sorted view scans the view (≈ 2–5 ms). A sort's final merge can't be stopped half-way (≈ 0.3 s on 1 GB). Header arrows are drawn in the monospace font (the proportional font has none).
 
 ### Step 09b — Split Desk redesign
-**Status:** 🧪 · **Started:** 2026-12-05
+**Status:** 🟦 · **Started:** 2026-12-05
 **Plan**
 - [x] Core: `column_kinds` (ID, integer, decimal, date, time, text, empty) from the first 200 rows; `header_hash` (xxh3 of the header row) for saved layouts
 - [x] Theme: Split Desk tokens (indigo accent) light and dark, diff colours for step 12; contrast test extended
@@ -354,17 +287,24 @@ Report "all good", or the row number and what you saw.
 - [x] Quality gates; frame time on the 1 GB file
 **Acceptance criteria** (copied from the step file)
 - [x] Every behaviour of steps 05–09 still works; all existing tests pass (moved to the new places where needed, never deleted).
-- [ ] Opening by dialog, drag & drop, Recent, command line and macOS Open With all open a tab. (Drop, Recent and command line by test; the dialog and Open With use the same path — Martin's test 2.)
+- [x] Opening by dialog, drag & drop, Recent, command line and macOS Open With all open a tab. (Drop, Recent and command line by test; dialog by Martin's test 2.)
 - [x] Text and its background reach a 4.5:1 contrast in both themes (unit test over the tokens).
 - [x] Space marks never reach copy, totals, search, sort or filter (test: totals, search, sort, filter and the cell details read the stored value; cell copy comes with step 10).
 - [x] The column layout of a file comes back after a restart; a file whose header changed gets the default layout, never a wrong one (test).
 - [x] Scrolling the 1 GB reference file stays at frame p99 < 16 ms: 700 frames p50 0.34 · p99 0.62 · max 1.35 ms (UI pass, release). During totals, search and sort the slowest frame was 5.4 ms.
 **Martin tests by hand** (exact steps in "Manual tests for Martin")
-- [ ] Open three files (dialog, drop, Recent); switch with tabs and Cmd+1…3; close with Cmd+W.
-- [ ] Hide, reorder and pin columns in the panel; quit, reopen the file: the layout is back.
-- [ ] Turn on Show spaces on a file with padded values; the stored value has no `·`.
-- [ ] Change encoding and delimiter from the status bar.
-- [ ] Look at light and dark: anything hard to read?
+- [x] Open three files (dialog, drop, Recent); switch with tabs and Cmd+1…3; close with Cmd+W. (Martin ✓ 2026-12-05)
+- [x] Hide, reorder and pin columns in the panel; quit, reopen the file: the layout is back. (Martin ✓ 2026-12-05)
+- [x] Turn on Show spaces on a file with padded values; the stored value has no `·`. (Martin ✓ 2026-12-05)
+- [x] Change encoding and delimiter from the status bar. (Martin ✓ 2026-12-05)
+- [x] Look at light and dark: anything hard to read? (Martin ✓ 2026-12-05: readable, but the look isn't 1:1 with the mockup; filter and toolbar controls too spread out → follow-up below)
+**Follow-up: match the mockup 1:1** (Martin 2026-12-05)
+- [ ] Fonts: the system UI font at runtime (San Francisco / Segoe UI; nothing bundled), real bold for headings and header names; built-in fonts as fallback
+- [ ] Toolbar: Data, one search field (icon, count, History and Aa / ab / .* inside), column, ↑ ↓, Results, Filter n, Sort n; Go to row, Show spaces, Columns, Cell details at the right
+- [ ] Strip: panel band; filter conditions as chips [column | test | value ×], + Add condition, summary, Clear at the right
+- [ ] Grid: 25 pt rows, no zebra, thin lines; "Row" numbers; bold header names with inline type badge and accent sort arrow; numbers right-aligned with aligned digits
+- [ ] Columns panel (accent checkboxes, hint), status bar (borderless chips, totals at the right), tabs (icons); drawn icons
+- [ ] Screenshots side by side with the mockup; all gates; 1 GB frame time
 **Quality gates (last run):** 2026-12-05 · fmt ✅ · clippy ✅ · test ✅ · deny ✅ (`scripts/ci-local.sh`)
 **Known limitations:**
 - Headings are larger but not bold: egui's built-in font has one weight (DECISIONS 018).
@@ -373,6 +313,9 @@ Report "all good", or the row number and what you saw.
 
 ## Session log
 <!-- Newest first -->
+### 2026-12-05 · Steps 08, 09, 09b (hand tests)
+- Martin ran every hand test of 08, 09 and 09b: all good. 08 and 09 done. 09b stays open: the app doesn't look 1:1 like the mockup (toolbar and filter controls too spread out); follow-up plan in the step section.
+
 ### 2026-12-05 · Step 09b (implementation)
 - Done: column kinds and header hash in core; Split Desk theme; tabs with Home; Home screen; columns panel (find, hide, drag, pin, jump); saved column layouts per file (path + header hash, no names); type badges; Show spaces; overrides in the status bar; strip buttons wrap to a second line when narrow; Go to row keeps focus when the strip wraps.
 - Tests: all gates green; new `tests/split_desk.rs` (6). 1 GB scroll p99 0.62 ms.
