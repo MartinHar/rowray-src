@@ -209,8 +209,8 @@ fn counts_equal_the_manifest_and_moves_wrap() {
         wait(&mut h, "column search", search_done);
         assert_eq!(count(&h), want, "column {column}");
     }
-    let saved = &h.state().settings.search_history;
-    assert_eq!(saved.first().map(String::as_str), Some("needle_common"));
+    let history = h.state().search_history.items();
+    assert_eq!(history.first().map(String::as_str), Some("needle_common"));
 }
 
 #[test]
@@ -337,8 +337,22 @@ fn search_waits_for_the_row_count() {
 #[test]
 fn history_fills_the_field_and_can_be_cleared() {
     let dir = TempDir::new("history");
-    let mut h = open(dir.file("h.csv", b"a,b\nred,blue\ngreen,red\n"));
+    let settings = dir.0.join("settings.json");
+    let mut h = harness(AppConfig {
+        files: vec![dir.file("h.csv", b"a,b\nred,blue\ngreen,red\n")],
+        settings_path: Some(settings.clone()),
+        ..AppConfig::default()
+    });
+    wait(&mut h, "indexed", ready);
     search_for(&mut h, "red");
+    // Kept while Rowray runs, never written to the settings file.
+    assert_eq!(h.state().search_history.items(), ["red"]);
+    h.state().store().flush();
+    let saved = std::fs::read_to_string(&settings).unwrap();
+    assert!(
+        !saved.contains("\"red\"") && !saved.contains("search_history"),
+        "{saved}"
+    );
     assert_eq!(count(&h), 2);
     h.state_mut().files[0].grid.search.text = "zzz".into();
     h.run();
@@ -353,7 +367,7 @@ fn history_fills_the_field_and_can_be_cleared() {
     h.run();
     h.get_by_label(CLEAR_HISTORY).click();
     h.run_steps(2);
-    assert!(h.state().settings.search_history.is_empty());
+    assert!(h.state().search_history.items().is_empty());
 }
 
 /// Searches of the 1 GB reference file in the app. Run with

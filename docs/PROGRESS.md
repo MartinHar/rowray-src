@@ -11,14 +11,14 @@
 | **Current step** | 08 — Search |
 | **Status** | 🧪 Waiting for Martin's test |
 | **Current sub-task** | Martin tests search by hand |
-| **Next action** | Martin: search a common and a rare value, jump through results; answer the history question |
-| **Last updated** | 2026-12-04 |
+| **Next action** | Martin: search a common and a rare value, jump through results |
+| **Last updated** | 2026-12-05 |
 | **Latest version** | none |
 | **CI on `main`** | ✅ green 2026-12-03 (run 47149808346); manual-only from now on (DECISIONS 005) |
 
 ## Blockers / questions for Martin
 <!-- - [ ] YYYY-MM-DD · Step NN · question or blocker · what you need from me -->
-- [ ] 2026-12-04 · Step 08 · Search history is saved in the settings file across restarts; a search may be a value from a file (ID, name). Keep it saved / only while Rowray runs / off? · your choice
+- [x] 2026-12-04 · Step 08 · Search history is saved in the settings file across restarts; a search may be a value from a file (ID, name). Keep it saved / only while Rowray runs / off? · your choice → keep only while Rowray runs; done 2026-12-05 (DECISIONS 016)
 - [x] 2026-12-04 · Step 05 · macOS Finder "Open With" / double-click needs an Apple Event handler written with `unsafe` objc2 calls (Braceray's `open_requests.rs`, ported as is) and `objc2` deps. OK to add? · Yes, now / later (step 15) / no → "whenever you think best" → added now (DECISIONS 013)
 - [x] 2026-12-04 · Step 03 · Add a SIGBUS guard (as in Braceray, DECISIONS 028) so a file truncated by another program while open doesn't crash Rowray on macOS? Needs `unsafe` signal handling outside `mmap` and a direct `libc` dependency. · Yes / no / later (step 15) → Yes, now; added (DECISIONS 010).
 - [x] 2026-12-03 · Step 01 · May I create the private repo `MartinHar/rowray-src` and push `main`? → Yes; created and pushed. CI made manual-only, test locally (DECISIONS 005).
@@ -230,7 +230,7 @@
 - [x] App search bar above the grid: field (Cmd/Ctrl+F), Match case / Whole word / Regex toggles, column choice, count ("3 of 51 234"), previous / next, results list toggle, Stop while running. Enter searches (or next if unchanged), Shift+Enter previous, F3 / Shift+F3 anywhere; wraps at the ends
 - [x] Highlights: matching cells tinted, the current one outlined; a match in a hidden column says so
 - [x] Results list (virtualised): row, column, the cell text; click jumps
-- [x] Search history: last 20 searches in the settings, a menu next to the field, "Clear history"
+- [x] Search history: last 20 searches, a menu next to the field, "Clear history"; in memory only, never saved (Martin 2026-12-05); an old saved history is removed from `settings.json` on start
 - [x] Search waits for the full index (starts by itself when counting ends)
 - [x] Tests: unit tests of the matcher (modes, words, Unicode, bad regex); counts = manifest needles (case and no case, all columns and the note column); proptest against a slow reference (`csv` crate + naive matching) on random CSV; quotes, line breaks in cells, broken rows; cancel; streaming order; UI tests (type, Enter, F3 / Shift+F3, list click, invalid regex, toggles); ignored 1 GB timing test; bench `search`
 **Acceptance criteria** (copied from the step file)
@@ -244,6 +244,11 @@
 
 ## Session log
 <!-- Newest first -->
+### 2026-12-05 · Step 08 (search history)
+**Martin:** step 08 not hand-tested yet. History question answered: keep only while Rowray runs.
+**Done:** search history moved out of `Settings` into an in-memory `search_history` module on the app; never written to disk. A `search_history` left in `settings.json` by the first build is dropped and the file rewritten at start. DECISIONS 016 and CHANGELOG updated.
+**Tests:** all four gates pass (`scripts/ci-local.sh`). New: unit tests for the history and for removing an old saved history; the history UI test now uses a real settings file and checks the search never reaches it.
+**Next:** Martin hand-tests step 08; then step 09 (sort & filter).
 ### 2026-12-04 · Step 08 (implementation)
 **Done:** core `search` (query → `regex::bytes` matcher, plain-text row prefilter, rayon units in ordered batches, exact count, first 1 M kept, cancel/progress); app `grid::search` (state, worker, next/previous with wrap, auto-jump), search bar (Cmd/Ctrl+F, Enter / Shift+Enter, F3 / Shift+F3, options, column, count, Stop), cell highlights, results list, search history in settings. Dep: `regex` (core). DECISIONS 016. THIRD_PARTY_LICENSES.md regenerated.
 **Tests:** all four gates pass. Manifests matched (12 MiB and 1 GB); proptest vs a slow `csv`-crate reference (256 cases × 2); 1 GB under 3 s for every query tried; app 0.2 s with frames ≤ 6.2 ms. Found while testing: egui's plain-key shortcut also matches Shift (Shift+F3 went forward) → Shift checked first; the bundled font has no "▾" (the history button is now "History").

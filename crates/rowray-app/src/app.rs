@@ -11,6 +11,7 @@ use rowray_core::OpenOptions;
 
 use crate::dialog::OpenDialog;
 use crate::open_file::{OpenEnv, OpenFile, canonical_key};
+use crate::search_history::SearchHistory;
 use crate::settings::{Settings, SettingsStore, ThemeChoice};
 use crate::ui::debug_overlay::{self, FrameStats};
 use crate::{open_requests, theme, ui};
@@ -73,6 +74,8 @@ pub struct RowrayApp {
     /// Saved settings (theme, recent files, sidebar).
     pub settings: Settings,
     store: SettingsStore,
+    /// Recent searches, in memory only (never saved).
+    pub search_history: SearchHistory,
     /// Open files, in sidebar order.
     pub files: Vec<OpenFile>,
     /// Id of the file shown.
@@ -96,6 +99,7 @@ impl RowrayApp {
         RowrayApp {
             settings,
             store,
+            search_history: SearchHistory::default(),
             files: Vec::new(),
             active: None,
             next_id: 1,
@@ -144,7 +148,7 @@ impl RowrayApp {
         }
 
         ui::draw(ui, self, &mut actions);
-        self.save_search_history();
+        self.take_search_history();
         for action in actions {
             self.apply(&ctx, action);
         }
@@ -155,22 +159,16 @@ impl RowrayApp {
             .record(frame_start.elapsed().as_secs_f32() * 1000.0, cpu_ms);
     }
 
-    /// Takes searches made (and Clear history) from the grids into the saved settings.
-    fn save_search_history(&mut self) {
-        let mut changed = false;
+    /// Takes searches made (and Clear history) from the grids into the in-memory history.
+    fn take_search_history(&mut self) {
         for file in &mut self.files {
             let s = &mut file.grid.search;
             if std::mem::take(&mut s.history_clear) {
-                self.settings.search_history.clear();
-                changed = true;
+                self.search_history.clear();
             }
             if let Some(text) = s.history_add.take() {
-                self.settings.add_search(&text);
-                changed = true;
+                self.search_history.add(&text);
             }
-        }
-        if changed {
-            self.store.save(&self.settings);
         }
     }
 

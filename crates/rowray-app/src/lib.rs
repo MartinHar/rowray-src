@@ -5,6 +5,7 @@ pub mod dialog;
 pub mod grid;
 pub mod open_file;
 pub mod open_requests;
+pub mod search_history;
 pub mod settings;
 pub mod theme;
 pub mod ui;

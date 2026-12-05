@@ -106,9 +106,9 @@ pub struct SearchState {
     pub note: Option<String>,
     /// A search waits for the full index.
     pub pending: bool,
-    /// Text to add to the saved history (taken by the app).
+    /// Text to add to the history (taken by the app).
     pub history_add: Option<String>,
-    /// The user asked to clear the saved history (taken by the app).
+    /// The user asked to clear the history (taken by the app).
     pub history_clear: bool,
     results: Option<Results>,
     running: Option<Running>,

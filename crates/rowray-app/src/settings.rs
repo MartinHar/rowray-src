@@ -14,10 +14,6 @@ use serde_json::{Map, Value};
 
 /// Most recent files kept.
 pub const MAX_RECENT: usize = 15;
-/// Most searches kept in the history.
-pub const MAX_SEARCH_HISTORY: usize = 20;
-/// Longest search kept in the history, in characters.
-pub const MAX_SEARCH_CHARS: usize = 500;
 /// Sidebar width limits, in points.
 pub const SIDEBAR_WIDTH: std::ops::RangeInclusive<f32> = 160.0..=480.0;
 
@@ -48,7 +44,8 @@ impl ThemeChoice {
     }
 }
 
-/// Everything the app saves. Never holds file contents.
+/// Everything the app saves. Never holds file contents, nor searches (they may be values
+/// from a file; see [`crate::search_history`]).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Settings {
     /// Colour theme.
@@ -59,8 +56,6 @@ pub struct Settings {
     pub sidebar_visible: bool,
     /// Sidebar width in points.
     pub sidebar_width: f32,
-    /// Recent searches, newest first (what the user typed, never file contents).
-    pub search_history: Vec<String>,
 }
 
 impl Default for Settings {
@@ -70,7 +65,6 @@ impl Default for Settings {
             recent_files: Vec::new(),
             sidebar_visible: true,
             sidebar_width: 220.0,
-            search_history: Vec::new(),
         }
     }
 }
@@ -83,17 +77,6 @@ impl Settings {
         self.recent_files.truncate(MAX_RECENT);
     }
 
-    /// Puts `text` first in the search history (once), keeping at most
-    /// [`MAX_SEARCH_HISTORY`]. Empty or very long text isn't kept.
-    pub fn add_search(&mut self, text: &str) {
-        if text.is_empty() || text.chars().count() > MAX_SEARCH_CHARS {
-            return;
-        }
-        self.search_history.retain(|t| t != text);
-        self.search_history.insert(0, text.to_owned());
-        self.search_history.truncate(MAX_SEARCH_HISTORY);
-    }
-
     /// Removes `path` from the recent list.
     pub fn remove_recent(&mut self, path: &Path) {
         self.recent_files.retain(|p| p != path);
@@ -101,12 +84,18 @@ impl Settings {
 
     /// Reads settings from JSON, field by field: anything unusable gets its default.
     pub fn from_json(text: &str) -> Settings {
+        Settings::parse(text).0
+    }
+
+    /// [`from_json`](Self::from_json), and whether the text holds something no longer kept
+    /// (a search history saved by an earlier build), so the file should be written again.
+    fn parse(text: &str) -> (Settings, bool) {
         let mut s = Settings::default();
         let Ok(Value::Object(map)) = serde_json::from_str::<Value>(text) else {
             if !text.trim().is_empty() {
                 tracing::warn!("settings: not a JSON object, using defaults");
             }
-            return s;
+            return (s, false);
         };
         if let Some(theme) = field::<ThemeChoice>(&map, "theme") {
             s.theme = theme;
@@ -122,13 +111,6 @@ impl Settings {
                 }
             }
         }
-        if let Some(Value::Array(items)) = map.get("search_history") {
-            for item in items.iter().rev() {
-                if let Value::String(t) = item {
-                    s.add_search(t);
-                }
-            }
-        }
         if let Some(v) = field::<bool>(&map, "sidebar_visible") {
             s.sidebar_visible = v;
         }
@@ -137,7 +119,7 @@ impl Settings {
         {
             s.sidebar_width = w.clamp(*SIDEBAR_WIDTH.start(), *SIDEBAR_WIDTH.end());
         }
-        s
+        (s, map.contains_key("search_history"))
     }
 
     /// Pretty JSON.
@@ -226,13 +208,19 @@ impl SettingsStore {
     }
 
     /// Reads the settings (defaults when the file is missing or broken). Small file, read
-    /// once at startup.
+    /// once at startup. A search history left by an earlier build is removed from the file.
     pub fn load(&self) -> Settings {
         let Some(path) = &self.path else {
             return Settings::default();
         };
         match std::fs::read_to_string(path) {
-            Ok(text) => Settings::from_json(&text),
+            Ok(text) => {
+                let (settings, rewrite) = Settings::parse(&text);
+                if rewrite {
+                    self.save(&settings);
+                }
+                settings
+            }
             Err(e) => {
                 if e.kind() != std::io::ErrorKind::NotFound {
                     tracing::warn!("settings: can't read {}: {e}", path.display());
@@ -283,25 +271,31 @@ mod tests {
             ..Settings::default()
         };
         s.add_recent(Path::new("/a.csv"));
-        s.add_search("needle");
-        s.add_search("(?i)^x$");
         assert_eq!(Settings::from_json(&s.to_json()), s);
     }
 
     #[test]
-    fn search_history_is_newest_first_unique_and_capped() {
-        let mut s = Settings::default();
-        for i in 0..30 {
-            s.add_search(&format!("q{i}"));
-        }
-        s.add_search("q12");
-        s.add_search("");
-        s.add_search(&"x".repeat(MAX_SEARCH_CHARS + 1));
-        assert_eq!(s.search_history.len(), MAX_SEARCH_HISTORY);
-        assert_eq!(s.search_history[..2], ["q12", "q29"]);
-        assert_eq!(s.search_history.iter().filter(|t| *t == "q12").count(), 1);
-        let back = Settings::from_json(r#"{"search_history":["a",3,"b","a",""]}"#);
-        assert_eq!(back.search_history, ["a", "b"]);
+    fn old_search_history_is_removed_from_the_file() {
+        let dir = std::env::temp_dir().join(format!(
+            "rowray-settings-history-{}-{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+        let path = dir.join("settings.json");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            &path,
+            r#"{"theme":"dark","search_history":["ACC-0001234","needle"]}"#,
+        )
+        .unwrap();
+        let store = SettingsStore::new(Some(path.clone()));
+        let s = store.load();
+        assert_eq!(s.theme, ThemeChoice::Dark);
+        store.flush();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(!text.contains("search_history") && !text.contains("ACC-0001234"));
+        assert!(text.contains("dark"));
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]
