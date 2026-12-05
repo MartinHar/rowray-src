@@ -489,22 +489,22 @@ proptest! {
         };
         let out = export(&s, &i, view.as_deref(), &opts);
         prop_assert_eq!(out.starts_with(b"\xEF\xBB\xBF"), bom);
-        let pick_row = |r: &Vec<String>, data: bool| -> Vec<String> {
+        let pick_row = |r: &Vec<String>| -> Vec<String> {
             let picked: Vec<String> = match &fields {
                 None => r.clone(),
                 Some(f) => f.iter().map(|&k| r.get(k).cloned().unwrap_or_default()).collect(),
             };
             picked
                 .into_iter()
-                .map(|v| if data && protect && needs_formula_guard(v.as_bytes()) { format!("'{v}") } else { v })
+                .map(|v| if protect && needs_formula_guard(v.as_bytes()) { format!("'{v}") } else { v })
                 .collect()
         };
-        let mut expected = vec![pick_row(&records[0], false)];
+        let mut expected = vec![pick_row(&records[0])];
         let order: Vec<usize> = match &view {
             Some(v) => v.iter().map(|&r| r as usize).collect(),
             None => (0..rows.len()).collect(),
         };
-        expected.extend(order.iter().map(|&r| pick_row(&rows[r], true)));
+        expected.extend(order.iter().map(|&r| pick_row(&rows[r])));
         // A picked list of no fields writes empty lines, which no reader can tell apart.
         if fields.as_ref().is_some_and(Vec::is_empty) {
             return Ok(());

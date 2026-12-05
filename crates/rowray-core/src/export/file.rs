@@ -58,10 +58,14 @@ pub struct ExportStats {
     pub short_rows: u64,
 }
 
-/// `true` for a value a spreadsheet would run as a formula: it starts with `=`, `+`, `-` or
-/// `@` and isn't a plain number (`-5`, `+1.5`, `-2e3` are left alone).
+/// `true` for a value a spreadsheet could run as a formula: it starts with `=`, `+`, `-` or
+/// `@` (also after spaces), or with a tab or carriage return (OWASP), and isn't a plain
+/// number (`-5`, `+1.5`, `-2e3` are left alone).
 pub fn needs_formula_guard(v: &[u8]) -> bool {
-    matches!(v.first(), Some(b'=' | b'+' | b'-' | b'@')) && !plain_number(v)
+    let after_spaces = v.iter().find(|&&b| b != b' ');
+    let risky = matches!(v.first(), Some(b'\t' | b'\r'))
+        || matches!(after_spaces, Some(b'=' | b'+' | b'-' | b'@'));
+    risky && !plain_number(v)
 }
 
 /// `[+-]digits[.digits][e[+-]digits]` (at least one digit before the exponent).
@@ -123,13 +127,10 @@ pub fn write_csv<W: Write>(
     }
     if let Some(range) = index.header_range() {
         parser.parse(source.bytes().get(range).unwrap_or(&[]), &mut record);
-        // The header row's names are never "protected": they aren't values.
-        let mut ignore = ExportStats::default();
-        let plain = ExportOptions {
-            protect_formulas: false,
-            ..opts.clone()
-        };
-        encode(&record, &plain, &mut line, &mut ignore);
+        // A spreadsheet reads the header row as cells too, so it is protected the same way.
+        let mut header = ExportStats::default();
+        encode(&record, opts, &mut line, &mut header);
+        stats.protected += header.protected;
         out.write_all(&line).map_err(io)?;
     }
     for pos in 0..shown {
@@ -251,17 +252,7 @@ pub fn export_to_file(
     let name = target
         .file_name()
         .ok_or_else(|| io(io::Error::new(io::ErrorKind::InvalidInput, "no file name")))?;
-    let part = target.with_file_name(format!(
-        ".{}.rowray-{}.part",
-        name.to_string_lossy(),
-        std::process::id()
-    ));
-    let file = OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .open(&part)
-        .map_err(io)?;
+    let (part, file) = create_part(target, name).map_err(io)?;
     let mut w = BufWriter::with_capacity(1 << 20, file);
     let result = write_csv(source, index, view, opts, &mut w, cancel, progress)
         .and_then(|stats| finish(w, &part, target).map_err(io).map(|()| stats));
@@ -272,6 +263,28 @@ pub fn export_to_file(
             e => e,
         }
     })
+}
+
+/// Creates a new temporary file next to `target`: `create_new` (never an existing file, nor
+/// a link someone put there), with a fresh name on each try.
+fn create_part(target: &Path, name: &std::ffi::OsStr) -> io::Result<(PathBuf, File)> {
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.subsec_nanos());
+    let mut last = io::Error::from(io::ErrorKind::AlreadyExists);
+    for attempt in 0..16u32 {
+        let part = target.with_file_name(format!(
+            ".{}.rowray-{}-{stamp:08x}-{attempt}.part",
+            name.to_string_lossy(),
+            std::process::id(),
+        ));
+        match OpenOptions::new().write(true).create_new(true).open(&part) {
+            Ok(file) => return Ok((part, file)),
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => last = e,
+            Err(e) => return Err(e),
+        }
+    }
+    Err(last)
 }
 
 /// Flushes and syncs the temporary file, then puts it in place.
