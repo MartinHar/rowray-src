@@ -6,6 +6,7 @@
 
 mod detail;
 mod filter;
+mod fit;
 mod header;
 mod keys;
 mod results;
@@ -14,6 +15,7 @@ mod search;
 mod sync;
 mod toolbar;
 
+use fit::{fit_widths, number_width};
 use rows::Paint;
 mod scrollbar;
 mod skipped;
@@ -22,13 +24,11 @@ mod strip;
 use std::sync::Arc;
 
 use eframe::egui::{self, FontId, Rect, Role, Sense, pos2, vec2};
-use rowray_core::{CsvSource, Record, RowIndex};
+use rowray_core::{CsvSource, RowIndex};
 
-use crate::grid::cell::grid_text;
 use crate::grid::selection::{Kind, Mode};
-use crate::grid::{ColumnLayout, Columns, DrawStats, GridState};
+use crate::grid::{ColumnLayout, DrawStats, GridState};
 use crate::theme;
-use crate::ui::format_count;
 
 pub use detail::{DETAIL_EMPTY, DETAIL_MAX_BYTES};
 pub use filter::{
@@ -47,16 +47,22 @@ pub use search::{
 };
 pub use skipped::SKIPPED_TITLE;
 pub use strip::{DETAILS_LABEL, GOTO_HINT, GOTO_LABEL, NEXT_BROKEN, SHOW_ALL_COLUMNS};
-pub use toolbar::{CLEAR_SORT_MENU, COLUMNS_TOGGLE, DATA_VIEW, SHOW_SPACES, SORT_LABEL};
+pub use toolbar::{CLEAR_SORT_MENU, DATA_VIEW, SHOW_SPACES, SORT_LABEL};
 
-/// Height of a row and of the header.
-pub const ROW_HEIGHT: f32 = 22.0;
+/// Height of a row.
+pub const ROW_HEIGHT: f32 = 25.0;
+/// Height of the header row.
+pub const HEADER_HEIGHT: f32 = 29.0;
 /// Accessible name of the grid body.
 pub const GRID_LABEL: &str = "Rows";
-/// Text size of cells and row numbers.
-const FONT_SIZE: f32 = 13.0;
+/// Text size of cells.
+const FONT_SIZE: f32 = 12.5;
+/// Text size of number cells (monospace).
+const NUMBER_CELL_SIZE: f32 = 12.0;
+/// Text size of row numbers (monospace).
+const NUMBER_SIZE: f32 = 11.5;
 /// Cell padding left and right.
-const PAD: f32 = 6.0;
+const PAD: f32 = 8.0;
 /// Characters a fit measures per cell at most.
 const FIT_CHARS: usize = 80;
 /// Width a fit leaves for the type badge in the header.
@@ -104,9 +110,11 @@ struct Col {
 pub fn show(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
     grid.sync(view.source, view.index);
     sync::view(ui.ctx(), grid, view);
+    // Toolbar, strip and grid sit flush, divided by lines (as in the mockup).
+    ui.spacing_mut().item_spacing.y = 0.0;
     toolbar::show(ui, grid, view);
     strip::show(ui, grid, view);
-    filter::bar(ui, grid, view);
+    filter::note_lines(ui, grid);
     results::panel(ui, grid, view);
     if grid.detail_open {
         let t = theme::tokens(ui);
@@ -141,8 +149,8 @@ struct Geometry {
     full_rows: u64,
 }
 
-fn geometry(rect: Rect, layout: &ColumnLayout, total: u64, char_w: f32) -> Geometry {
-    let num_w = number_width(total, char_w);
+fn geometry(rect: Rect, layout: &ColumnLayout, total: u64, num_char_w: f32) -> Geometry {
+    let num_w = number_width(total, num_char_w);
     let grid_w = (rect.width() - scrollbar::SIZE).max(0.0);
     let n = layout.visible().len();
     let mut frozen = layout.frozen();
@@ -154,7 +162,7 @@ fn geometry(rect: Rect, layout: &ColumnLayout, total: u64, char_w: f32) -> Geome
     let view_w = (rect.left() + grid_w - view_left).max(0.0);
     let scroll_w = layout.span_width(frozen..n);
     let hbar = scroll_w > view_w;
-    let header = Rect::from_min_size(rect.min, vec2(grid_w, ROW_HEIGHT));
+    let header = Rect::from_min_size(rect.min, vec2(grid_w, HEADER_HEIGHT));
     let body = Rect::from_min_max(
         pos2(rect.left(), header.bottom()),
         pos2(
@@ -181,13 +189,23 @@ fn table(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
         return;
     };
     let t = theme::tokens(ui);
-    let font = FontId::monospace(FONT_SIZE);
-    let char_w = ui.fonts_mut(|f| f.glyph_width(&font, '0')).max(1.0);
+    let font = FontId::proportional(FONT_SIZE);
+    let num_font = FontId::monospace(NUMBER_SIZE);
+    // Digits are drawn in slots of the widest digit's width, so numbers line up.
+    let number_font = FontId::monospace(NUMBER_CELL_SIZE);
+    // Width per character for cutting and fitting: the wider of a digit in either font.
+    let char_w = ui
+        .fonts_mut(|f| {
+            f.glyph_width(&font, '0')
+                .max(f.glyph_width(&number_font, '0'))
+        })
+        .max(1.0);
+    let num_char_w = ui.fonts_mut(|f| f.glyph_width(&num_font, '0')).max(1.0);
     let (rect, response) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
     response.widget_info(|| egui::WidgetInfo::labeled(Role::Table, true, GRID_LABEL));
     let total = grid.row_total(view.index);
     // Row numbers are the file's, so the column fits the file's largest.
-    let g = geometry(rect, &grid.layout, view.index.row_count(), char_w);
+    let g = geometry(rect, &grid.layout, view.index.row_count(), num_char_w);
     let n_visible = grid.layout.visible().len();
 
     let ctx = ui.ctx().clone();
@@ -256,6 +274,7 @@ fn table(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
     // Out of the grid while its rows are borrowed; put back below.
     let search = std::mem::take(&mut grid.search);
     let row_view = grid.view.current().cloned();
+    let kinds = grid.kinds.clone();
     let rows = grid.read_rows(view.source, view.index, first, count);
     let paint = Paint {
         search: &search,
@@ -263,7 +282,10 @@ fn table(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
         ui,
         t: &t,
         font: &font,
+        num_font: &num_font,
         char_w,
+        number_font: &number_font,
+        kinds: &kinds,
         g: &g,
         view,
         selection: &selection,
@@ -311,6 +333,13 @@ fn table(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
         drag_select(ui, grid, &response, &g, first, offset, &cols, total);
     }
 
+    let filtered: Vec<usize> = grid
+        .view
+        .applied()
+        .conditions
+        .iter()
+        .map(|c| c.column)
+        .collect();
     let header = header::Header {
         layout: &layout,
         columns: &columns,
@@ -321,6 +350,7 @@ fn table(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
         formats: &grid.formats,
         kinds: &grid.kinds,
         sort: grid.view.sort(),
+        filtered: &filtered,
         can_sort: view.shared.is_some(),
     };
     let action = header.show(ui);
@@ -448,45 +478,4 @@ fn cell_at(
             .find(|c| !c.frozen && p.x >= g.view_left && p.x >= c.x && p.x < c.x + c.w)
     });
     Some((row, hit.map_or(0, |c| c.pos)))
-}
-
-/// Width of the row-number column for `total` rows.
-fn number_width(total: u64, char_w: f32) -> f32 {
-    // Digits, group spaces and a little room.
-    let chars = format_count(total.max(1)).chars().count() + 1;
-    chars as f32 * char_w + 2.0 * PAD
-}
-
-/// Widths that fit the header name and the parsed rows of each column in `ids`.
-fn fit_widths(
-    ui: &egui::Ui,
-    columns: &Columns,
-    ids: &[usize],
-    rows: &[Record],
-    char_w: f32,
-) -> Vec<(usize, f32)> {
-    ids.iter()
-        .map(|&id| (id, fit_width(ui, columns, id, rows, char_w)))
-        .collect()
-}
-
-/// Width that fits column `id`'s name and its cells in `rows`.
-fn fit_width(ui: &egui::Ui, columns: &Columns, id: usize, rows: &[Record], char_w: f32) -> f32 {
-    let cells = rows
-        .iter()
-        .filter_map(|r| r.get(id))
-        .map(|f| grid_text(f, FIT_CHARS).text.chars().count())
-        .max()
-        .unwrap_or(0);
-    let name = ui.fonts_mut(|f| {
-        f.layout_no_wrap(
-            columns.name(id).to_owned(),
-            header::font(),
-            egui::Color32::WHITE,
-        )
-        .size()
-        .x
-    });
-    // Room for the type badge after the name.
-    (cells as f32 * char_w).max(name + 12.0 + BADGE_ROOM) + 2.0 * PAD + 2.0
 }

@@ -6,6 +6,7 @@ use eframe::egui::{self, Sense, Stroke, vec2};
 
 use crate::app::{Action, RowrayApp};
 use crate::theme;
+use crate::ui::kit;
 
 /// Heading of the Home tab.
 pub const HOME_HEADING: &str = "Open a CSV file to read it";
@@ -34,7 +35,7 @@ pub(super) fn draw(ui: &mut egui::Ui, app: &RowrayApp, actions: &mut Vec<Action>
                 ui.add_space(side);
                 ui.vertical(|ui| {
                     ui.set_width(width);
-                    ui.label(egui::RichText::new(HOME_HEADING).size(24.0).strong());
+                    ui.label(crate::fonts::bold(HOME_HEADING).size(22.0));
                     ui.add_space(4.0);
                     ui.label(egui::RichText::new(READ_ONLY_NOTE).color(t.muted));
                     ui.add_space(20.0);
@@ -78,21 +79,22 @@ fn slot(ui: &mut egui::Ui, t: &theme::Tokens, actions: &mut Vec<Action>) {
             .max_rect(rect)
             .layout(egui::Layout::top_down(egui::Align::Center)),
     );
-    inner.add_space(SLOT_HEIGHT / 2.0 - 46.0);
-    inner.label(egui::RichText::new(EMPTY_HINT).size(17.0).strong());
-    inner.add_space(8.0);
+    inner.add_space(SLOT_HEIGHT / 2.0 - 56.0);
+    let (icon, _) = inner.allocate_exact_size(vec2(30.0, 30.0), Sense::hover());
+    kit::paint_icon(inner.painter(), kit::Icon::File, icon, t.muted);
+    inner.add_space(6.0);
+    inner.label(crate::fonts::bold(EMPTY_HINT).size(15.0));
+    inner.add_space(4.0);
     let shortcut = inner.ctx().format_shortcut(&egui::KeyboardShortcut::new(
         egui::Modifiers::COMMAND,
         egui::Key::O,
     ));
     let open = inner
         .add(
-            egui::Button::new(egui::RichText::new(OPEN_LABEL).color(t.on_accent))
-                .fill(t.accent)
-                .min_size(vec2(120.0, 28.0)),
+            egui::Button::new(egui::RichText::new(OPEN_LABEL).color(t.accent).underline())
+                .frame(false),
         )
         .on_hover_text(format!("Choose a file ({shortcut})"));
-    inner.add_space(8.0);
     inner.label(egui::RichText::new("CSV, TSV and other text files").color(t.muted));
     if open.clicked() || response.clicked() {
         actions.push(Action::OpenDialog);
@@ -102,7 +104,7 @@ fn slot(ui: &mut egui::Ui, t: &theme::Tokens, actions: &mut Vec<Action>) {
 /// Recent files: open, remove (right-click), clear.
 fn recent(ui: &mut egui::Ui, t: &theme::Tokens, app: &RowrayApp, actions: &mut Vec<Action>) {
     ui.horizontal(|ui| {
-        ui.label(egui::RichText::new(RECENT_HEADING).strong().color(t.muted));
+        ui.label(crate::fonts::bold(RECENT_HEADING).size(11.5).color(t.muted));
         if !app.settings.recent_files.is_empty() {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui
@@ -115,7 +117,6 @@ fn recent(ui: &mut egui::Ui, t: &theme::Tokens, app: &RowrayApp, actions: &mut V
             });
         }
     });
-    ui.separator();
     if app.settings.recent_files.is_empty() {
         ui.label(egui::RichText::new("Files you open show here.").color(t.muted));
         return;
@@ -129,7 +130,9 @@ fn recent(ui: &mut egui::Ui, t: &theme::Tokens, app: &RowrayApp, actions: &mut V
             .parent()
             .map(|p| p.display().to_string())
             .unwrap_or_default();
-        ui.horizontal(|ui| {
+        let line = ui.horizontal(|ui| {
+            ui.set_min_height(30.0);
+            kit::icon(ui, kit::Icon::Clock, t.muted);
             let row = ui
                 .add(egui::Button::new(name).frame(false).truncate())
                 .on_hover_text(path.display().to_string());
@@ -144,5 +147,8 @@ fn recent(ui: &mut egui::Ui, t: &theme::Tokens, app: &RowrayApp, actions: &mut V
                 }
             });
         });
+        let r = line.response.rect;
+        ui.painter()
+            .hline(ui.max_rect().x_range(), r.bottom() + 2.0, (1.0, t.gline));
     }
 }

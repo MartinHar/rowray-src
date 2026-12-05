@@ -7,8 +7,10 @@ mod columns;
 pub mod debug_overlay;
 pub mod grid;
 mod home;
+pub(crate) mod kit;
 mod status;
 mod tabs;
+mod totals_bar;
 
 use eframe::egui;
 
@@ -33,9 +35,9 @@ pub fn draw(ui: &mut egui::Ui, app: &mut RowrayApp, actions: &mut Vec<Action>) {
             egui::Frame::new()
                 .fill(t.chrome)
                 .inner_margin(egui::Margin {
-                    left: 8,
-                    right: 8,
-                    top: 6,
+                    left: 10,
+                    right: 10,
+                    top: 8,
                     bottom: 0,
                 }),
         )
@@ -44,7 +46,8 @@ pub fn draw(ui: &mut egui::Ui, app: &mut RowrayApp, actions: &mut Vec<Action>) {
         .frame(
             egui::Frame::new()
                 .fill(t.panel)
-                .inner_margin(egui::Margin::symmetric(10, 3)),
+                .stroke(egui::Stroke::new(1.0, t.line))
+                .inner_margin(egui::Margin::symmetric(12, 2)),
         )
         .show(ui, |ui| status::draw(ui, app, actions));
     let show_panel = app.settings.columns_visible
@@ -60,7 +63,7 @@ pub fn draw(ui: &mut egui::Ui, app: &mut RowrayApp, actions: &mut Vec<Action>) {
             .frame(
                 egui::Frame::new()
                     .fill(t.panel)
-                    .inner_margin(egui::Margin::symmetric(8, 10)),
+                    .inner_margin(egui::Margin::same(10)),
             )
             .show(ui, |ui| {
                 if let Some(id) = app.active
@@ -76,7 +79,7 @@ pub fn draw(ui: &mut egui::Ui, app: &mut RowrayApp, actions: &mut Vec<Action>) {
             app.store().save(&app.settings);
         }
     }
-    let margin = if app.active.is_some() { 10 } else { 0 };
+    let margin = 0;
     egui::CentralPanel::default()
         .frame(egui::Frame::new().fill(t.bg).inner_margin(margin))
         .show(ui, |ui| {

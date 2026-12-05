@@ -1,0 +1,259 @@
+//! The totals of the selection, at the right of the status bar: `Sum 1 234.50`, Count,
+//! Numeric, Avg, Min, Max, Skipped (click a value to copy it, click Skipped to list the
+//! cells left out), or the progress of the job with Stop. Laid out right to left in one
+//! pass, so nothing moves for a frame when the text changes.
+
+use std::time::{Duration, Instant};
+
+use eframe::egui::{self, RichText, Sense};
+use rowray_core::Totals;
+
+use super::status::{MIXED_CURRENCIES, SKIPPED_LABEL, SUM_LABEL, TOTALS_CANCEL, pair};
+use crate::grid::{GridState, TotalsStatus};
+use crate::theme;
+use crate::ui::{format_count, format_decimal};
+
+/// How long "Copied" shows after a click.
+const COPIED_FOR: Duration = Duration::from_millis(1500);
+
+/// One thing in the totals, in reading order.
+enum Item {
+    /// A plain line of text, with a tooltip.
+    Text(RichText, Option<String>),
+    /// `label value`; a click copies `plain`.
+    Value {
+        label: String,
+        shown: String,
+        plain: String,
+        tip: String,
+    },
+    /// The skipped cells (click lists them when there are any).
+    Skipped(u64),
+    Progress(f32),
+    Stop,
+    AddUpAgain,
+}
+
+/// What a click asked for.
+enum Clicked {
+    Copy(String),
+    Skipped,
+    Stop,
+    Retry,
+}
+
+/// Draws the totals; `ui` must lay out right to left.
+pub(super) fn draw(ui: &mut egui::Ui, grid: &mut GridState) {
+    let items = items(ui, grid.totals.status());
+    let t = theme::tokens(ui);
+    let mut clicked = None;
+    copied_note(ui);
+    for item in items.into_iter().rev() {
+        if let Some(c) = show(ui, &t, item) {
+            clicked = Some(c);
+        }
+    }
+    match clicked {
+        Some(Clicked::Copy(text)) => {
+            ui.ctx().copy_text(text);
+            ui.data_mut(|d| d.insert_temp(copy_id(), Instant::now()));
+        }
+        Some(Clicked::Skipped) => grid.skipped_open = true,
+        Some(Clicked::Stop) => grid.totals.cancel(),
+        Some(Clicked::Retry) => grid.totals.retry(),
+        None => {}
+    }
+}
+
+fn items(ui: &egui::Ui, status: TotalsStatus) -> Vec<Item> {
+    let t = theme::tokens(ui);
+    match status {
+        TotalsStatus::None => Vec::new(),
+        TotalsStatus::Waiting => vec![Item::Text(
+            RichText::new("Totals once the rows are counted…").color(t.muted),
+            None,
+        )],
+        TotalsStatus::Running(f) => vec![
+            Item::Progress(f),
+            Item::Text(
+                RichText::new(format!("Adding up… {:.0} %", f * 100.0)).color(t.muted),
+                None,
+            ),
+            Item::Stop,
+        ],
+        TotalsStatus::Cancelled => vec![
+            Item::Text(RichText::new("Totals stopped").color(t.muted), None),
+            Item::AddUpAgain,
+        ],
+        TotalsStatus::Done(totals) => done(&t, &totals),
+    }
+}
+
+fn done(tk: &theme::Tokens, t: &Totals) -> Vec<Item> {
+    let mut out = Vec::new();
+    let value = |label: &str, shown: String, plain: String, tip: &str| Item::Value {
+        label: label.to_owned(),
+        shown,
+        plain,
+        tip: tip.to_owned(),
+    };
+    if t.overflow {
+        out.push(Item::Text(
+            RichText::new("Sum too large to add exactly").color(tk.warn),
+            Some(
+                "The sum needs more than 28 digits; no total is shown rather than a rounded one."
+                    .to_owned(),
+            ),
+        ));
+    } else if t.numeric > 0 {
+        let mut tip = String::from("Exact decimal sum of the numeric cells.");
+        if t.percent > 0 {
+            tip.push_str(&format!(
+                "\nIncludes {} percent cells read as fractions (12% = 0.12).",
+                format_count(t.percent)
+            ));
+        }
+        out.push(value(
+            SUM_LABEL,
+            format_decimal(&t.sum),
+            t.sum.to_string(),
+            &tip,
+        ));
+    }
+    out.push(value(
+        "Count",
+        format_count(t.count),
+        t.count.to_string(),
+        &format!(
+            "Non-empty cells. {} empty cells are not counted.",
+            format_count(t.empty)
+        ),
+    ));
+    out.push(value(
+        "Numeric",
+        format_count(t.numeric),
+        t.numeric.to_string(),
+        "Cells used in the sum.",
+    ));
+    if !t.overflow && t.numeric > 0 {
+        if let Some(avg) = t.average() {
+            out.push(value(
+                "Average",
+                format_decimal(&avg),
+                avg.to_string(),
+                "Sum ÷ numeric count, to 10 decimals.",
+            ));
+        }
+        if let (Some(min), Some(max)) = (t.min, t.max) {
+            out.push(value(
+                "Min",
+                format_decimal(&min),
+                min.to_string(),
+                "Smallest number.",
+            ));
+            out.push(value(
+                "Max",
+                format_decimal(&max),
+                max.to_string(),
+                "Largest number.",
+            ));
+        }
+    }
+    out.push(Item::Skipped(t.skipped));
+    if t.missing > 0 {
+        out.push(Item::Text(
+            RichText::new(format!("{} missing fields", format_count(t.missing))).color(tk.muted),
+            Some("Selected fields that broken rows don't have. Not counted.".to_owned()),
+        ));
+    }
+    if t.mixed_currencies() {
+        let codes: Vec<String> = t.currencies.iter().map(|(c, _)| c.to_string()).collect();
+        let detail: Vec<String> = t
+            .currencies
+            .iter()
+            .map(|(c, n)| format!("{c}: {} cells", format_count(*n)))
+            .collect();
+        out.push(Item::Text(
+            RichText::new(format!("{MIXED_CURRENCIES}: {}", codes.join(", "))).color(tk.warn),
+            Some(format!(
+                "The sum adds amounts in different currencies.\n{}",
+                detail.join("\n")
+            )),
+        ));
+    }
+    out
+}
+
+fn show(ui: &mut egui::Ui, t: &theme::Tokens, item: Item) -> Option<Clicked> {
+    match item {
+        Item::Text(text, tip) => {
+            let r = ui.label(text);
+            if let Some(tip) = tip {
+                r.on_hover_text(tip);
+            }
+        }
+        Item::Value {
+            label,
+            shown,
+            plain,
+            tip,
+        } => {
+            let job = pair(&shown, &format!("{label} "), t, false);
+            let r = ui
+                .add(egui::Label::new(job).sense(Sense::click()))
+                .on_hover_text(format!("{tip}\nClick to copy {plain}"));
+            if r.clicked() {
+                return Some(Clicked::Copy(plain));
+            }
+        }
+        Item::Skipped(n) => {
+            let job = pair(&format_count(n), &format!("{SKIPPED_LABEL} "), t, false);
+            let r = if n > 0 {
+                let text = RichText::new(format!("{SKIPPED_LABEL} {}", format_count(n)))
+                    .color(t.warn)
+                    .underline();
+                ui.add(egui::Label::new(text).sense(Sense::click()))
+                    .on_hover_text(
+                        "Cells that aren't numbers, left out of the sum. Click to list them.",
+                    )
+            } else {
+                ui.add(egui::Label::new(job))
+            };
+            if n > 0 && r.clicked() {
+                return Some(Clicked::Skipped);
+            }
+        }
+        Item::Progress(f) => {
+            ui.add(egui::ProgressBar::new(f).desired_width(80.0));
+        }
+        Item::Stop => {
+            if ui.small_button(TOTALS_CANCEL).clicked() {
+                return Some(Clicked::Stop);
+            }
+        }
+        Item::AddUpAgain => {
+            if ui.small_button("Add up again").clicked() {
+                return Some(Clicked::Retry);
+            }
+        }
+    }
+    None
+}
+
+fn copy_id() -> egui::Id {
+    egui::Id::unique("status-copied")
+}
+
+/// "Copied" for a moment after a click (at the right end).
+fn copied_note(ui: &mut egui::Ui) {
+    let at: Option<Instant> = ui.data(|d| d.get_temp(copy_id()));
+    if let Some(at) = at {
+        let left = COPIED_FOR.saturating_sub(at.elapsed());
+        if left.is_zero() {
+            ui.data_mut(|d| d.remove::<Instant>(copy_id()));
+        } else {
+            ui.weak("Copied");
+            ui.ctx().request_repaint_after(left);
+        }
+    }
+}

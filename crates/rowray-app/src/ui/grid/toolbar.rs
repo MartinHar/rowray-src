@@ -1,13 +1,15 @@
 //! The file toolbar (Split Desk, step 09b): the view switch (only Data for now; Health,
-//! Group and Rules come with steps 14, 17 and 16) and the search controls; and the view
-//! buttons of the strip: Filter and Sort with how many conditions and keys are in force,
-//! Show spaces and the columns panel.
+//! Group and Rules come with steps 14, 17 and 16), the search field, Filter and Sort with
+//! how many conditions and keys are in force; at the right Go to row, Show spaces and Cell
+//! details (Copy, Export and Compare join them in later steps). The columns panel is shown
+//! or hidden from Settings.
 
 use eframe::egui;
 
-use super::{View, filter, search};
+use super::{View, filter, search, strip};
 use crate::grid::GridState;
 use crate::theme;
+use crate::ui::kit;
 
 /// The Data view of the switch.
 pub const DATA_VIEW: &str = "Data";
@@ -15,8 +17,6 @@ pub const DATA_VIEW: &str = "Data";
 pub const SORT_LABEL: &str = "Sort";
 /// Toggle: spaces at the start and end of values show as `·`.
 pub const SHOW_SPACES: &str = "Show spaces";
-/// Toggle of the columns panel.
-pub const COLUMNS_TOGGLE: &str = "Columns";
 /// Sort menu: take every key out.
 pub const CLEAR_SORT_MENU: &str = "Clear sort";
 
@@ -32,52 +32,76 @@ pub(super) fn show(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
         return;
     };
     let t = theme::tokens(ui);
-    ui.horizontal_wrapped(|ui| {
-        let data =
-            egui::Button::new(egui::RichText::new(DATA_VIEW).color(t.on_accent)).fill(t.accent);
-        ui.add(data).on_hover_text("The rows of the file");
-        ui.add_space(6.0);
-        search::controls(ui, grid, view, &mut bar);
-    });
+    let width_id = egui::Id::unique(("toolbar-right", view.file_id));
+    let need = kit::stored_width(ui, width_id, 260.0);
+    let r = egui::Frame::new()
+        .inner_margin(egui::Margin::symmetric(14, 9))
+        .show(ui, |ui| {
+            let mut inline = true;
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 8.0;
+                data_switch(ui, &t);
+                ui.add_space(2.0);
+                search::controls(ui, grid, view, &mut bar);
+                ui.add_space(2.0);
+                left_buttons(ui, grid);
+                inline = ui.available_width() >= need;
+                if inline {
+                    right(ui, grid, view, width_id);
+                }
+            });
+            if !inline {
+                ui.horizontal(|ui| right(ui, grid, view, width_id));
+            }
+        });
+    let rect = r.response.rect;
+    ui.painter()
+        .hline(rect.x_range(), rect.bottom() - 0.5, (1.0, t.line));
     search::finish(ui, grid, view, bar);
 }
 
-/// Filter and Sort (with how many conditions and keys are in force), Show spaces and the
-/// columns panel: drawn right to left, in the strip.
-pub(super) fn view_buttons(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
-    let t = theme::tokens(ui);
-    let mut asked = Asked::default();
-    // Right to left: the last button first.
-    if ui
-        .selectable_label(view.columns_panel, COLUMNS_TOGGLE)
-        .on_hover_text("Show or hide the columns panel")
-        .clicked()
-    {
-        grid.requests.toggle_columns = true;
-    }
-    let shortcut = ui.ctx().format_shortcut(&egui::KeyboardShortcut::new(
-        egui::Modifiers::COMMAND,
-        egui::Key::Period,
-    ));
-    if ui
-        .selectable_label(view.show_spaces, SHOW_SPACES)
-        .on_hover_text(format!(
-            "Show spaces at the start and end of values as · ({shortcut}); empty cells say empty. Copy and search see the value as stored."
-        ))
-        .clicked()
-    {
-        grid.requests.toggle_spaces = true;
-    }
-    let keys = filter::sort_words(grid);
-    sort_menu(ui, &keys, &mut asked);
-    count(ui, &t, grid.view.applied().conditions.len());
-    if ui
-        .selectable_label(grid.view.bar_open, filter::FILTER_LABEL)
-        .on_hover_text("Show only rows that pass conditions")
-        .clicked()
+/// The view switch: one segment per view the app has.
+fn data_switch(ui: &mut egui::Ui, t: &theme::Tokens) {
+    let galley = ui.painter().layout_no_wrap(
+        DATA_VIEW.to_owned(),
+        egui::FontId::proportional(12.5),
+        t.on_accent,
+    );
+    let size = egui::vec2(galley.size().x + 20.0, kit::CONTROL_H);
+    let (rect, r) = ui.allocate_exact_size(size, egui::Sense::hover());
+    r.widget_info(|| egui::WidgetInfo::selected(egui::Role::Tab, true, true, DATA_VIEW));
+    ui.painter().rect_filled(rect, theme::ROUNDING, t.accent);
+    ui.painter()
+        .galley(rect.center() - galley.size() / 2.0, galley, t.on_accent);
+    r.on_hover_text("The rows of the file");
+}
+
+/// Filter and Sort, each with how many conditions or keys are in force.
+fn left_buttons(ui: &mut egui::Ui, grid: &mut GridState) {
+    let conditions = grid.view.applied().conditions.len();
+    if kit::button(
+        ui,
+        Some(kit::Icon::Filter),
+        filter::FILTER_LABEL,
+        Some(conditions),
+        grid.view.bar_open,
+    )
+    .on_hover_text("Show only rows that pass conditions")
+    .clicked()
     {
         grid.view.bar_open = !grid.view.bar_open;
     }
+    let keys = filter::sort_words(grid);
+    let mut asked = Asked::default();
+    let b = kit::button(
+        ui,
+        Some(kit::Icon::Sort),
+        SORT_LABEL,
+        Some(keys.len()),
+        false,
+    )
+    .on_hover_text("The columns the rows are sorted by");
+    sort_menu(&b, &keys, &mut asked);
     if let Some(c) = asked.unsort {
         grid.view.unsort(c);
     }
@@ -86,21 +110,38 @@ pub(super) fn view_buttons(ui: &mut egui::Ui, grid: &mut GridState, view: &View<
     }
 }
 
-/// A count after a button (drawn right to left: before it in reading order it comes after).
-fn count(ui: &mut egui::Ui, t: &theme::Tokens, n: usize) {
-    if n > 0 {
-        super::super::columns::badge(ui, t, &n.to_string());
-    }
+/// Go to row, Show spaces and Cell details, right-aligned. Remembers how wide they were, so the
+/// toolbar can put them on a line of their own when the window is narrow.
+fn right(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>, width_id: egui::Id) {
+    let r = ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        let start = ui.cursor().right();
+        if kit::button(ui, None, strip::DETAILS_LABEL, None, grid.detail_open)
+            .on_hover_text("Full value of the selected cell (Space)")
+            .clicked()
+        {
+            grid.detail_open = !grid.detail_open;
+        }
+        let shortcut = ui.ctx().format_shortcut(&egui::KeyboardShortcut::new(
+            egui::Modifiers::COMMAND,
+            egui::Key::Period,
+        ));
+        if kit::button(ui, None, SHOW_SPACES, None, view.show_spaces)
+            .on_hover_text(format!(
+                "Show spaces at the start and end of values as · ({shortcut}); empty cells say empty. Copy and search see the value as stored."
+            ))
+            .clicked()
+        {
+            grid.requests.toggle_spaces = true;
+        }
+        strip::goto(ui, grid, view.index.row_count(), view.counting);
+        start - ui.cursor().right()
+    });
+    kit::remember_width(ui, width_id, r.inner + 16.0);
 }
 
 /// "Sort 2": the keys in force, each with ×, and Clear sort.
-fn sort_menu(ui: &mut egui::Ui, keys: &[(usize, String)], asked: &mut Asked) {
-    let text = if keys.is_empty() {
-        SORT_LABEL.to_owned()
-    } else {
-        format!("{SORT_LABEL} {}", keys.len())
-    };
-    ui.menu_button(text, |ui| {
+fn sort_menu(button: &egui::Response, keys: &[(usize, String)], asked: &mut Asked) {
+    egui::Popup::menu(button).show(|ui| {
         if keys.is_empty() {
             ui.weak("Right-click a column header to sort by it.");
             return;

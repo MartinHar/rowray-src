@@ -1,13 +1,15 @@
-//! The strip above the grid: where the cursor is, broken rows (go to the next), frozen and
-//! hidden columns, Go to row and the cell details toggle.
+//! The strip under the toolbar (Split Desk), shown when it has something to say: the
+//! filter conditions as chips, how the rows are filtered and sorted, broken rows (go to the
+//! next), frozen and hidden columns, and Clear filter and sort at the right. Also the Go to
+//! row field, drawn in the toolbar.
 
 use eframe::egui;
 
 use super::View;
 use crate::grid::{GoTo, GridState, next_broken_row, parse_row_number};
 use crate::theme;
-use crate::ui::format_count;
 use crate::ui::grid::filter;
+use crate::ui::{format_count, kit};
 
 /// Button that opens the Go to row field.
 pub const GOTO_LABEL: &str = "Go to row…";
@@ -21,114 +23,122 @@ pub const NEXT_BROKEN: &str = "Next broken row";
 pub const SHOW_ALL_COLUMNS: &str = "Show all";
 
 pub(super) fn show(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
-    let t = theme::tokens(ui);
-    let total = grid.row_total(view.index);
-    let file_total = view.index.row_count();
-    let width_id = egui::Id::unique(("strip-right", view.file_id));
-    let need: f32 = ui.data(|d| d.get_temp(width_id)).unwrap_or(560.0);
-    let mut inline = true;
-    ui.horizontal(|ui| {
-        let row = grid
-            .cursor
-            .map_or(grid.scroll.floor().max(0.0) as u64, |(r, _)| r);
-        let of = if view.counting {
-            format!("{}+ (counting…)", format_count(file_total))
-        } else {
-            format_count(file_total)
-        };
-        // The file's row number, also when the rows are sorted or filtered.
-        let at = if total == 0 && grid.view.current().is_some() {
-            "No rows pass the filter".to_owned()
-        } else if total == 0 {
-            "No rows".to_owned()
-        } else {
-            let file_row = grid.file_row(row.min(total - 1));
-            format!("Row {} of {of}", format_count(file_row.saturating_add(1)))
-        };
-        ui.label(at);
-        let broken = view.index.broken().len() as u64;
-        if broken > 0 {
-            ui.separator();
-            let what = if broken == 1 {
-                "broken row"
-            } else {
-                "broken rows"
-            };
-            let more = if view.counting { " so far" } else { "" };
-            ui.label(
-                egui::RichText::new(format!("{} {what}{more}", format_count(broken))).color(t.warn),
-            );
-            if ui
-                .button(NEXT_BROKEN)
-                .on_hover_text("Rows with too many or too few fields, or a quote never closed")
-                .clicked()
-                && let Some(r) = next_broken(grid, view)
-            {
-                grid.cursor = Some((r, grid.cursor.map_or(0, |(_, c)| c)));
-                grid.scroll_to = Some(r);
-            }
-        }
-        let not_shown = grid.columns().map_or(0, |c| c.not_shown());
-        if not_shown > 0 {
-            ui.separator();
-            ui.label(
-                egui::RichText::new(format!(
-                    "{} more columns not shown (the grid shows the first {})",
-                    format_count(not_shown),
-                    format_count(crate::grid::MAX_COLUMNS as u64)
-                ))
-                .color(t.warn),
-            );
-        }
-        let frozen = grid.layout.frozen();
-        if frozen > 0 {
-            ui.separator();
-            let what = if frozen == 1 { "column" } else { "columns" };
-            ui.weak(format!("{frozen} {what} frozen"));
-            if ui.small_button(super::UNFREEZE).clicked() {
-                grid.layout.set_frozen(0);
-            }
-        }
-        let hidden = grid.layout.hidden().len();
-        if hidden > 0 {
-            ui.separator();
-            ui.weak(format!("{hidden} hidden"));
-            if ui.small_button(SHOW_ALL_COLUMNS).clicked() {
-                grid.layout.show_all();
-                grid.cursor = None;
-            }
-        }
-        filter::strip_part(ui, grid, view);
-        // The buttons stay on this line if they fit (width from the last frame), else
-        // they go on a line of their own.
-        inline = ui.available_width() >= need;
-        if inline {
-            right(ui, grid, view, file_total, width_id);
-        }
-    });
-    if !inline {
-        ui.horizontal(|ui| right(ui, grid, view, file_total, width_id));
+    if !needed(grid, view) {
+        return;
     }
-    ui.add_space(4.0);
+    let t = theme::tokens(ui);
+    let width_id = egui::Id::unique(("strip-right", view.file_id));
+    let need = kit::stored_width(ui, width_id, 300.0);
+    let r = egui::Frame::new()
+        .fill(t.panel)
+        .inner_margin(egui::Margin::symmetric(12, 6))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            let mut inline = true;
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 8.0;
+                let filtering = filter::chips(ui, grid, view);
+                filter::strip_part(ui, grid, view, filtering);
+                facts(ui, grid, view, &t);
+                inline = ui.available_width() >= need;
+                if inline {
+                    right(ui, grid, width_id);
+                }
+            });
+            if !inline {
+                ui.horizontal(|ui| right(ui, grid, width_id));
+            }
+        });
+    let rect = r.response.rect;
+    ui.painter()
+        .hline(rect.x_range(), rect.bottom() - 0.5, (1.0, t.line));
 }
 
-/// The right side of the strip: view buttons, Go to row and Cell details. Remembers how
-/// wide it was.
-fn right(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>, total: u64, width_id: egui::Id) {
+/// Right side of the strip: Clear filter and sort.
+fn right(ui: &mut egui::Ui, grid: &mut GridState, width_id: egui::Id) {
     let r = ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
         let start = ui.cursor().right();
-        ui.toggle_value(&mut grid.detail_open, DETAILS_LABEL)
-            .on_hover_text("Full value of the selected cell (Space)");
-        goto(ui, grid, total, view.counting);
-        ui.separator();
-        super::toolbar::view_buttons(ui, grid, view);
+        if (grid.view.is_active() || grid.view.current().is_some())
+            && ui
+                .add(egui::Button::new(filter::CLEAR_VIEW).small())
+                .clicked()
+        {
+            grid.view.clear_all();
+        }
         start - ui.cursor().right()
     });
-    let used = r.inner + 16.0;
-    let old: Option<f32> = ui.data(|d| d.get_temp(width_id));
-    if old.is_none_or(|w| (w - used).abs() > 1.0) {
-        ui.data_mut(|d| d.insert_temp(width_id, used));
-        ui.ctx().request_repaint();
+    kit::remember_width(ui, width_id, r.inner + 16.0);
+}
+
+/// The strip shows only when it has something to say: a filter (open or in force), a
+/// sort, the view being built or failed, broken rows, or columns frozen, hidden or not
+/// shown.
+fn needed(grid: &GridState, view: &View<'_>) -> bool {
+    let v = &grid.view;
+    v.bar_open
+        || !v.applied().conditions.is_empty()
+        || v.current().is_some()
+        || v.is_active()
+        || v.failed.is_some()
+        || !matches!(v.status(), crate::grid::view::ViewStatus::Idle)
+        || !view.index.broken().is_empty()
+        || grid.columns().is_some_and(|c| c.not_shown() > 0)
+        || grid.layout.frozen() > 0
+        || !grid.layout.hidden().is_empty()
+}
+
+/// Broken rows (with Next), columns not shown, frozen and hidden columns.
+fn facts(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>, t: &theme::Tokens) {
+    let broken = view.index.broken().len() as u64;
+    if broken > 0 {
+        let what = if broken == 1 {
+            "broken row"
+        } else {
+            "broken rows"
+        };
+        let more = if view.counting { " so far" } else { "" };
+        ui.label(
+            egui::RichText::new(format!("{} {what}{more}", format_count(broken))).color(t.warn),
+        );
+        if ui
+            .add(egui::Button::new(NEXT_BROKEN).small())
+            .on_hover_text("Rows with too many or too few fields, or a quote never closed")
+            .clicked()
+            && let Some(r) = next_broken(grid, view)
+        {
+            grid.cursor = Some((r, grid.cursor.map_or(0, |(_, c)| c)));
+            grid.scroll_to = Some(r);
+        }
+    }
+    let not_shown = grid.columns().map_or(0, |c| c.not_shown());
+    if not_shown > 0 {
+        ui.label(
+            egui::RichText::new(format!(
+                "{} more columns not shown (the grid shows the first {})",
+                format_count(not_shown),
+                format_count(crate::grid::MAX_COLUMNS as u64)
+            ))
+            .color(t.warn),
+        );
+    }
+    let frozen = grid.layout.frozen();
+    if frozen > 0 {
+        let what = if frozen == 1 { "column" } else { "columns" };
+        ui.weak(format!("{frozen} {what} frozen"));
+        if ui.add(egui::Button::new(super::UNFREEZE).small()).clicked() {
+            grid.layout.set_frozen(0);
+        }
+    }
+    let hidden = grid.layout.hidden().len();
+    if hidden > 0 {
+        ui.weak(format!("{hidden} hidden"));
+        if ui
+            .add(egui::Button::new(SHOW_ALL_COLUMNS).small())
+            .clicked()
+        {
+            grid.layout.show_all();
+            grid.cursor = None;
+        }
     }
 }
 
@@ -147,14 +157,13 @@ fn next_broken(grid: &GridState, view: &View<'_>) -> Option<u64> {
 
 /// The Go to row button, or its field while open (Enter goes, Escape closes). Row numbers
 /// are the file's (`total` data rows), also when the rows are sorted or filtered.
-fn goto(ui: &mut egui::Ui, grid: &mut GridState, total: u64, counting: bool) {
+pub(super) fn goto(ui: &mut egui::Ui, grid: &mut GridState, total: u64, counting: bool) {
     let Some(state) = &mut grid.goto else {
         let shortcut = ui.ctx().format_shortcut(&egui::KeyboardShortcut::new(
             egui::Modifiers::COMMAND,
             egui::Key::G,
         ));
-        if ui
-            .button(GOTO_LABEL)
+        if kit::button(ui, None, GOTO_LABEL, None, false)
             .on_hover_text(format!("Go to a row by its number ({shortcut})"))
             .clicked()
         {

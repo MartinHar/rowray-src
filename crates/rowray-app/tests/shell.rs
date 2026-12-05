@@ -43,7 +43,7 @@ impl TempDir {
             settings_path: Some(self.settings()),
             temp_dir: Some(self.conv()),
             files,
-            hold_indexing: None,
+            ..AppConfig::default()
         }
     }
 

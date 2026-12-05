@@ -44,7 +44,7 @@ impl TempDir {
             settings_path: Some(self.0.join("config/settings.json")),
             temp_dir: Some(self.0.clone()),
             files,
-            hold_indexing: None,
+            ..AppConfig::default()
         }
     }
 }

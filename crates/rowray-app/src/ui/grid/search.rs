@@ -15,6 +15,7 @@ use crate::grid::selection::{Kind, Mode};
 use crate::grid::{Columns, GridState};
 use crate::theme;
 use crate::ui::format_count;
+use crate::ui::kit;
 
 /// Label and hint of the search field.
 pub const SEARCH_HINT: &str = "Search";
@@ -94,25 +95,118 @@ pub(super) fn begin(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) ->
     })
 }
 
-/// The field, history, options, column, previous / next, Results and the count.
+/// The field (icon, text, count, previous / next, Match case / Whole word / Regex, history,
+/// clear), the column and Results; then the status of the search.
 pub(super) fn controls(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>, bar: &mut Bar) {
     let t = theme::tokens(ui);
     let columns = &bar.columns;
     let step = &mut bar.step;
     let search_now = &mut bar.search_now;
     let s = &mut grid.search;
-    let label = ui.label(SEARCH_HINT);
+    let field_id = egui::Id::unique(("search-field", view.file_id));
+    let focused = ui.memory(|m| m.has_focus(field_id));
     let shortcut = ui
         .ctx()
         .format_shortcut(&egui::KeyboardShortcut::new(Modifiers::COMMAND, Key::F));
-    let edit = ui
-        .add(
-            egui::TextEdit::singleline(&mut s.text)
-                .id(egui::Id::unique(("search-field", view.file_id)))
-                .hint_text(format!("Text to find ({shortcut})"))
-                .desired_width(240.0),
-        )
-        .labelled_by(label.id);
+    let has_hits = s.results().is_some_and(|r| !r.hits.is_empty());
+    let frame = egui::Frame::new()
+        .fill(t.bg)
+        .stroke(egui::Stroke::new(
+            1.0,
+            if focused { t.accent } else { t.line },
+        ))
+        .corner_radius(theme::ROUNDING)
+        .inner_margin(egui::Margin {
+            left: 8,
+            right: 3,
+            top: 0,
+            bottom: 0,
+        });
+    let field = frame.show(ui, |ui| {
+        ui.set_height(kit::CONTROL_H - 2.0);
+        ui.horizontal_centered(|ui| {
+            ui.spacing_mut().item_spacing.x = 2.0;
+            let icon = kit::icon(ui, kit::Icon::Search, t.muted);
+            icon.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, SEARCH_HINT));
+            ui.add_space(4.0);
+            let edit = ui
+                .add(
+                    egui::TextEdit::singleline(&mut s.text)
+                        .id(field_id)
+                        .frame(egui::Frame::NONE)
+                        .align(egui::Align2::LEFT_CENTER)
+                        .min_size(egui::vec2(0.0, kit::CONTROL_H - 2.0))
+                        .hint_text(format!("{SEARCH_HINT} ({shortcut})"))
+                        .desired_width(128.0),
+                )
+                .labelled_by(icon.id);
+            if let Some(r) = s.results() {
+                let full = count_text(r);
+                let short = short_count(r);
+                let l = ui.add(egui::Label::new(egui::RichText::new(short).color(t.muted).size(12.0)));
+                l.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, &full));
+                l.on_hover_text(full);
+            }
+            if kit::icon_button(ui, kit::Icon::Up, PREVIOUS, has_hits)
+                .on_hover_text("Previous match (Shift+F3, Shift+Enter)")
+                .clicked()
+                && has_hits
+            {
+                *step = Some(false);
+            }
+            if kit::icon_button(ui, kit::Icon::Down, NEXT, has_hits)
+                .on_hover_text("Next match (F3, Enter)")
+                .clicked()
+                && has_hits
+            {
+                *step = Some(true);
+            }
+            let has_results = s.results().is_some();
+            if kit::icon_toggle(ui, kit::Icon::List, s.list_open, RESULTS, has_results)
+                .on_hover_text("Results: list the matching cells")
+                .clicked()
+                && has_results
+            {
+                s.list_open = !s.list_open;
+                s.list_follow = true;
+            }
+            kit::toggle(ui, &mut s.match_case, "Aa", MATCH_CASE)
+                .on_hover_text("Match case: upper and lower case must match");
+            kit::toggle(ui, &mut s.whole_word, "ab", WHOLE_WORD)
+                .on_hover_text("Whole word: no letter, digit or _ right before or after");
+            let mut regex = s.mode == SearchMode::Regex;
+            if kit::toggle(ui, &mut regex, ".*", REGEX)
+                .on_hover_text("Regex: the text is a regular expression (^ and $ are the cell's start and end)")
+                .changed()
+            {
+                s.mode = if regex {
+                    SearchMode::Regex
+                } else {
+                    SearchMode::Plain
+                };
+            }
+            history_menu(ui, view.history, s, search_now);
+            if !s.text.is_empty()
+                && kit::icon_button(ui, kit::Icon::Close, CLEAR_SEARCH, true)
+                    .on_hover_text(CLEAR_SEARCH)
+                    .clicked()
+            {
+                s.text.clear();
+                s.clear();
+            }
+            edit
+        })
+        .inner
+    });
+    if focused {
+        ui.painter().rect_stroke(
+            field.response.rect.expand(1.5),
+            theme::ROUNDING + 1,
+            egui::Stroke::new(2.0, t.accent.gamma_multiply(0.18)),
+            egui::StrokeKind::Outside,
+        );
+    }
+    let edit = field.inner;
     if std::mem::take(&mut s.focus) {
         edit.request_focus();
     }
@@ -125,53 +219,26 @@ pub(super) fn controls(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>,
         }
         s.focus = true;
     }
-    history_menu(ui, view.history, s, search_now);
-    if !s.text.is_empty() && ui.small_button("×").on_hover_text(CLEAR_SEARCH).clicked() {
-        s.text.clear();
-        s.clear();
-    }
-    ui.toggle_value(&mut s.match_case, MATCH_CASE)
-        .on_hover_text("Upper and lower case must match");
-    ui.toggle_value(&mut s.whole_word, WHOLE_WORD)
-        .on_hover_text("No letter, digit or _ right before or after");
-    let mut regex = s.mode == SearchMode::Regex;
-    if ui
-        .toggle_value(&mut regex, REGEX)
-        .on_hover_text("The text is a regular expression (^ and $ are the cell's start and end)")
-        .changed()
-    {
-        s.mode = if regex {
-            SearchMode::Regex
+    ui.scope(|ui| column_choice(ui, columns, s, view.file_id));
+    status(ui, s, &t, view.counting);
+}
+
+/// The count inside the field: `3 / 51 234`, `51 234…` while running, `No matches`.
+fn short_count(r: &Results) -> String {
+    let running = matches!(r.phase, Phase::Running(_));
+    if r.count == 0 {
+        return if running {
+            "…".to_owned()
         } else {
-            SearchMode::Plain
+            "No matches".to_owned()
         };
     }
-    column_choice(ui, columns, s, view.file_id);
-    let has_hits = s.results().is_some_and(|r| !r.hits.is_empty());
-    if ui
-        .add_enabled(has_hits, egui::Button::new(PREVIOUS))
-        .on_hover_text("Previous match (Shift+F3, Shift+Enter)")
-        .clicked()
-    {
-        *step = Some(false);
+    let total = format_count(r.count);
+    let more = if running { "…" } else { "" };
+    match r.current {
+        Some(i) => format!("{} / {total}{more}", format_count(i as u64 + 1)),
+        None => format!("{total}{more}"),
     }
-    if ui
-        .add_enabled(has_hits, egui::Button::new(NEXT))
-        .on_hover_text("Next match (F3, Enter)")
-        .clicked()
-    {
-        *step = Some(true);
-    }
-    let has_results = s.results().is_some();
-    if ui
-        .add_enabled(has_results, egui::Button::selectable(s.list_open, RESULTS))
-        .on_hover_text("List the matching cells")
-        .clicked()
-    {
-        s.list_open = !s.list_open;
-        s.list_follow = true;
-    }
-    status(ui, s, &t, view.counting);
 }
 
 /// Runs the search or moves, after the controls.
@@ -219,7 +286,6 @@ fn status(ui: &mut egui::Ui, s: &mut crate::grid::SearchState, t: &theme::Tokens
     let Some(r) = s.results() else {
         return;
     };
-    ui.label(count_text(r));
     let (phase, capped, kept) = (r.phase, r.is_capped(), r.hits.len());
     match phase {
         Phase::Running(f) => {
@@ -283,29 +349,30 @@ fn history_menu(
     s: &mut crate::grid::SearchState,
     search_now: &mut bool,
 ) {
-    ui.add_enabled_ui(!history.is_empty(), |ui| {
-        ui.menu_button(HISTORY, |ui| {
-            for text in history {
-                let shown = crate::grid::cell::grid_text(text.as_bytes(), 60);
-                let label = if shown.cut {
-                    format!("{}…", shown.text)
-                } else {
-                    shown.text
-                };
-                if ui.button(label).clicked() {
-                    s.text.clone_from(text);
-                    *search_now = true;
-                    ui.close();
-                }
-            }
-            ui.separator();
-            if ui.button(CLEAR_HISTORY).clicked() {
-                s.history_clear = true;
+    let button = kit::icon_button(ui, kit::Icon::ChevronDown, HISTORY, !history.is_empty())
+        .on_hover_text("Recent searches");
+    if history.is_empty() {
+        return;
+    }
+    egui::Popup::menu(&button).show(|ui| {
+        for text in history {
+            let shown = crate::grid::cell::grid_text(text.as_bytes(), 60);
+            let label = if shown.cut {
+                format!("{}…", shown.text)
+            } else {
+                shown.text
+            };
+            if ui.button(label).clicked() {
+                s.text.clone_from(text);
+                *search_now = true;
                 ui.close();
             }
-        })
-        .response
-        .on_hover_text("Recent searches");
+        }
+        ui.separator();
+        if ui.button(CLEAR_HISTORY).clicked() {
+            s.history_clear = true;
+            ui.close();
+        }
     });
 }
 
@@ -320,7 +387,20 @@ fn column_choice(
         n => crate::grid::cell::grid_text(n.as_bytes(), 40).text,
     };
     let selected = s.column.map_or_else(|| ALL_COLUMNS.to_owned(), name);
+    // Borderless: it reads as part of the search.
+    let w = &mut ui.visuals_mut().widgets;
+    w.inactive.bg_stroke = egui::Stroke::NONE;
+    w.inactive.weak_bg_fill = egui::Color32::TRANSPARENT;
+    w.hovered.bg_stroke = egui::Stroke::NONE;
+    let font = egui::TextStyle::Button.resolve(ui.style());
+    let width = ui
+        .painter()
+        .layout_no_wrap(selected.clone(), font, egui::Color32::WHITE)
+        .size()
+        .x;
     egui::ComboBox::from_id_salt(("search-column", file_id))
+        .width(width + 24.0)
+        .icon(kit::combo_icon)
         .selected_text(selected)
         .height(400.0)
         .show_ui(ui, |ui| {

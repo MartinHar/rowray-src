@@ -267,6 +267,32 @@ impl GridState {
         self.view.file_row(pos)
     }
 
+    /// "Row 308 113 of 5 111 750": the file's row number of the cursor (or of the top row),
+    /// also when the rows are sorted or filtered. `counting`: the index isn't complete.
+    pub fn position_text(&self, index: &RowIndex, counting: bool) -> String {
+        let total = self.row_total(index);
+        let file_total = index.row_count();
+        let row = self
+            .cursor
+            .map_or(self.scroll.floor().max(0.0) as u64, |(r, _)| r);
+        let of = if counting {
+            format!("{}+ (counting…)", crate::ui::format_count(file_total))
+        } else {
+            crate::ui::format_count(file_total)
+        };
+        if total == 0 && self.view.current().is_some() {
+            "No rows pass the filter".to_owned()
+        } else if total == 0 {
+            "No rows".to_owned()
+        } else {
+            let file_row = self.file_row(row.min(total - 1));
+            format!(
+                "Row {} of {of}",
+                crate::ui::format_count(file_row.saturating_add(1))
+            )
+        }
+    }
+
     /// The rows shown changed (a new sort or filter): back to the top, nothing selected.
     /// The search runs again on the new rows (the caller asks for it).
     pub fn rows_changed(&mut self) {

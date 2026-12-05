@@ -29,6 +29,11 @@ fn main() -> eframe::Result {
                 tracing::info!("removed {removed} stale temporary files");
             }
         });
+    // The system's UI fonts, read before the window opens (a few megabytes).
+    let config = AppConfig {
+        fonts: Some(rowray_app::fonts::system()),
+        ..AppConfig::with_files(files)
+    };
     let viewport = egui::ViewportBuilder::default()
         .with_title(APP_NAME)
         .with_app_id("rowray")
@@ -42,6 +47,6 @@ fn main() -> eframe::Result {
     eframe::run_native(
         APP_NAME,
         options,
-        Box::new(move |_cc| Ok(Box::new(RowrayApp::new(AppConfig::with_files(files))))),
+        Box::new(move |_cc| Ok(Box::new(RowrayApp::new(config)))),
     )
 }

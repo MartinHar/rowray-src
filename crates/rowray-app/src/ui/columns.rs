@@ -7,7 +7,7 @@ use eframe::egui::{self, Sense, vec2};
 
 use crate::grid::GridState;
 use crate::theme;
-use crate::ui::format_count;
+use crate::ui::{format_count, kit};
 
 /// Heading of the panel.
 pub const COLUMNS_HEADING: &str = "Columns";
@@ -20,7 +20,7 @@ pub const UNPIN: &str = "Unpin columns";
 /// Button that shows every column.
 pub const SHOW_ALL: &str = "Show all";
 /// Height of one row of the list.
-const ROW: f32 = 24.0;
+const ROW: f32 = 26.0;
 
 /// Panel state kept between frames (per file).
 #[derive(Debug, Clone, Default)]
@@ -41,13 +41,18 @@ pub(super) fn draw(ui: &mut egui::Ui, grid: &mut GridState, file_id: u64) {
     let total = grid.layout.len();
     let shown = grid.layout.visible().len();
     ui.horizontal(|ui| {
-        ui.label(egui::RichText::new(COLUMNS_HEADING).strong());
+        ui.label(
+            crate::fonts::bold(COLUMNS_HEADING)
+                .size(11.5)
+                .color(t.muted),
+        );
         ui.label(
             egui::RichText::new(format!(
                 "{} of {}",
                 format_count(shown as u64),
                 format_count(total as u64)
             ))
+            .size(11.5)
             .color(t.muted),
         );
         if shown < total {
@@ -60,13 +65,8 @@ pub(super) fn draw(ui: &mut egui::Ui, grid: &mut GridState, file_id: u64) {
             });
         }
     });
-    ui.add_space(4.0);
-    let find = ui.add(
-        egui::TextEdit::singleline(&mut st.find)
-            .hint_text(FIND_COLUMN)
-            .desired_width(f32::INFINITY),
-    );
-    find.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, FIND_COLUMN));
+    ui.add_space(2.0);
+    find_field(ui, &t, &mut st.find);
     ui.add_space(4.0);
 
     let needle = st.find.to_lowercase();
@@ -81,12 +81,17 @@ pub(super) fn draw(ui: &mut egui::Ui, grid: &mut GridState, file_id: u64) {
         ui.label(egui::RichText::new("No column has that name.").color(t.muted));
     }
     let frozen_ids: Vec<usize> = grid.layout.visible()[..grid.layout.frozen()].to_vec();
+    // The cursor's column is highlighted, as in the grid.
+    let current = grid
+        .cursor
+        .and_then(|(_, pos)| grid.layout.visible().get(pos).copied());
     let can_drag = needle.is_empty();
     let mut drop_at: Option<Option<usize>> = None;
     let mut change: Option<Change> = None;
 
     egui::ScrollArea::vertical()
         .auto_shrink([false, false])
+        .max_height((ui.available_height() - 34.0).max(ROW))
         .show_rows(ui, ROW, order.len(), |ui, range| {
             for k in range {
                 let c = order[k];
@@ -95,7 +100,9 @@ pub(super) fn draw(ui: &mut egui::Ui, grid: &mut GridState, file_id: u64) {
                     .allocate_exact_size(vec2(ui.available_width(), ROW), Sense::click_and_drag());
                 let name = columns.name(c);
                 row.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name));
-                if row.hovered() || st.dragging == Some(c) {
+                if Some(c) == current {
+                    ui.painter().rect_filled(rect, 4.0, t.selected);
+                } else if row.hovered() || st.dragging == Some(c) {
                     ui.painter().rect_filled(rect, 4.0, t.hover);
                 }
                 let mut child = ui.new_child(
@@ -103,9 +110,10 @@ pub(super) fn draw(ui: &mut egui::Ui, grid: &mut GridState, file_id: u64) {
                         .max_rect(rect.shrink2(vec2(4.0, 0.0)))
                         .layout(egui::Layout::left_to_right(egui::Align::Center)),
                 );
+                child.spacing_mut().item_spacing.x = 7.0;
                 let mut on = visible;
-                if child
-                    .checkbox(&mut on, "")
+                let what = if visible { "Hide" } else { "Show" };
+                if kit::check(&mut child, &mut on, &format!("{what} {name}"))
                     .on_hover_text(if visible {
                         "Hide this column"
                     } else {
@@ -118,7 +126,7 @@ pub(super) fn draw(ui: &mut egui::Ui, grid: &mut GridState, file_id: u64) {
                 let color = if visible { t.text } else { t.muted };
                 child.add(egui::Label::new(egui::RichText::new(name).color(color)).truncate());
                 child.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    badge(ui, &t, grid.kind(c).badge());
+                    kit::tag(ui, &t, grid.kind(c).badge());
                     if frozen_ids.contains(&c) {
                         ui.label(egui::RichText::new("pinned").small().color(t.accent));
                     }
@@ -168,6 +176,12 @@ pub(super) fn draw(ui: &mut egui::Ui, grid: &mut GridState, file_id: u64) {
             }
         });
 
+    ui.add_space(6.0);
+    ui.label(
+        egui::RichText::new("Drag to reorder. Right-click to pin.")
+            .size(11.5)
+            .color(t.muted),
+    );
     if let (Some(d), Some(before)) = (st.dragging, drop_at) {
         change = Some(Change::Move(d, before));
     }
@@ -214,13 +228,29 @@ fn apply(grid: &mut GridState, change: Change) {
     }
 }
 
-/// A small grey type label (`ID`, `123`, `Aa`…).
-pub(super) fn badge(ui: &mut egui::Ui, t: &theme::Tokens, text: &str) {
+/// The find field: a search icon and the text, in one bordered box.
+fn find_field(ui: &mut egui::Ui, t: &theme::Tokens, find: &mut String) {
     egui::Frame::new()
-        .fill(t.hover)
-        .corner_radius(3)
-        .inner_margin(egui::Margin::symmetric(4, 0))
+        .fill(t.bg)
+        .stroke(egui::Stroke::new(1.0, t.line))
+        .corner_radius(theme::ROUNDING)
+        .inner_margin(egui::Margin::symmetric(8, 0))
         .show(ui, |ui| {
-            ui.label(egui::RichText::new(text).size(10.5).color(t.muted));
+            ui.set_height(kit::CONTROL_H - 2.0);
+            ui.horizontal_centered(|ui| {
+                ui.spacing_mut().item_spacing.x = 6.0;
+                kit::icon(ui, kit::Icon::Search, t.muted);
+                let find = ui.add(
+                    egui::TextEdit::singleline(find)
+                        .frame(egui::Frame::NONE)
+                        .align(egui::Align2::LEFT_CENTER)
+                        .min_size(vec2(0.0, kit::CONTROL_H - 2.0))
+                        .hint_text(FIND_COLUMN)
+                        .desired_width(f32::INFINITY),
+                );
+                find.widget_info(|| {
+                    egui::WidgetInfo::labeled(egui::Role::TextInput, true, FIND_COLUMN)
+                });
+            });
         });
 }

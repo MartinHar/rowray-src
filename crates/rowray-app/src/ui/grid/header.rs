@@ -5,7 +5,8 @@
 
 use eframe::egui::{self, Align2, CursorIcon, FontId, Rect, Role, Sense, pos2, vec2};
 
-use super::{Col, Geometry, PAD, View, fit_width};
+use super::fit::fit_width;
+use super::{Col, Geometry, PAD, View};
 use rowray_core::NumberFormat;
 use rowray_core::stats::detect_formats;
 use rowray_core::view::{SortAs, SortKey};
@@ -14,6 +15,7 @@ use crate::grid::cell::has_marks;
 use crate::grid::selection::{Kind, Mode, Selection};
 use crate::grid::{ColumnLayout, Columns, GridState};
 use crate::theme;
+use crate::ui::kit;
 
 /// Header menu: fit the column to its name and the rows on screen.
 pub const AUTO_FIT: &str = "Auto-fit width";
@@ -54,9 +56,9 @@ pub const FILTER_COLUMN: &str = "Filter by this column…";
 /// Width of the resize grip at a header's right edge.
 const GRIP: f32 = 6.0;
 
-/// Font of the header names.
+/// Font of the header names (bold).
 pub(super) fn font() -> FontId {
-    FontId::proportional(13.0)
+    FontId::new(12.5, crate::fonts::bold_family())
 }
 
 /// What the user did in the header.
@@ -102,6 +104,8 @@ pub(super) struct Header<'a, 'v> {
     pub(super) kinds: &'a [rowray_core::ColumnKind],
     /// The sort in force.
     pub(super) sort: &'a [SortKey],
+    /// Column ids the filter in force tests.
+    pub(super) filtered: &'a [usize],
     /// Sort and filter can run (every row counted).
     pub(super) can_sort: bool,
 }
@@ -114,13 +118,13 @@ impl Header<'_, '_> {
         let t = theme::tokens(ui);
         let rect = g.header;
         let painter = ui.painter_at(rect);
-        painter.rect_filled(rect, 0.0, t.panel);
+        painter.rect_filled(rect, 0.0, t.head);
         painter.hline(rect.x_range(), rect.bottom() - 0.5, (1.0, t.line));
         painter.text(
             pos2(rect.left() + g.num_w - PAD, rect.center().y),
             Align2::RIGHT_CENTER,
-            "#",
-            font(),
+            "Row",
+            FontId::proportional(11.5),
             t.muted,
         );
         let frozen_clip = Rect::from_min_max(
@@ -145,7 +149,7 @@ impl Header<'_, '_> {
             if self.selection.column_selected(c.pos) {
                 painter
                     .with_clip_rect(clip)
-                    .rect_filled(cell, 0.0, t.selected);
+                    .rect_filled(cell, 0.0, t.selected_head);
             } else if r.hovered() || dragging == Some(c.pos) {
                 painter.with_clip_rect(clip).rect_filled(cell, 0.0, t.hover);
             }
@@ -156,59 +160,72 @@ impl Header<'_, '_> {
             };
             // A name with line-break or tab marks needs the monospace font (it has them).
             let name_font = if has_marks(name) {
-                FontId::monospace(13.0)
+                FontId::monospace(12.5)
             } else {
                 font()
             };
+            let p = painter.with_clip_rect(clip);
+            let name_g = ui.fonts_mut(|f| f.layout_no_wrap(name.to_owned(), name_font, color));
+            let badge_g = self.kinds.get(c.id).map(|k| {
+                ui.fonts_mut(|f| {
+                    f.layout_no_wrap(k.badge().to_owned(), FontId::monospace(10.5), t.muted)
+                })
+            });
             let place = self.sort.iter().position(|k| k.column == c.id);
-            let mut name_clip = cell.shrink2(vec2(PAD, 0.0));
-            if let Some(p) = place {
+            let mark = place.map(|p| {
                 let k = self.sort[p];
-                let mark = if self.sort.len() > 1 {
-                    format!("{}{}", super::filter::arrow(k.descending), p + 1)
+                let arrow = super::filter::arrow(k.descending);
+                let text = if self.sort.len() > 1 {
+                    format!("{arrow}{}", p + 1)
                 } else {
-                    super::filter::arrow(k.descending).to_owned()
+                    arrow.to_owned()
                 };
-                let r = painter.with_clip_rect(clip).text(
-                    pos2(cell.right() - PAD - 2.0, cell.center().y),
-                    Align2::RIGHT_CENTER,
-                    mark,
-                    // The proportional font has no arrows.
-                    FontId::monospace(13.0),
-                    t.accent,
-                );
-                name_clip.max.x = (r.left() - 4.0).max(name_clip.min.x);
-            }
-            // The type badge at the right edge (before a sort arrow), if there is room.
-            if let Some(kind) = self.kinds.get(c.id) {
-                let galley = ui.fonts_mut(|f| {
-                    f.layout_no_wrap(kind.badge().to_owned(), FontId::proportional(10.5), t.muted)
-                });
-                let w = galley.size().x + 8.0;
-                if name_clip.width() > w + 40.0 {
-                    let right = name_clip.max.x;
-                    let badge =
-                        Rect::from_min_size(pos2(right - w, cell.center().y - 8.0), vec2(w, 16.0));
-                    let p = painter.with_clip_rect(clip);
-                    p.rect_filled(badge, 3.0, t.hover);
-                    p.galley(
-                        pos2(badge.left() + 4.0, badge.center().y - galley.size().y / 2.0),
-                        galley,
-                        t.muted,
-                    );
-                    name_clip.max.x = badge.left() - 4.0;
-                }
-            }
-            ui.painter_at(name_clip.intersect(clip)).text(
-                pos2(cell.left() + PAD, cell.center().y),
-                Align2::LEFT_CENTER,
-                name,
-                name_font,
+                // Monospace: the built-in proportional font has no arrows.
+                ui.fonts_mut(|f| f.layout_no_wrap(text, FontId::monospace(12.5), t.accent))
+            });
+            let filtered = self.filtered.contains(&c.id);
+            // Name, then (if it all fits) the type and the marks right after it, as in
+            // `amount 1.0 ↓`; if not, the marks keep to the right edge and the name is cut.
+            let marks_w =
+                mark.as_ref().map_or(0.0, |g| g.size().x + 4.0) + if filtered { 15.0 } else { 0.0 };
+            let badge_w = badge_g.as_ref().map_or(0.0, |g| g.size().x + 5.0);
+            let room = cell.width() - 2.0 * PAD;
+            let y = cell.center().y;
+            let mut x = cell.left() + PAD;
+            let inline = name_g.size().x + badge_w + marks_w <= room;
+            let name_max = if inline {
+                room
+            } else {
+                (room - marks_w - 4.0).max(0.0)
+            };
+            let name_clip = Rect::from_min_size(pos2(x, cell.top()), vec2(name_max, cell.height()));
+            let name_w = name_g.size().x;
+            ui.painter_at(name_clip.intersect(clip)).galley(
+                pos2(x, y - name_g.size().y / 2.0),
+                name_g,
                 color,
             );
+            if inline {
+                x += name_w + 5.0;
+                if let Some(g) = badge_g {
+                    p.galley(pos2(x, y - g.size().y / 2.0 + 0.5), g.clone(), t.muted);
+                    x += g.size().x;
+                }
+            } else {
+                x = cell.right() - PAD - marks_w;
+            }
+            if let Some(g) = mark {
+                x += 4.0;
+                p.galley(pos2(x, y - g.size().y / 2.0), g.clone(), t.accent);
+                x += g.size().x;
+            }
+            if filtered {
+                let r = Rect::from_center_size(pos2(x + 9.0, y), vec2(11.0, 11.0));
+                kit::paint_icon(&p, kit::Icon::Filter, r, t.accent);
+            }
             painter
                 .with_clip_rect(clip)
-                .vline(cell.right() - 0.5, cell.y_range(), (1.0, t.line));
+                .vline(cell.right() - 0.5, cell.y_range(), (1.0, t.gline));
             let tip = if columns.is_extra(c.id) {
                 format!("{name}: a field only some broken rows have")
             } else {

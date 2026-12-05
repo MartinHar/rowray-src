@@ -23,6 +23,14 @@ pub struct Tokens {
     pub hover: Color32,
     /// Lines between areas.
     pub line: Color32,
+    /// Lines between grid cells (fainter than [`line`](Self::line)).
+    pub gline: Color32,
+    /// Header row and row-number column.
+    pub head: Color32,
+    /// Header of a selected column.
+    pub selected_head: Color32,
+    /// Outline of the current search match.
+    pub match_ring: Color32,
     /// Main text.
     pub text: Color32,
     /// Secondary text.
@@ -69,6 +77,10 @@ impl Tokens {
                 chrome: c(0x15, 0x15, 0x1c),
                 hover: c(0x2e, 0x2e, 0x3b),
                 line: c(0x3a, 0x3a, 0x4a),
+                gline: c(0x2b, 0x2b, 0x38),
+                head: c(0x21, 0x21, 0x2b),
+                selected_head: c(0x3f, 0x3b, 0x74),
+                match_ring: c(0xf2, 0xc1, 0x4e),
                 text: c(0xe6, 0xe6, 0xee),
                 muted: c(0x9d, 0x9d, 0xb0),
                 accent: c(0x8b, 0x86, 0xf5),
@@ -94,6 +106,10 @@ impl Tokens {
                 chrome: c(0xe7, 0xe7, 0xef),
                 hover: c(0xe9, 0xe9, 0xf1),
                 line: c(0xd6, 0xd6, 0xe0),
+                gline: c(0xeb, 0xeb, 0xf1),
+                head: c(0xf6, 0xf6, 0xfa),
+                selected_head: c(0xcf, 0xcc, 0xf6),
+                match_ring: c(0xb7, 0x7f, 0x00),
                 text: c(0x1b, 0x1b, 0x2b),
                 muted: c(0x63, 0x63, 0x78),
                 accent: c(0x43, 0x38, 0xca),
@@ -127,6 +143,28 @@ pub fn install(ctx: &egui::Context) {
             style.spacing.item_spacing = egui::vec2(8.0, 6.0);
             style.spacing.button_padding = egui::vec2(10.0, 4.0);
             style.spacing.interact_size.y = 26.0;
+            // Type sizes of the mockup: 13 body, 12.5 controls, 11.5 small.
+            use egui::{FontFamily, FontId, TextStyle};
+            let sizes = [
+                (TextStyle::Body, FontId::new(13.0, FontFamily::Proportional)),
+                (
+                    TextStyle::Button,
+                    FontId::new(12.5, FontFamily::Proportional),
+                ),
+                (
+                    TextStyle::Small,
+                    FontId::new(11.5, FontFamily::Proportional),
+                ),
+                (
+                    TextStyle::Monospace,
+                    FontId::new(12.5, FontFamily::Monospace),
+                ),
+                (
+                    TextStyle::Heading,
+                    FontId::new(22.0, crate::fonts::bold_family()),
+                ),
+            ];
+            style.text_styles.extend(sizes);
         });
         ctx.set_visuals_of(theme, visuals(&Tokens::new(theme == Theme::Dark)));
     }
@@ -216,6 +254,8 @@ mod tests {
                 t.selected,
                 t.match_bg,
                 t.match_current,
+                t.head,
+                t.selected_head,
             ] {
                 assert!(contrast(t.text, bg) >= 7.0, "text on {bg:?}, dark {dark}");
                 assert!(contrast(t.muted, bg) >= 3.0, "muted on {bg:?}, dark {dark}");

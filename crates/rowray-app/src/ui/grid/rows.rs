@@ -3,8 +3,8 @@
 //! broken row's number.
 
 use eframe::egui::{self, Align2, FontId, Rect, pos2, vec2};
-use rowray_core::Record;
 use rowray_core::view::RowView;
+use rowray_core::{ColumnKind, Record};
 
 use super::{Col, Geometry, PAD, ROW_HEIGHT, TOOLTIP_BYTES, View};
 use crate::grid::cell::{EMPTY_MARK, detail_text, grid_text, mark_spaces};
@@ -25,7 +25,13 @@ pub(super) struct Paint<'a, 'u> {
     pub(super) ui: &'u egui::Ui,
     pub(super) t: &'a theme::Tokens,
     pub(super) font: &'a FontId,
+    /// Font of the row numbers.
+    pub(super) num_font: &'a FontId,
     pub(super) char_w: f32,
+    /// Font of number cells (monospace: digits line up).
+    pub(super) number_font: &'a FontId,
+    /// Type of each column id: numbers are right-aligned.
+    pub(super) kinds: &'a [ColumnKind],
     pub(super) g: &'a Geometry,
     pub(super) view: &'a View<'a>,
     pub(super) selection: &'a Selection,
@@ -67,10 +73,12 @@ impl Paint<'_, '_> {
             let broken = broken_row(index, file_row);
             if broken.is_some() {
                 painter.rect_filled(row_rect, 0.0, t.warn_bg);
-            } else if row % 2 == 1 {
-                painter.rect_filled(row_rect, 0.0, t.panel);
             }
+            painter.hline(row_rect.x_range(), row_rect.bottom() - 0.5, (1.0, t.gline));
             let num_rect = Rect::from_min_size(row_rect.min, vec2(g.num_w, ROW_HEIGHT));
+            if broken.is_none() {
+                painter.rect_filled(num_rect.shrink2(vec2(0.0, 0.5)), 0.0, t.head);
+            }
             if self.selection.row_selected(row) {
                 painter.rect_filled(num_rect, 0.0, t.accent.gamma_multiply(0.35));
             } else if cursor.is_some_and(|(r, _)| r == row) {
@@ -88,7 +96,7 @@ impl Paint<'_, '_> {
                 pos2(num_rect.right() - PAD, num_rect.center().y),
                 Align2::RIGHT_CENTER,
                 format_count(file_row.saturating_add(1)),
-                self.font.clone(),
+                self.num_font.clone(),
                 if broken.is_some() { t.warn } else { t.muted },
             );
             if let (Some(b), Some(p)) = (broken, hover)
@@ -111,6 +119,10 @@ impl Paint<'_, '_> {
                     painter.with_clip_rect(cell_rect.shrink2(vec2(PAD, 0.0)).intersect(clip));
                 let at = pos2(cell_rect.left() + PAD, cell_rect.center().y);
                 let mark = self.search.mark(row, c.id);
+                let numeric = matches!(
+                    self.kinds.get(c.id),
+                    Some(ColumnKind::Integer | ColumnKind::Decimal)
+                );
                 let fill = match mark {
                     Mark::Current => Some(t.match_current),
                     _ if self.selection.contains(row, c.pos) => Some(t.selected),
@@ -153,13 +165,30 @@ impl Paint<'_, '_> {
                                 y: top,
                             });
                         }
-                        text_painter.text(
-                            at,
-                            Align2::LEFT_CENTER,
-                            shown.text,
-                            self.font.clone(),
-                            t.text,
-                        );
+                        if numeric && !shown.cut && !shown.marks {
+                            // Numbers: right-aligned and monospace, so decimals line up.
+                            text_painter.text(
+                                pos2(cell_rect.right() - PAD, cell_rect.center().y),
+                                Align2::RIGHT_CENTER,
+                                shown.text,
+                                self.number_font.clone(),
+                                t.text,
+                            );
+                        } else {
+                            // Marks (↵ → □ ·) are in the monospace font only.
+                            let font = if shown.marks {
+                                self.number_font
+                            } else {
+                                self.font
+                            };
+                            text_painter.text(
+                                at,
+                                Align2::LEFT_CENTER,
+                                shown.text,
+                                font.clone(),
+                                t.text,
+                            );
+                        }
                     }
                     None if cut_row => {
                         text_painter.text(
@@ -175,12 +204,12 @@ impl Paint<'_, '_> {
                         cell_painter.rect_filled(cell_rect.shrink(3.0), 2.0, t.hover);
                     }
                 }
-                cell_painter.vline(cell_rect.right() - 0.5, cell_rect.y_range(), (1.0, t.line));
+                cell_painter.vline(cell_rect.right() - 0.5, cell_rect.y_range(), (1.0, t.gline));
                 if mark == Mark::Current && cursor != Some((row, c.pos)) {
                     cell_painter.rect_stroke(
                         cell_rect.shrink(0.5),
                         0.0,
-                        (1.5, t.warn),
+                        (2.0, t.match_ring),
                         egui::StrokeKind::Inside,
                     );
                 }

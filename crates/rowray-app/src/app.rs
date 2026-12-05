@@ -27,6 +27,9 @@ pub struct AppConfig {
     pub files: Vec<PathBuf>,
     /// Test hook: while set, every open job waits after its first rows.
     pub hold_indexing: Option<Arc<AtomicBool>>,
+    /// Fonts to use (the system's, read before the window opens); `None`: the built-in
+    /// fonts (tests).
+    pub fonts: Option<egui::FontDefinitions>,
 }
 
 impl AppConfig {
@@ -136,6 +139,7 @@ impl RowrayApp {
         let ctx = ui.ctx().clone();
         if !self.started {
             self.started = true;
+            crate::fonts::install(&ctx, self.config.fonts.as_ref());
             theme::install(&ctx);
             theme::apply(&ctx, self.settings.theme);
             open_requests::set_wake(&ctx);

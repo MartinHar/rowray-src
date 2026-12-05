@@ -1,12 +1,13 @@
 //! The tab bar (Split Desk, step 09b): Home, then one tab per open file (spinner while it
 //! opens, × to close), a + button to open a file, and the Settings menu at the right.
 
-use eframe::egui::{self, Sense, vec2};
+use eframe::egui::{self, Sense};
 
 use crate::app::{Action, RowrayApp};
 use crate::open_file::FileState;
 use crate::settings::ThemeChoice;
 use crate::theme;
+use crate::ui::kit;
 
 /// Label of the Home tab.
 pub const HOME_TAB: &str = "Home";
@@ -17,7 +18,7 @@ pub const SETTINGS_LABEL: &str = "Settings";
 /// Widest file tab, in points.
 const TAB_MAX: f32 = 220.0;
 /// Height of a tab.
-const TAB_HEIGHT: f32 = 30.0;
+const TAB_HEIGHT: f32 = 32.0;
 
 pub(super) fn draw(ui: &mut egui::Ui, app: &RowrayApp, actions: &mut Vec<Action>) {
     let t = theme::tokens(ui);
@@ -53,18 +54,14 @@ pub(super) fn draw(ui: &mut egui::Ui, app: &RowrayApp, actions: &mut Vec<Action>
             egui::Modifiers::COMMAND,
             egui::Key::O,
         ));
-        if ui
-            .add(
-                egui::Button::new("+")
-                    .frame(false)
-                    .min_size(vec2(26.0, 26.0)),
-            )
+        if kit::icon_button(ui, kit::Icon::Plus, OPEN_TAB, true)
             .on_hover_text(format!("{OPEN_TAB} ({shortcut})"))
             .clicked()
         {
             actions.push(Action::OpenDialog);
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.add_space(4.0);
             settings_menu(ui, app, actions);
         });
     });
@@ -99,19 +96,21 @@ fn tab(
             sw: 0,
             se: 0,
         })
-        .inner_margin(egui::Margin::symmetric(12, 0))
+        .inner_margin(egui::Margin::symmetric(14, 0))
         .show(ui, |ui| {
             ui.set_height(TAB_HEIGHT);
             ui.set_max_width(TAB_MAX);
             ui.horizontal_centered(|ui| {
                 ui.spacing_mut().item_spacing.x = 6.0;
                 let (busy, color) = file.unwrap_or((false, None));
+                let text_color = color.unwrap_or(if active { t.text } else { t.muted });
                 if busy {
                     ui.add(egui::Spinner::new().size(12.0));
+                } else if file.is_some() {
+                    kit::icon(ui, kit::Icon::File, text_color);
                 }
-                let text_color = color.unwrap_or(if active { t.text } else { t.muted });
                 let label = ui.add(
-                    egui::Label::new(egui::RichText::new(name).color(text_color))
+                    egui::Label::new(egui::RichText::new(name).size(12.5).color(text_color))
                         .truncate()
                         .sense(Sense::click()),
                 );
@@ -124,8 +123,7 @@ fn tab(
                 };
                 let clicked = label.clicked();
                 if file.is_some()
-                    && ui
-                        .add(egui::Button::new("×").frame(false).small())
+                    && kit::icon_button(ui, kit::Icon::Close, &format!("Close {name}"), true)
                         .on_hover_text(format!("Close {name}"))
                         .clicked()
                 {
@@ -145,7 +143,10 @@ fn tab(
 
 /// Settings: theme, Show spaces, columns panel.
 fn settings_menu(ui: &mut egui::Ui, app: &RowrayApp, actions: &mut Vec<Action>) {
-    ui.menu_button(SETTINGS_LABEL, |ui| {
+    let w = &mut ui.visuals_mut().widgets;
+    w.inactive.bg_stroke = egui::Stroke::NONE;
+    w.inactive.weak_bg_fill = egui::Color32::TRANSPARENT;
+    ui.menu_button(egui::RichText::new(SETTINGS_LABEL).color(theme::tokens(ui).muted), |ui| {
         ui.label(egui::RichText::new("Theme").strong());
         for choice in ThemeChoice::ALL {
             if ui

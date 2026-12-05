@@ -2,6 +2,7 @@
 
 mod app;
 pub mod dialog;
+pub mod fonts;
 pub mod grid;
 mod layouts;
 pub mod open_file;

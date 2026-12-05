@@ -1,5 +1,6 @@
-//! The filter bar (step 09): conditions on columns (column, test, value, Remove), all or
-//! any of them, Match case, Apply, and one button that clears the filter and the sort.
+//! The filter (step 09; chips on the strip since 09b): conditions on columns (column,
+//! test, value, remove), all or any of them, Match case, Apply, and one button that clears
+//! the filter and the sort.
 //! Also the one-line summary of the view for the strip ("Showing 231 503 of 5 111 750
 //! rows · sorted by amount ↓") with progress and Stop while it is built.
 
@@ -11,6 +12,7 @@ use crate::grid::view::ViewStatus;
 use crate::grid::{Columns, GridState};
 use crate::theme;
 use crate::ui::format_count;
+use crate::ui::kit;
 
 /// Toggle of the filter bar.
 pub const FILTER_LABEL: &str = "Filter";
@@ -149,23 +151,27 @@ fn notes(grid: &GridState, columns: &Columns) -> Vec<String> {
     out
 }
 
-/// Progress and Stop while the view is built; the summary and Clear once it is.
-pub(super) fn strip_part(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
+/// Progress and Stop while the view is built; the summary once it is ("Showing 231 503 of
+/// 5 111 750 rows · sorted by amount (largest first)"). `after_chips`: a dot first.
+pub(super) fn strip_part(
+    ui: &mut egui::Ui,
+    grid: &mut GridState,
+    view: &View<'_>,
+    after_chips: bool,
+) {
     let t = theme::tokens(ui);
     match grid.view.status() {
         ViewStatus::Running(f) => {
-            ui.separator();
             ui.add(
                 egui::ProgressBar::new(f)
                     .desired_width(120.0)
                     .text("Sorting and filtering…"),
             );
-            if ui.small_button(STOP_VIEW).clicked() {
+            if ui.add(egui::Button::new(STOP_VIEW).small()).clicked() {
                 grid.view.stop();
             }
         }
         ViewStatus::Stopped => {
-            ui.separator();
             ui.label(
                 egui::RichText::new("Stopped: the rows shown are the previous ones.").color(t.warn),
             );
@@ -173,7 +179,6 @@ pub(super) fn strip_part(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_
         ViewStatus::Idle => {}
     }
     if let Some(e) = &grid.view.failed {
-        ui.separator();
         ui.label(egui::RichText::new(e).color(t.error));
     }
     let columns = grid.columns().cloned();
@@ -181,140 +186,107 @@ pub(super) fn strip_part(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_
         .as_ref()
         .and_then(|c| view_summary(grid, c, view.index.row_count()));
     if let Some(s) = summary {
-        ui.separator();
-        ui.label(egui::RichText::new(s).color(t.accent));
-    }
-    if (grid.view.is_active() || grid.view.current().is_some())
-        && ui.small_button(CLEAR_VIEW).clicked()
-    {
-        grid.view.clear_all();
+        if after_chips {
+            ui.weak("·");
+        }
+        ui.add(egui::Label::new(egui::RichText::new(s).color(t.text)).extend());
     }
 }
 
-/// Notes about the view (always shown while there is one), then the filter bar if open.
-pub(super) fn bar(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
+/// Notes about cells the view couldn't treat as asked, under the strip.
+pub(super) fn note_lines(ui: &mut egui::Ui, grid: &GridState) {
     let Some(columns) = grid.columns().cloned() else {
         return;
     };
-    let t = theme::tokens(ui);
-    for note in notes(grid, &columns) {
-        ui.label(egui::RichText::new(note).color(t.muted).small());
-    }
-    if !grid.view.bar_open {
+    let lines = notes(grid, &columns);
+    if lines.is_empty() {
         return;
     }
+    let t = theme::tokens(ui);
+    egui::Frame::new()
+        .inner_margin(egui::Margin::symmetric(12, 4))
+        .show(ui, |ui| {
+            for note in lines {
+                ui.label(egui::RichText::new(note).color(t.muted).small());
+            }
+        });
+}
+
+/// The filter, on the strip: a filter icon, each condition as a chip (column, test, value,
+/// remove), Add condition, all / any and Match case, Apply while edited. Shown while the
+/// filter is open or in force; returns whether it was.
+pub(super) fn chips(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) -> bool {
+    let Some(columns) = grid.columns().cloned() else {
+        return false;
+    };
+    let v = &mut grid.view;
+    if !v.bar_open && v.applied().conditions.is_empty() {
+        return false;
+    }
+    let t = theme::tokens(ui);
     let ready = view.shared.is_some();
     let mut apply = false;
     let mut remove = None;
-    let error = grid.view.error.clone();
-    egui::Frame::new()
-        .fill(t.panel)
-        .inner_margin(egui::Margin::symmetric(8, 6))
-        .corner_radius(4.0)
-        .show(ui, |ui| {
-            let v = &mut grid.view;
-            ui.horizontal(|ui| {
-                ui.label("Show rows where");
-                egui::ComboBox::from_id_salt(("filter-combine", view.file_id))
-                    .width(50.0)
-                    .selected_text(match v.draft.combine {
-                        Combine::All => MATCH_ALL,
-                        Combine::Any => MATCH_ANY,
-                    })
-                    .show_ui(ui, |ui| {
-                        ui.selectable_value(&mut v.draft.combine, Combine::All, MATCH_ALL);
-                        ui.selectable_value(&mut v.draft.combine, Combine::Any, MATCH_ANY);
-                    })
-                    .response
-                    .on_hover_text("Rows must pass all conditions, or any one of them");
-                ui.label("of these hold");
-                ui.separator();
-                ui.checkbox(&mut v.draft.match_case, "Match case")
-                    .on_hover_text("Upper and lower case differ in text conditions");
-            });
-            for (k, c) in v.draft.conditions.iter_mut().enumerate() {
-                ui.horizontal(|ui| {
-                    egui::ComboBox::from_id_salt(("filter-col", view.file_id, k))
-                        .width(160.0)
-                        .selected_text(column_label(&columns, c.column))
-                        .show_ui(ui, |ui| {
-                            for id in 0..columns.len() {
-                                ui.selectable_value(&mut c.column, id, column_label(&columns, id));
-                            }
-                        })
-                        .response
-                        .on_hover_text("Column the condition tests");
-                    egui::ComboBox::from_id_salt(("filter-op", view.file_id, k))
-                        .width(130.0)
-                        .selected_text(c.op.label())
-                        .show_ui(ui, |ui| {
-                            for op in FilterOp::ALL {
-                                ui.selectable_value(&mut c.op, op, op.label());
-                            }
-                        })
-                        .response
-                        .on_hover_text("What the condition tests");
-                    let mut edits = Vec::new();
-                    if c.op.values() >= 1 {
-                        let hint = if c.op.is_number() { "number" } else { "text" };
-                        edits.push(
-                            ui.add(
-                                egui::TextEdit::singleline(&mut c.value)
-                                    .hint_text(hint)
-                                    .desired_width(180.0),
-                            ),
-                        );
-                    }
-                    if c.op.values() == 2 {
-                        ui.label("and");
-                        edits.push(
-                            ui.add(
-                                egui::TextEdit::singleline(&mut c.value2)
-                                    .hint_text("number")
-                                    .desired_width(120.0),
-                            ),
-                        );
-                    }
-                    if v.focus_value == Some(k) {
-                        if let Some(e) = edits.first() {
-                            e.request_focus();
-                        }
-                        v.focus_value = None;
-                    }
-                    let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
-                    if edits.iter().any(|e| e.lost_focus()) && enter {
-                        apply = true;
-                    }
-                    if ui.small_button(REMOVE_CONDITION).clicked() {
-                        remove = Some(k);
-                    }
-                });
-                if let Some(e) = error.as_ref().filter(|e| e.condition == k) {
-                    ui.label(egui::RichText::new(&e.message).color(t.error));
-                }
-            }
-            ui.horizontal(|ui| {
-                if ui.button(ADD_CONDITION).clicked() {
-                    let column = v.draft.conditions.last().map_or(0, |c| c.column);
-                    v.add_condition(column);
-                }
-                let changed = v.draft != *v.applied();
-                let b = ui
-                    .add_enabled(ready && changed, egui::Button::new(APPLY_FILTER))
-                    .on_hover_text("Show only the rows that pass (Enter in a value)");
-                let b = if ready {
-                    b
-                } else {
-                    b.on_disabled_hover_text("Available once every row is counted")
-                };
-                if b.clicked() {
-                    apply = true;
-                }
-                if ui.button("Close").clicked() {
-                    v.bar_open = false;
-                }
-            });
-        });
+    let error = v.error.clone();
+    kit::icon(ui, kit::Icon::Filter, t.muted);
+    for (k, c) in v.draft.conditions.iter_mut().enumerate() {
+        let focus = v.focus_value == Some(k);
+        let out = condition_chip(ui, &t, &columns, c, (view.file_id, k), focus);
+        if focus {
+            v.focus_value = None;
+        }
+        apply |= out.enter;
+        if out.remove {
+            remove = Some(k);
+        }
+        if let Some(e) = error.as_ref().filter(|e| e.condition == k) {
+            ui.label(egui::RichText::new(&e.message).color(t.error));
+        }
+    }
+    let add = ui
+        .add(egui::Button::new(format!("+ {ADD_CONDITION}")).frame(false))
+        .on_hover_text("Add a condition");
+    // Its name without the "+".
+    add.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, ADD_CONDITION));
+    if add.clicked() {
+        let column = v.draft.conditions.last().map_or(0, |c| c.column);
+        v.add_condition(column);
+    }
+    if v.draft.conditions.len() > 1 {
+        ui.weak("rows pass");
+        egui::ComboBox::from_id_salt(("filter-combine", view.file_id))
+            .width(44.0)
+            .icon(kit::combo_icon)
+            .selected_text(match v.draft.combine {
+                Combine::All => MATCH_ALL,
+                Combine::Any => MATCH_ANY,
+            })
+            .show_ui(ui, |ui| {
+                ui.selectable_value(&mut v.draft.combine, Combine::All, MATCH_ALL);
+                ui.selectable_value(&mut v.draft.combine, Combine::Any, MATCH_ANY);
+            })
+            .response
+            .on_hover_text("Rows must pass all conditions, or any one of them");
+    }
+    kit::toggle(
+        ui,
+        &mut v.draft.match_case,
+        "Aa",
+        "Match case in conditions",
+    )
+    .on_hover_text("Match case: upper and lower case differ in text conditions");
+    let changed = v.draft != *v.applied();
+    if changed {
+        let b = ui
+            .add_enabled(ready, egui::Button::new(APPLY_FILTER).small())
+            .on_hover_text("Show only the rows that pass (Enter in a value)");
+        let b = if ready {
+            b
+        } else {
+            b.on_disabled_hover_text("Available once every row is counted")
+        };
+        apply |= b.clicked();
+    }
     if let Some(k) = remove {
         grid.view.draft.conditions.remove(k);
         if grid.view.draft.conditions.is_empty() {
@@ -325,7 +297,115 @@ pub(super) fn bar(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
     if apply && ready {
         grid.view.apply_filter();
     }
-    ui.add_space(4.0);
+    true
+}
+
+/// What the user did in one condition chip.
+struct ChipOut {
+    enter: bool,
+    remove: bool,
+}
+
+/// One condition: `[column ▾ | test ▾ | value | ×]` in one bordered chip.
+fn condition_chip(
+    ui: &mut egui::Ui,
+    t: &theme::Tokens,
+    columns: &Columns,
+    c: &mut rowray_core::view::Condition,
+    salt: (u64, usize),
+    focus: bool,
+) -> ChipOut {
+    let mut out = ChipOut {
+        enter: false,
+        remove: false,
+    };
+    let frame = egui::Frame::new()
+        .fill(t.bg)
+        .stroke(egui::Stroke::new(1.0, t.line))
+        .corner_radius(theme::ROUNDING)
+        .inner_margin(egui::Margin::symmetric(2, 0));
+    frame.show(ui, |ui| {
+        ui.set_height(kit::CONTROL_H - 2.0);
+        ui.horizontal_centered(|ui| {
+            ui.spacing_mut().item_spacing.x = 0.0;
+            // The parts read as one control: no frames of their own, a line between them.
+            let w = &mut ui.visuals_mut().widgets;
+            w.inactive.bg_stroke = egui::Stroke::NONE;
+            w.inactive.weak_bg_fill = egui::Color32::TRANSPARENT;
+            w.hovered.bg_stroke = egui::Stroke::NONE;
+            let divider = |ui: &mut egui::Ui| {
+                let x = ui.cursor().left();
+                let r = ui.max_rect();
+                ui.painter()
+                    .vline(x, r.top() + 1.0..=r.bottom() - 1.0, (1.0, t.line));
+                ui.add_space(1.0);
+            };
+            let name = column_label(columns, c.column);
+            egui::ComboBox::from_id_salt(("filter-col", salt.0, salt.1))
+                .width(text_w(ui, &name) + 22.0)
+                .icon(kit::combo_icon)
+                .selected_text(name)
+                .height(400.0)
+                .show_ui(ui, |ui| {
+                    for id in 0..columns.len() {
+                        ui.selectable_value(&mut c.column, id, column_label(columns, id));
+                    }
+                })
+                .response
+                .on_hover_text("Column the condition tests");
+            divider(ui);
+            egui::ComboBox::from_id_salt(("filter-op", salt.0, salt.1))
+                .width(text_w(ui, c.op.label()) + 22.0)
+                .icon(kit::combo_icon)
+                .selected_text(c.op.label())
+                .show_ui(ui, |ui| {
+                    for op in FilterOp::ALL {
+                        ui.selectable_value(&mut c.op, op, op.label());
+                    }
+                })
+                .response
+                .on_hover_text("What the condition tests");
+            let mut edits = Vec::new();
+            if c.op.values() >= 1 {
+                divider(ui);
+                let hint = if c.op.is_number() { "number" } else { "text" };
+                edits.push(ui.add(value_edit(&mut c.value, hint)));
+            }
+            if c.op.values() == 2 {
+                ui.label(egui::RichText::new(" and ").color(t.muted));
+                edits.push(ui.add(value_edit(&mut c.value2, "number")));
+            }
+            if focus && let Some(e) = edits.first() {
+                e.request_focus();
+            }
+            let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
+            out.enter = edits.iter().any(|e| e.lost_focus()) && enter;
+            out.remove = kit::icon_button(ui, kit::Icon::Close, REMOVE_CONDITION, true)
+                .on_hover_text("Remove this condition")
+                .clicked();
+        });
+    });
+    out
+}
+
+/// A value field inside a chip: no frame, monospace like the cells' values.
+fn value_edit<'a>(text: &'a mut String, hint: &'a str) -> egui::TextEdit<'a> {
+    egui::TextEdit::singleline(text)
+        .frame(egui::Frame::NONE)
+        .margin(egui::Margin::symmetric(8, 0))
+        .align(egui::Align2::LEFT_CENTER)
+        .min_size(egui::vec2(0.0, kit::CONTROL_H - 2.0))
+        .hint_text(hint)
+        .desired_width(110.0)
+}
+
+/// Width of `text` in the button font.
+fn text_w(ui: &egui::Ui, text: &str) -> f32 {
+    let font = egui::TextStyle::Button.resolve(ui.style());
+    ui.painter()
+        .layout_no_wrap(text.to_owned(), font, egui::Color32::WHITE)
+        .size()
+        .x
 }
 
 fn column_label(columns: &Columns, id: usize) -> String {
