@@ -28,6 +28,7 @@ xxhash-rust = { version = "0.8.21", features = ["xxh3"] }
 criterion = "0.8.2"
 csv = "1.4.0"
 gen-fixtures = { path = "../../tools/fixtures" }
+peak_alloc = "0.3.0"
 proptest = "1.12.0"
 serde = "1.0.229"
 serde_json = "1.0.154"
@@ -54,4 +55,8 @@ harness = false
 
 [[bench]]
 name = "export"
+harness = false
+
+[[bench]]
+name = "compare"
 harness = false
