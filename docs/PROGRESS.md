@@ -413,6 +413,7 @@ then move the test out of this list. -->
 - Built: HTML report and CSV of differences (core), Report dialog with progress and Stop, profiles (save, load, run on new files, rename, delete, missing-column warnings). DECISIONS 022.
 - Tests: all gates green. 1 GB pair: reports in 0.01 s; worst case (by row number) 29 M CSV lines in 5.5 s. Export bench unchanged against the old code in the same session.
 - Found while testing: the Report dialog settles into place over three frames (tests wait for it); the report's status column and keys wrapped and "1 rows … have" read wrong, both fixed after looking at the report in a browser.
+- Commits: `92cb85d` (core), `7bf7f78` (app, docs).
 - Next: Martin runs the step 13 hand tests.
 ### 2026-12-05 · Step 12 (follow-up)
 - Martin asked to see, for added and removed rows too, where they come from. Hovering such a row now shows the file and row, and why it has no partner: key not in the other file, or left over (the key is on more rows of this file); with row numbers, the other file's row count. Core: `Comparison::extra_a / extra_b` (left-over duplicate rows). UI test `hovering_an_added_or_removed_row_says_why`; bench within noise. All gates green.
