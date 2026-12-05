@@ -23,6 +23,34 @@
 - [x] 2026-12-04 · Step 03 · Add a SIGBUS guard (as in Braceray, DECISIONS 028) so a file truncated by another program while open doesn't crash Rowray on macOS? Needs `unsafe` signal handling outside `mmap` and a direct `libc` dependency. · Yes / no / later (step 15) → Yes, now; added (DECISIONS 010).
 - [x] 2026-12-03 · Step 01 · May I create the private repo `MartinHar/rowray-src` and push `main`? → Yes; created and pushed. CI made manual-only, test locally (DECISIONS 005).
 
+## Manual tests for Martin
+<!-- Claude keeps this list: every hand test still waiting, with exact steps and expected
+results. When Martin reports, record the result in the step section and the session log,
+then move the test out of this list. -->
+
+**Before you start:** in a terminal in the project folder, run
+`cargo run -p rowray-app --release -- fixtures-data/transactions_1g.csv`
+(the 1 GB reference file: 5 111 750 rows, 20 columns). Wait until the status bar shows the
+full row count; the search bar works only after that.
+
+### Step 08 — Search (waiting)
+| # | Do this | Expected result |
+|---|---|---|
+| 1 | Right after opening (don't click any cell), press Cmd+F, type `NEEDLE_RARE`, press Enter. | In well under a second the bar shows **1 of 52 matching cells**. The grid jumps to the row with `id` **100008**; its `note` cell is outlined and tinted. |
+| 2 | Press Enter (or F3) three times. | Count goes 2, 3, 4 of 52; the `id` goes **200008**, **300008**, **400008** (one match every 100 000 rows). |
+| 3 | Press Shift+F3 (or Shift+Enter) until you are on 1 of 52, then once more. | Goes back to `id` 100008, then to **52 of 52**, `id` **5200008**, with the note "Continued from the bottom". |
+| 4 | Press F3 once. | Back to **1 of 52**, `id` 100008, note "Continued from the top". |
+| 5 | Click **Results**. Click the 10th line of the list. | The list has 52 lines (row, column `note`, the text with `NEEDLE_RARE` marked). The grid jumps to `id` **1000008**. |
+| 6 | Clear the field, type `needle_common`, press Enter (Match case off). | **48 554** matching cells (cells with `needle_common` in any letter case). The count rises while it runs and finishes in under a second. |
+| 7 | Turn on **Match case**. | The search runs again by itself: **33 840** matching cells. |
+| 8 | Press F3 a few times quickly, then scroll the results list to the end. | Each press moves to the next tinted cell without a stall; the list scrolls smoothly to line 33 840. |
+| 9 | Turn on **Regex**, type `(abc`, press Enter. | A red line under the bar: **This regular expression isn't valid: unclosed group.** No crash. |
+| 10 | Type the regex `^.*e.*e.*e.*$`, press Enter, and click **Stop** while it counts (it takes about 1–2 s; if it ends before you click, that is fine — skip this row). | It stops; the matches found so far stay and the bar says not every row was searched. |
+| 11 | Open **History**. | It lists your searches this session, newest first. Clicking one fills the field and searches. |
+| 12 | Quit Rowray and start it again with the same command. Open **History**. | History is **empty** (greyed out). Searches are never saved to disk. |
+
+Report "all good", or the step number and what you saw.
+
 ## Phase overview
 | # | Step | Phase | Status | Started | Finished | Commit / Martin tested |
 |---|---|---|---|---|---|---|
