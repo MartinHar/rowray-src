@@ -8,10 +8,10 @@
 ## Current status
 | Field | Value |
 |---|---|
-| **Current step** | 08 — Search |
-| **Status** | 🧪 Waiting for Martin's test |
-| **Current sub-task** | Martin tests search by hand |
-| **Next action** | Martin: search a common and a rare value, jump through results |
+| **Current step** | 09 — Sort & filter (08 waits for Martin's hand test) |
+| **Status** | 🟦 In progress |
+| **Current sub-task** | Core: row view (filter + sort) engine |
+| **Next action** | Claude: build step 09. Martin: step 08 hand test (see "Manual tests for Martin") |
 | **Last updated** | 2026-12-05 |
 | **Latest version** | none |
 | **CI on `main`** | ✅ green 2026-12-03 (run 47149808346); manual-only from now on (DECISIONS 005) |
@@ -62,7 +62,7 @@ Report "all good", or the step number and what you saw.
 | 06 | Grid view | V1 | ✅ | 2026-12-04 | 2026-12-04 | `de6d0d2` / Martin ✓ 2026-12-04 |
 | 07 | Selection & status bar totals | V1 | ✅ | 2026-12-04 | 2026-12-04 | `cda54e1` / Martin ✓ 2026-12-04 |
 | 08 | Search | V1 | 🧪 | 2026-12-04 | | `d2def1a` / waiting |
-| 09 | Sort & filter | V1 | ⬜ | | | |
+| 09 | Sort & filter | V1 | 🟦 | 2026-12-05 | | |
 | 10 | Copy & export | V1 | ⬜ | | | |
 | 11 | Compare engine | V1 | ⬜ | | | |
 | 12 | Compare view | V1 | ⬜ | | | |
@@ -269,6 +269,24 @@ Report "all good", or the step number and what you saw.
 - [ ] Search for a common and a rare value; jump through results.
 **Quality gates (last run):** 2026-12-04 · fmt ✓ · clippy ✓ · tests (core 59 unit + 6 search + 7 stats…, app 27 unit + 6 search + 8 grid + 9 shell + 5 totals; ignored 1 GB tests run separately and pass) ✓ · deny ✓ · bench `--quick`: index / number / totals within noise of step 07 (≤ 6 %, p > 0.05); new `search` baseline in PERF.md
 **Known limitations:** Only the first 1 000 000 matching cells can be stepped through, listed and highlighted (all are counted; the bar says so). Highlights are whole cells, not the matched characters (the results list marks the characters). A match past the first 256 KiB of a very long row is found and counted but that part of the row isn't drawn. Next / previous follow column numbers, not the order of moved columns. The column choice and options are per file and not saved.
+
+### Step 09 — Sort & filter
+**Status:** 🟦 · **Started:** 2026-12-05
+**Plan**
+- [ ] Core `view`: a row view is a `Vec<u32>` of data rows (architecture §4); the file is never reordered. Built on a worker from a filter and a sort, all cores, progress and cancel per chunk
+- [ ] Core `filter`: conditions on a column — contains, doesn't contain, equals, regex, is empty, isn't empty, number ≥, number ≤, number between — with Match case; all (AND) or any (OR). Numbers read with `rowray-core::number` (the column's format). Cells that aren't numbers in a number condition, and fields broken rows lack, are counted and shown
+- [ ] Core `sort`: one or more columns, each ascending or descending, compared as text, number or ISO date (Auto picks from the first rows). Keys taken once per row (decimals, never floats), then a stable parallel sort. Within a number or date sort, cells that aren't one come after those that are, by text; empty cells always last. Counted and shown
+- [ ] Core `totals` and `search` take an optional row view: they work on view positions (what the grid shows), in view order
+- [ ] App: the grid shows view positions; the row-number column shows the file's row number; Go to row takes a file row number (says so when the filter hides it); broken-row marks and "Next broken row" follow the view
+- [ ] App: header menu — Sort ascending / descending, Then by ascending / descending, Sort as (Auto / Text / Number / Date), Clear sort, Filter this column…; sort arrows and order in the header
+- [ ] App: filter bar — conditions (column, operator, value, remove), All / Any, Match case, Apply; "Showing N of M rows"; one "Clear filter and sort" button; progress and Stop while the view is built
+- [ ] Totals and search follow the view (search runs again when the view changes); selection and cursor reset when the view changes
+- [ ] Tests: unit tests (each operator, AND/OR, number rules, ISO dates, sort order of mixed cells, stability); proptest against a slow reference (`csv` crate + plain `Vec` sort / filter); totals and search through a view; UI tests (header sort, filter bar, clear, totals of a filtered column, search in a view); ignored 1 GB timing test; bench `sort`
+**Acceptance criteria** (copied from the step file)
+- [ ] Single-column sort of the reference file < 5 s, cancellable.
+- [ ] Sort is stable and decimal-correct.
+**Martin tests by hand**
+- [ ] Filter one symbol, sort by amount, select the column and check the sum.
 
 ## Session log
 <!-- Newest first -->
