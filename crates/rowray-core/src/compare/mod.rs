@@ -6,6 +6,7 @@
 //! two files, whatever their width.
 
 mod cells;
+mod check;
 mod columns;
 mod join;
 mod keys;
@@ -13,6 +14,7 @@ mod keys;
 use rayon::prelude::*;
 use rust_decimal::Decimal;
 
+pub use check::{KeyCheck, SUGGEST_SAMPLE, check_keys, suggest_key};
 pub use columns::{ColumnPair, ColumnPlan, Rename, column_names};
 
 use crate::error::Error;
@@ -307,21 +309,8 @@ fn run(
                 ..join::Joined::default()
             }
         }
-        CompareKey::Columns(keys) => {
-            if keys.is_empty() {
-                return Err(Error::NoKeyColumns);
-            }
-            let key_pairs = keys
-                .iter()
-                .map(|&k| plan.pairs.get(k).copied().ok_or(Error::KeyColumnMissing))
-                .collect::<Result<Vec<_>, _>>()?;
-            let spec = KeySpec {
-                fields_a: key_pairs.iter().map(|p| p.a).collect(),
-                fields_b: key_pairs.iter().map(|p| p.b).collect(),
-                trim: options.trim,
-                fold: options.ignore_case,
-                hash,
-            };
+        CompareKey::Columns(_) => {
+            let spec = key_spec(options, hash)?;
             let (table_a, table_b) = rayon::join(
                 || keys::key_table(a, &spec, false, cancel, progress),
                 || keys::key_table(b, &spec, true, cancel, progress),
@@ -364,6 +353,28 @@ fn run(
     result.duplicates_b = joined.dup_b;
     progress.add(progress.total());
     Ok(result)
+}
+
+/// How keys are built for `options` (key columns by pair).
+fn key_spec(options: &CompareOptions, hash: fn(&[u8]) -> u64) -> Result<KeySpec, Error> {
+    let CompareKey::Columns(keys) = &options.key else {
+        return Err(Error::NoKeyColumns);
+    };
+    if keys.is_empty() {
+        return Err(Error::NoKeyColumns);
+    }
+    let pairs = &options.columns.pairs;
+    let key_pairs = keys
+        .iter()
+        .map(|&k| pairs.get(k).copied().ok_or(Error::KeyColumnMissing))
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(KeySpec {
+        fields_a: key_pairs.iter().map(|p| p.a).collect(),
+        fields_b: key_pairs.iter().map(|p| p.b).collect(),
+        trim: options.trim,
+        fold: options.ignore_case,
+        hash,
+    })
 }
 
 /// All rows in A's order; an added row right after the matched row before it in B (rows

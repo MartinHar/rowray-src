@@ -11,7 +11,7 @@ use peak_alloc::PeakAlloc;
 use proptest::prelude::*;
 use rowray_core::compare::{
     ColumnPlan, CompareKey, CompareOptions, Comparison, Rename, Side, Status, Tolerance,
-    column_names, compare,
+    check_keys, column_names, compare, suggest_key,
 };
 use rowray_core::{
     CancelToken, CsvSource, Decimal, FieldParser, OpenOptions, Progress, Record, RowIndex,
@@ -282,6 +282,23 @@ fn equals_the_fixture_manifests() {
         assert!(o.columns.order_differs);
         let c = run(&a, &b, &o);
         assert_matches_manifest(&a, &b, &m, &c, &o, false);
+        let check = check_keys(
+            a.side(),
+            b.side(),
+            &o,
+            &CancelToken::new(),
+            &Progress::default(),
+        )
+        .unwrap();
+        assert_eq!(check.duplicates_a, c.duplicates_a);
+        assert_eq!(check.duplicates_b, c.duplicates_b);
+        assert_eq!(
+            (&check.empty_a, &check.empty_b),
+            (&c.empty_keys_a, &c.empty_keys_b)
+        );
+        let names = a.names();
+        let suggested = suggest_key(a.source.bytes(), &a.index, b',', &o.columns, &names);
+        assert_eq!(suggested, Some(0), "id is suggested");
 
         // Trim, ignore case and numbers within 0.01: only the real value changes remain.
         o.trim = true;
