@@ -145,6 +145,9 @@ fn setup_suggests_the_key_and_warns_before_the_run() {
     let mut h = compare_tab(&a, &b);
     wait(&mut h, "key check", key_checked);
     assert!(shown(&h, |t| t == SETUP_HEADING));
+    // The status bar names both files, not "No file open".
+    assert!(shown(&h, |t| t.starts_with("A: a.csv · ")
+        && t.contains("B: b.csv · ")));
     // `id` is suggested (mostly unique in A's first rows).
     let s = &doc(&h).setup;
     assert_eq!(s.keys, [0]);

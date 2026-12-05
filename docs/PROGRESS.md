@@ -9,9 +9,9 @@
 | Field | Value |
 |---|---|
 | **Current step** | 12 — Compare view |
-| **Status** | 🧪 12 waiting for Martin's test |
+| **Status** | ✅ 12 done |
 | **Current sub-task** | — |
-| **Next action** | Martin runs the step 12 hand tests ("Manual tests for Martin") |
+| **Next action** | Start step 13 (compare reports & profiles) |
 | **Last updated** | 2026-12-05 |
 | **Latest version** | none |
 | **CI on `main`** | ✅ green 2026-12-03 (run 47149808346); manual-only from now on (DECISIONS 005) |
@@ -28,46 +28,7 @@
 results. When Martin reports, record the result in the step section and the session log,
 then move the test out of this list. -->
 
-### Step 12 — Compare view (build: `cargo run --release -p rowray-app`)
-**Prepare:** make a folder (e.g. Desktop/rowray-test) with two files, pasted exactly:
-
-`a.csv`
-```
-id,name,amount,city
-1,Anna,10.00,Yerevan
-2,Ben,20.50,Paris
-3,Cara,30,Rome
-4,Dan,40,Oslo
-5,Eve,50,Lima
-```
-`b.csv` (column `city` renamed `town`, columns in another order)
-```
-id,town,amount,name
-1,Yerevan,10.00,Anna
-2,Paris,20.75,Ben
-4,Bergen,40.0,Dan
-5,Lima,50,eve
-6,Kyiv,60,Finn
-```
-
-1. **Setup.** Home → "Compare two files" → Choose files… → pick both files. A tab "a.csv vs b.csv" opens. If File A shows b.csv, click Swap A and B.
-   *Expect:* key column `id` already chosen; the line under it reads "The key is unique in A and in B."; Columns table: `id` (key), `name =`, `amount =`, `city` "only in A", `town` "only in B"; "Before you start": "1 column is only in A (city). It is not compared." and the same for B (town). No duplicate warnings.
-2. **Compare with the defaults.** Click Compare.
-   *Expect:* "4 differences"; ~ Changed 3 · + Added 1 · − Removed 1 · = Same 1; warning line about the columns in one file. Table, in this order: id 2 changed (amount 20.50 struck through, 20.75), id 3 removed, id 4 changed (amount 40 → 40.0), id 5 changed (name Eve → eve), id 6 added. Click All rows: id 1 appears too, as "= Same". The Status column always has text, not only colour.
-3. **Navigate.** Differences only; press F7 repeatedly, then Shift+F7.
-   *Expect:* the cursor moves 2 → 3 → 4 → 5 → 6 → back to 2 (wraps); Shift+F7 goes backwards. Clicking the ruler at the right jumps near that place. Hover a changed cell: tooltip with the A and B values.
-4. **Renamed column.** Change setup → in the `city` row, open the B drop-down and pick `town`.
-   *Expect:* the row reads `city → town`, "renamed"; the "only in" warnings disappear. Compare: still Changed 3 / Added 1 / Removed 1 / Same 1, but "Changed in" now lists amount 2, city 1, name 1, and id 4 shows Oslo struck through, Bergen.
-5. **Options.** Change setup → tick "Compare numbers by value" → Compare.
-   *Expect:* id 4 is still changed, but only in city (40 = 40.0 now). Then tick "Ignore letter case" → Compare: Changed 2 · Added 1 · Removed 1 · Same 2 (id 5 Eve/eve is now the same).
-6. **Reordered column.** Change setup → untick "Ignore column order".
-   *Expect:* the columns table now pairs by position (`name` with `town`, `city` with `name`); Compare shows every matched row changed. Tick it again: pairing by name comes back.
-7. **Filters.** On the results: "Changed in" → amount only; then each status pill (Changed, Added, Removed, Same); then All rows.
-   *Expect:* each shows only those rows; the count of rows shown matches the counts line.
-8. **Duplicate key warning.** Add the line `2,Ben,20.50,Paris` again at the end of a.csv, open a new comparison (step 1).
-   *Expect:* no key is suggested this time (every column of A now has a repeated value), and the footer says "Choose a key column, or match rows by row number." Click Add column → `id`. Then, before clicking Compare, the key line reads "Unique in B. In A, 1 value appears more than once." and "Before you start" says "A has 1 duplicate key (2). Their rows are paired in order; extra rows count as removed."; after Compare, the counts line shows "1 duplicate key in A" with Show them.
-9. **Your own files.** Compare two small files you edited by hand and check every difference you made appears, and nothing else.
-10. *(Optional)* Big pair: compare `fixtures-data/compare/1g/a.csv` and `b.csv`; scrolling the results should feel smooth.
+_None waiting._
 
 ## Phase overview
 | # | Step | Phase | Status | Started | Finished | Commit / Martin tested |
@@ -84,7 +45,7 @@ id,town,amount,name
 | 09b | Split Desk redesign (DECISIONS 018) | V1 | ✅ | 2026-12-05 | 2026-12-05 | `004b7d4` / Martin ✓ 2026-12-05 |
 | 10 | Copy & export | V1 | ✅ | 2026-12-05 | 2026-12-05 | `70ab3d3` / Martin ✓ 2026-12-05 |
 | 11 | Compare engine | V1 | ✅ | 2026-12-05 | 2026-12-05 | `d6906d7` / Martin ✓ 2026-12-05 |
-| 12 | Compare view | V1 | 🧪 | 2026-12-05 | | |
+| 12 | Compare view | V1 | ✅ | 2026-12-05 | 2026-12-05 | `40cd764` / Martin ✓ 2026-12-05 |
 | 13 | Compare reports & profiles | V1 | ⬜ | | | |
 | 14 | QA checks & column profile | V1 | ⬜ | | | |
 | 15 | Hardening & release v1.0.0 | V1 | ⬜ | | | |
@@ -93,7 +54,7 @@ id,town,amount,name
 | 18 | Masking in reports | V2 | ⬜ | | | |
 | 19 | Command line (optional) | Last | ⬜ | | | |
 
-**V1:** 12 / 16 · **V2:** 0 / 3 · **Optional:** 0 / 1
+**V1:** 13 / 16 · **V2:** 0 / 3 · **Optional:** 0 / 1
 
 ## Performance targets tracker
 | Action | Target | Measured | Date | Machine |
@@ -394,7 +355,7 @@ id,town,amount,name
 **Known limitations:** core only; the compare screen is step 12, reports and saved profiles step 13. Case folding is lower-casing (no full Unicode case folding, e.g. `ß` ≠ `SS`).
 
 ### Step 12 — Compare view
-**Status:** 🧪 · **Started:** 2026-12-05
+**Status:** ✅ · **Started:** 2026-12-05 · **Finished:** 2026-12-05
 **Plan** (Split Desk mockup, DECISIONS 018: results are one table with old → new values, a proportion bar and a difference ruler, instead of the step file's side-by-side grid)
 - [x] Core: `check_keys` (duplicate and empty keys of both files before the run, on a worker) and `suggest_key` (first column unique and filled in a sample of A, names like `id` first)
 - [x] Compare tabs (named `a.csv vs b.csv`, DECISIONS 021) next to file tabs; each compare opens its own two files (progress, Stop). Started from: Home's second slot "Compare two files", "Compare with…" in a file's toolbar, or dropping two files on Home. Files dropped on a setup fill its empty slots
@@ -408,8 +369,8 @@ id,town,amount,name
 - [x] Smooth scrolling on the reference pair. (harness p99 1.67–1.82 ms; Martin's feel check optional, test 10)
 - [x] Duplicate-key warnings are visible before reading results. (UI test: shown under "Before you start" before the run)
 **Martin tests by hand**
-- [ ] Compare two small files you edited by hand and confirm every difference.
-- [ ] Try a renamed and a reordered column.
+- [x] Compare two small files you edited by hand and confirm every difference. (Martin ✓ 2026-12-05, screenshot: 5 differences, counts and cells as expected)
+- [x] Try a renamed and a reordered column. (Martin ✓ 2026-12-05)
 (exact steps in "Manual tests for Martin")
 **Results:** core `check_keys` / `suggest_key` with tests (`53a3f81`). App: `compare/` (setup state, worker jobs, filters and difference navigation with unit tests incl. an exhaustive check of the "Same" lookup), `ui/compare/` (setup, options and warnings, results, table). UI tests (`tests/compare.rs`): setup suggests `id` and warns about duplicates, empty keys and one-file columns before the run; counts equal the manifest; filters, Changed in, F7 / Shift+F7 and buttons; ignoring a column; row-number mode; two files dropped on Home. 1 GB pair in the app: Compare → results 1.25–1.53 s, every filter < 3 ms, scroll p99 1.67–1.82 ms. DECISIONS 021.
 **Quality gates (last run):** 2026-12-05 · fmt ✅ · clippy ✅ · test ✅ · deny ✅
@@ -417,6 +378,12 @@ id,town,amount,name
 
 ## Session log
 <!-- Newest first -->
+### 2026-12-05 · Step 12 (done)
+- Martin: "all seems good" (screenshot of the sample pair: 5 differences, Changed 3 · Added 1 · Removed 1 · Same 1); step 12 done.
+- Fixed from the screenshot: the window title stayed "… vs …" (now updated whenever it changes) and the status bar said "No file open" on a compare tab (now "A: a.csv · 5 rows · B: b.csv · 5 rows").
+- Open question: Mac shortcut for previous / next difference without Fn (offered Option+↑ / ↓ beside F7 / Shift+F7); waiting for Martin.
+- Martin asked for the same comparison in Braceray for JSON: that is Braceray's own step 18 (structural JSON diff), to be done in a Braceray session (Rowray never edits outside its folder).
+- Next: step 13 (compare reports & profiles).
 ### 2026-12-05 · Steps 11, 12
 - Martin: step 11 numbers confirmed on his run (1.65 s / 1.28 s, 307 MB); step 11 done.
 - Step 12 built: `check_keys` / `suggest_key` (`53a3f81`), view `40cd764`, tests `0cd0b25`; compare tabs, setup, results, filters, diff table with ruler; Home's second slot and "Compare with…". The difference list is made on the worker, "Same" found by binary search, so filters stay under 3 ms on 5 M rows. DECISIONS 021.

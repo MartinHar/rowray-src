@@ -31,6 +31,10 @@ pub(super) fn draw(ui: &mut egui::Ui, app: &mut RowrayApp, actions: &mut Vec<Act
         .active
         .and_then(|id| app.files.iter_mut().find(|f| f.id == id));
     let Some(file) = file else {
+        if let Some(doc) = app.active_compare() {
+            ui.horizontal(|ui| ui.weak(compare_text(doc)));
+            return;
+        }
         let text = match n_files {
             0 => "No file open".to_owned(),
             1 => "1 file open".to_owned(),
@@ -252,4 +256,23 @@ pub(super) fn pair(
         job.append(strong, 0.0, bold);
     }
     job
+}
+
+/// The status line of a comparison tab: each file with its rows, once open.
+fn compare_text(doc: &crate::compare::CompareDoc) -> String {
+    use crate::compare::Which;
+    let side = |w: Which, label: &str| match doc.file(w) {
+        None => format!("{label}: not chosen"),
+        Some(f) => match &f.state {
+            crate::open_file::FileState::Ready { index, .. } => {
+                format!(
+                    "{label}: {} · {} rows",
+                    f.name,
+                    format_count(index.row_count())
+                )
+            }
+            _ => format!("{label}: {} · opening…", f.name),
+        },
+    };
+    format!("{}   ·   {}", side(Which::A, "A"), side(Which::B, "B"))
 }

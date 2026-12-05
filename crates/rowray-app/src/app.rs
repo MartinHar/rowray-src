@@ -105,6 +105,8 @@ pub struct RowrayApp {
     /// Frame times for the debug overlay (Cmd/Ctrl+Shift+D).
     pub frame_stats: FrameStats,
     cpu_usage: Option<f32>,
+    /// The window title last sent.
+    title: String,
 }
 
 impl RowrayApp {
@@ -127,6 +129,7 @@ impl RowrayApp {
             focused: true,
             frame_stats: FrameStats::default(),
             cpu_usage: None,
+            title: String::new(),
         }
     }
 
@@ -190,6 +193,8 @@ impl RowrayApp {
         for action in actions {
             self.apply(&ctx, action);
         }
+        // Every frame: a comparison's files are named only once they open.
+        self.update_title(&ctx);
         let lines = self.debug_lines();
         debug_overlay::show(&ctx, &mut self.frame_stats, &lines);
         let cpu_ms = self.cpu_usage.take().map(|s| s * 1000.0);
@@ -412,7 +417,6 @@ impl RowrayApp {
                 self.store.save(&self.settings);
             }
         }
-        self.update_title(ctx);
     }
 
     fn open(&mut self, ctx: &egui::Context, path: &Path) {
@@ -464,13 +468,16 @@ impl RowrayApp {
         }
     }
 
-    fn update_title(&self, ctx: &egui::Context) {
+    fn update_title(&mut self, ctx: &egui::Context) {
         let title = match (self.active_file(), self.active_compare()) {
             (Some(f), _) => format!("{} — {}", f.name, crate::APP_NAME),
             (None, Some(c)) => format!("{} — {}", c.name(), crate::APP_NAME),
             (None, None) => crate::APP_NAME.to_owned(),
         };
-        ctx.send_viewport_cmd(egui::ViewportCommand::Title(title));
+        if title != self.title {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Title(title.clone()));
+            self.title = title;
+        }
     }
 }
 
