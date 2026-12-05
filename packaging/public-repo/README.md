@@ -5,61 +5,147 @@
 **Open a CSV, find things, total them, and compare two versions.**
 
 Rowray is a free, read-only desktop app for Windows and macOS that opens CSV files up to 1 GB
-in a moment, adds up the cells you select with exact decimals, and compares two versions of
-a file row by row. It is made for QA work: values are shown exactly as stored, nothing is
-skipped without being counted, and your files are never changed.
+in a moment, adds up the cells you select with exact decimals, checks a file for problems,
+and compares two versions of a file row by row. It is made for QA work: values are shown
+exactly as stored, nothing is skipped without being counted, and your files are never changed.
+
+**[Download Rowray for Windows or macOS](https://github.com/MartinHar/rowray/releases/latest)** ·
+free · no account · no internet connection needed
 
 ![Rowray comparing two 1 GB files: 2 000 differences in 5 million rows, old and new values side by side](images/screenshot.png)
 
+## Why Rowray
+
+- **Big files, instantly.** A 1 GB file (5 million rows) shows its first rows at once and is
+  fully indexed in 1–3 seconds. Search, sort and filter it in under a second or two. There is
+  no row limit like Excel's 1 048 576.
+- **What you see is what is in the file.** `007` stays `007`, `1234567890123456789` keeps every
+  digit, dates keep their format. Nothing is
+  converted or reformatted on open.
+- **Totals you can trust.** Select cells and get Sum, Average, Min and Max in **exact
+  decimals**, never floating point, so `0.1 + 0.2` is `0.3`. Every cell left out of a total
+  is counted in *Skipped*, and one click lists them.
+- **Compare two files the way QA needs it.** Match rows by key columns (not by line
+  position), see changed, added and removed rows with old → new values, and find out about
+  duplicate and empty keys **before** you trust the result. Two 1 GB files compare in about
+  2 seconds. Save an HTML report for the ticket.
+- **A health check for any CSV.** One click finds broken rows, unclosed quotes, invalid
+  characters, spaces around values, blank lines, mixed line endings and duplicate column
+  names, and profiles every column.
+- **Safe for sensitive data.** Read-only by design, no telemetry, no network access, no
+  account. Your files never leave your computer.
+
 ## Features
 
-**View and search**
+### View, search, sort and filter
+
+![The grid with the amount column selected: exact totals in the status bar](images/grid.png)
+
 - Opens files up to 1 GB: the first rows show at once while the rest is indexed in the
-  background (a 1 GB file takes 1–3 s), with progress and Cancel. Several files open in tabs.
+  background, with progress and Cancel. Several files open in tabs.
 - Detects the delimiter (`,` `;` tab `|`), the encoding (UTF-8, UTF-16, Windows-1252) and the
   header row, with manual overrides in the status bar.
 - A grid that stays smooth on millions of rows: frozen header, freeze columns, resize, move,
   hide and pin columns (the layout comes back next time), type badges, Go to row.
-- Values exactly as stored: no reformatting of dates, long IDs or leading zeros. Show spaces
-  (`·`) reveals spaces at the start and end of values; the cell pane shows the full value.
+- Values exactly as stored. Show spaces (`·`) reveals spaces at the start and end of values;
+  the cell pane shows the full value.
 - Broken rows (wrong number of fields, a quote never closed) are marked and kept, never
   dropped.
-- Search in all columns or one: plain text, match case, whole word or regex, with the exact
-  number of matching cells, a results list and next / previous.
 - Sort by one or more columns (numbers, dates, text) and filter by conditions; the file
   itself is never reordered.
 
-**Totals**
+![Search for "settlement": 4 659 matching cells, highlighted in the grid and listed with the text around them](images/search.png)
+
+- Search in all columns or one: plain text, match case, whole word or regex, with the exact
+  number of matching cells, a results list and next / previous.
+
+### Totals
+
 - Select cells, columns or rows: Sum, Average, Min, Max, Count, Numeric and Skipped in the
   status bar, as **exact decimals, never floating point**. `1,234.56`, `$100`, `100 USD`,
-  `(50)`, `12%` and `1e3` count as numbers; `007` stays text. Every cell left out is counted
-  in Skipped, and one click lists them.
+  `(50)`, `12%` and `1e3` count as numbers; `007` stays text. Each column's decimal style
+  (`1,234.56` or `1.234,56`) is detected. Mixed currencies are flagged.
 
-**Compare two files**
+### Compare two files
+
+![Compare setup: key column suggested, columns paired by name, and duplicate and empty keys reported before the run](images/compare-setup.png)
+
 - Match rows by one or more key columns, or by row number. Columns pair by name in any order;
   map renamed columns, ignore columns.
 - Options: ignore case, spaces around values, numbers written differently, and a numeric
   tolerance (absolute or percent).
-- Duplicate and empty keys and columns in one file are reported before you start.
+- Duplicate and empty keys and columns in only one file are reported before you start.
 - Results: changed, added, removed and same rows, old → new values in one table, filters by
-  status or column, next / previous difference. Two 1 GB files compare in about 2 seconds.
+  status or column, next / previous difference, and a ruler showing where the differences
+  are.
 - Save a **report**: an HTML file that opens offline in any browser (ready to attach to a
   ticket) or a CSV of every difference.
 - **Saved comparisons**: keep the key, mapping and options under a name and run them on new
   files.
 
-**Copy and export**
+### Health check and column profile
+
+![Health of a file: seven findings with Show rows, and a profile of every column](images/health.png)
+
+- One click checks the whole file: wrong field counts, unclosed quotes, invalid characters,
+  values with spaces at the ends, empty rows, blank lines, mixed line endings, duplicate or
+  empty column names. **Show rows** shows exactly the rows of each finding.
+- A profile of every column: type, empty, unique, duplicated, min and max. Click an empty
+  count to see those rows.
+
+### Copy and export
+
 - Copy cells as TSV for Excel, or as CSV, JSON or a Markdown table for Jira; export the rows
   shown to a new CSV file, with optional protection against spreadsheet formulas.
 
-**Health**
-- One click checks the whole file: wrong field counts, unclosed quotes, invalid characters,
-  values with spaces at the ends, empty rows, blank lines, mixed line endings, duplicate or
-  empty column names. "Show rows" shows exactly the rows of each finding.
-- A profile of every column: type, empty, unique, duplicated, min and max.
+### Light and dark
+
+![The same grid in the dark theme](images/grid-dark.png)
 
 Light, dark and system themes. Not planned: editing, formulas, charts, database connections,
 cloud features, accounts, telemetry.
+
+## How Rowray compares
+
+Rowray does one job: **look at CSV files and compare them, without changing them**. Here is
+how it sits next to tools people often use for the same work.
+
+| | **Rowray** | Excel | Modern CSV | Tad | Beyond Compare | WinMerge |
+|---|---|---|---|---|---|---|
+| Made for | Viewing, totalling, checking and comparing CSV | Spreadsheets | Editing CSV | Viewing and pivoting data (CSV, Parquet, databases) | Comparing files and folders | Comparing files and folders |
+| Price | **Free** | Paid (Microsoft 365 / Office) | Free tier; Premium $49 / year or $69 once | Free (open source) | $35 Standard, $70 Pro | Free (open source) |
+| Windows and macOS | ✓ | ✓ | ✓ (and Linux) | ✓ (and Linux) | ✓ (and Linux) | Windows only |
+| Values shown exactly as stored | ✓ | — converts leading zeros, long numbers and dates by default | ✓ | Column types are detected on load | ✓ | ✓ |
+| Totals of selected cells in exact decimals | ✓ with skipped cells listed | Floating point (15 significant digits) | — | — | — | — |
+| Compare two CSV files by key columns | ✓ | — | — | — | ✓ | — (line by line) |
+| Duplicate and empty keys reported before comparing | ✓ | — | — | — | — | — |
+| Offline HTML report of a comparison | ✓ | — | — | — | ✓ | ✓ |
+| File health check and column profile | ✓ | — | Column statistics (paid) | — | — | — |
+| Can change your file | **Never** (read-only) | Yes | Yes (has a read-only mode) | No | Yes | Yes |
+
+✓ built in · — not built in, or not in the product's documentation. From each product's
+public documentation and pricing pages in December 2026; products change, so check their
+sites for the latest. If something here is
+wrong, please [open an issue](https://github.com/MartinHar/rowray/issues/new/choose) and it
+will be corrected.
+
+**In short:**
+- **Instead of Excel:** Rowray opens files with more rows than Excel's 1 048 576, never turns `007` into
+  `7` or a long ID into `1.23457E+18`, and adds money up exactly. You don't have to import a
+  file with the right column types first just to look at it.
+- **Instead of a CSV editor:** Rowray can't change the file by accident, and it adds a
+  key-based compare, a health check and exact totals.
+- **Instead of a diff tool:** Rowray understands rows and columns: it matches rows by key
+  wherever they are in the file, pairs columns by name in any order, compares numbers by
+  value with a tolerance, and warns about duplicate keys first. It stays fast on two 1 GB
+  files.
+
+**When another tool is the better choice:**
+- You need to **edit** the data, use formulas or make charts: use a spreadsheet or a CSV
+  editor.
+- You need **pivot tables, SQL** or Parquet files: use Tad or a database tool.
+- You compare **source code, folders or text documents**: use Beyond Compare or WinMerge.
+- You work on **Linux**: Rowray runs on Windows and macOS only.
 
 ## Install
 

@@ -452,6 +452,11 @@ then move the test out of this list. -->
 
 ## Session log
 <!-- Newest first -->
+### 2026-12-05 · Public README with screenshots and comparison
+- Martin: "add a better readme.md on release repo with screenshots and comparation with other similar tools".
+- Screenshots rendered offscreen from the real app on generated data (`tests/readme_screens.rs`, ignored test; egui_kittest `wgpu` + `snapshot`, `image` dev-only; licenses ok): grid with totals (light, dark), search results, compare setup, Health. No desktop capture.
+- README: download link, "Why Rowray", features with screenshots, comparison with Excel, Modern CSV, Tad, Beyond Compare, WinMerge (from their public docs and pricing pages; "—" = not built in or not documented; corrections via issues), "when another tool is better".
+- Found while taking them, fixed: Health tab count unreadable when selected; findings list could hide the 7th finding below a hover-only scroll bar. Both are in [Unreleased], not in the 1.0.0 downloads.
 ### 2026-12-05 · Step 15 (release v1.0.0)
 - Martin: "yes … I want the 1st version be available at github", then "you do everything!".
 - Version 1.0.0 + user-facing CHANGELOG section (`9b7e97f`); gates ✅; pushed `main` and tag `v1.0.0` to `rowray-src`; Release run 47525962973 green (dmg 12.6 MB universal, signature ok; zip 6.6 MB; checksums ok).

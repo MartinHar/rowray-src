@@ -3,6 +3,13 @@
 All notable changes to Rowray. Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+### Fixed
+- Health: the number of findings on the selected Health tab was almost invisible (white on
+  amber); it now uses the tag's own colour.
+- Health: the findings list always shows at least nine findings before it scrolls, and says
+  how many there are when some are out of view (the seventh finding could be hidden below a
+  scroll bar that only shows on hover).
+
 
 ## [1.0.0] - 2026-12-05
 The first release of Rowray: a free, read-only CSV viewer and compare tool for Windows and
