@@ -3,6 +3,50 @@
 All notable changes to Rowray. Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+## [1.0.0] - 2026-12-05
+The first release of Rowray: a free, read-only CSV viewer and compare tool for Windows and
+macOS, made for QA work. Files are never changed, values are shown exactly as stored, and
+nothing is sent anywhere.
+
+### Added
+- **Open** CSV files up to 1 GB: the first rows show at once while the rest is indexed in the
+  background (a 1 GB file in 1–3 s). Delimiter (`,` `;` tab `|`), encoding (UTF-8, UTF-16,
+  Windows-1252) and header row are detected, with overrides in the status bar. Several files
+  open in tabs; Recent files on Home; drag and drop; Finder's Open With on macOS.
+- **Grid** that stays smooth on millions of rows: frozen header, freeze, resize, move, hide
+  and pin columns (the layout comes back next time), type badges, Go to row, Show spaces and
+  a cell details pane. Broken rows are marked and kept, never dropped.
+- **Search** in all columns or one: plain text, match case, whole word or regex, with the
+  exact number of matching cells, a results list and next / previous.
+- **Sort and filter** by one or more columns (numbers, dates, text) and by conditions; the
+  file itself is never reordered.
+- **Totals** of the selected cells: Sum, Average, Min, Max, Count, Numeric and Skipped, as
+  exact decimals (never floating point). Every cell left out is counted, and one click
+  lists them.
+- **Compare two files** by key columns or row number, with renamed and reordered columns,
+  ignored columns, ignore case, spaces, numbers written differently and a numeric
+  tolerance. Duplicate and empty keys are reported before you start. Results show changed,
+  added, removed and same rows with old → new values, filters and next / previous
+  difference. Two 1 GB files compare in about 2 seconds.
+- **Compare reports** (an HTML file that opens offline, or a CSV of every difference) and
+  **saved comparisons** to run again on new files.
+- **Copy and export**: TSV for Excel, CSV, JSON or a Markdown table for Jira; export the rows
+  shown to a new CSV file, with optional protection against spreadsheet formulas.
+- **Health**: one click checks the whole file (wrong field counts, unclosed quotes, invalid
+  characters, spaces at the ends of values, empty rows, blank lines, mixed line endings,
+  duplicate or empty column names) and profiles every column (type, empty, unique,
+  duplicated, min, max). "Show rows" shows exactly the rows of each finding.
+- Light, dark and system themes; About Rowray with the third-party licenses.
+- If Rowray crashes, it saves a local crash log (never with values from your files) and can
+  open a prefilled GitHub issue, only when you click.
+
+### Downloads
+- Windows 10 / 11 x64: portable zip, no installation. macOS 11+: universal dmg (Apple Silicon
+  and Intel). The builds are not code-signed: see the README for the one-time first-launch
+  step. Check downloads against `SHA256SUMS.txt`.
+
+## [0.1.0] - development builds (never released)
 ### Added
 - Downloads for Windows (portable zip) and macOS (universal dmg for Apple Silicon and Intel),
   with LICENSE and the third-party licenses in each. On macOS, Rowray appears in Finder's

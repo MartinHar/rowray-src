@@ -18,8 +18,8 @@
 
 ## Blockers / questions for Martin
 <!-- - [ ] YYYY-MM-DD · Step NN · question or blocker · what you need from me -->
-- [ ] 2026-12-05 · Step 15 · May I (1) push `main` to `rowray-src`, (2) set the version to 1.0.0 and push a tag `v1.0.0-rc.1` (runs the release workflow: about 3 macOS + 1 Windows + 2 Linux jobs, macOS minutes count 10×), (3) create the public repo `MartinHar/rowray` and sync its README/docs, (4) publish the rc there as a pre-release? · yes / some / not yet
-- [ ] 2026-12-05 · Step 15 · A screenshot for the public README (`packaging/public-repo/images/screenshot.png`, synthetic data only)? I can't capture the screen. · send one / skip
+- [x] 2026-12-05 · Step 15 · May I (1) push `main` to `rowray-src`, (2) set the version to 1.0.0 and push a tag `v1.0.0-rc.1` (runs the release workflow: about 3 macOS + 1 Windows + 2 Linux jobs, macOS minutes count 10×), (3) create the public repo `MartinHar/rowray` and sync its README/docs, (4) publish the rc there as a pre-release? · yes / some / not yet → Martin: "yes … I want the 1st version be available at github" (2026-12-05). Went straight to `v1.0.0` instead of an rc: the workflow publishes to the private repo first, so the build is checked there before it is copied to the public repo.
+- [x] 2026-12-05 · Step 15 · A screenshot for the public README (`packaging/public-repo/images/screenshot.png`, synthetic data only)? I can't capture the screen. · send one / skip → Martin added one (compare of the generated 1 GB pair; synthetic data only, checked).
 - [x] 2026-12-04 · Step 08 · Search history is saved in the settings file across restarts; a search may be a value from a file (ID, name). Keep it saved / only while Rowray runs / off? · your choice → keep only while Rowray runs; done 2026-12-05 (DECISIONS 016)
 - [x] 2026-12-04 · Step 05 · macOS Finder "Open With" / double-click needs an Apple Event handler written with `unsafe` objc2 calls (Braceray's `open_requests.rs`, ported as is) and `objc2` deps. OK to add? · Yes, now / later (step 15) / no → "whenever you think best" → added now (DECISIONS 013)
 - [x] 2026-12-04 · Step 03 · Add a SIGBUS guard (as in Braceray, DECISIONS 028) so a file truncated by another program while open doesn't crash Rowray on macOS? Needs `unsafe` signal handling outside `mmap` and a direct `libc` dependency. · Yes / no / later (step 15) → Yes, now; added (DECISIONS 010).
@@ -368,7 +368,7 @@ then move the test out of this list. -->
 - [x] User README with install steps for unsigned apps
 - [x] Fuzz: add targets for the file check and compare; every target 10 minutes, no crash
 - [x] Measure every target (sort and download size still open in the tracker); audit: no network calls, no cell values in logs (Windows zip size on the first release run)
-- [ ] Version 1.0.0, CHANGELOG
+- [x] Version 1.0.0, CHANGELOG (user-facing 1.0.0 section = release notes; the development log kept below as 0.1.0, never released)
 - [ ] **Ask Martin** before creating the public repo `MartinHar/rowray`, pushing, tagging (release candidate) or publishing
 **Acceptance criteria** (copied from the step file)
 - [ ] Release checklist in testing-strategy.md completed.

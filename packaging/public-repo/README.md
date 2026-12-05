@@ -9,6 +9,8 @@ in a moment, adds up the cells you select with exact decimals, and compares two 
 a file row by row. It is made for QA work: values are shown exactly as stored, nothing is
 skipped without being counted, and your files are never changed.
 
+![Rowray comparing two 1 GB files: 2 000 differences in 5 million rows, old and new values side by side](images/screenshot.png)
+
 ## Features
 
 **View and search**

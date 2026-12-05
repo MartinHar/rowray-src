@@ -1525,7 +1525,7 @@ dependencies = [
 
 [[package]]
 name = "gen-fixtures"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "csv",
  "encoding_rs",
@@ -3418,7 +3418,7 @@ dependencies = [
 
 [[package]]
 name = "rowray-app"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "eframe",
  "egui_kittest",
@@ -3437,7 +3437,7 @@ dependencies = [
 
 [[package]]
 name = "rowray-core"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "criterion",
  "csv",
@@ -3461,7 +3461,7 @@ dependencies = [
 
 [[package]]
 name = "rowray-icon"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "icns",
