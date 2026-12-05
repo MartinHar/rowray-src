@@ -383,3 +383,58 @@ fn reference_file_column_totals() {
         t0.elapsed()
     );
 }
+
+#[test]
+fn column_kinds_and_header_hash() {
+    use rowray_core::columns::{ColumnKind, column_kinds, header_hash};
+    let dir = TempDir::new("kinds");
+    let write = |name: &str, text: &str| {
+        let p = dir.0.join(name);
+        fs::write(&p, text).unwrap();
+        p
+    };
+    let a = write(
+        "a.csv",
+        "id,date,time,symbol,qty,amount,account,note\n\
+         100001,2026-11-26,13:55:02,AAPL,225,99998.24,ACC-004248,\n\
+         100002,2026-11-27,09:30:00,MSFT,10,\"1.234,50\",ACC-000017, padded \n\
+         100003,2026-11-28,16:00:00,NVDA,7,12.00,ACC-000020,\n",
+    );
+    let o = open(&a, &dir.0);
+    let all: Vec<usize> = (0..8).collect();
+    let kinds = column_kinds(&o.source, &o.index, &all, &[]);
+    use ColumnKind::*;
+    assert_eq!(
+        kinds,
+        [Integer, Date, Time, Text, Integer, Text, Id, Text],
+        "amount: one cell isn't a dot-decimal number, so 2 of 3 is below 80 %"
+    );
+    // The column's chosen format is used: comma decimal reads 1.234,50, but then 99998.24
+    // isn't a number in that format either, so amount stays text.
+    let mut formats = vec![None; 8];
+    formats[5] = Some(NumberFormat::Comma);
+    assert_eq!(column_kinds(&o.source, &o.index, &[5], &formats), [Text]);
+    // Asked for a subset and out of order.
+    assert_eq!(
+        column_kinds(&o.source, &o.index, &[6, 0], &[]),
+        [Id, Integer]
+    );
+    // Same header, other rows: same hash. Other header: another hash. No header: none.
+    let b = write(
+        "b.csv",
+        "id,date,time,symbol,qty,amount,account,note\n1,2,3,4,5,6,7,8\n",
+    );
+    let c = write(
+        "c.csv",
+        "id,date,time,symbol,qty,amount,account,notes\n1,2,3,4,5,6,7,8\n",
+    );
+    let h = |p: &Path| {
+        let o = open(p, &dir.0);
+        header_hash(&o.source, &o.index)
+    };
+    assert!(h(&a).is_some());
+    assert_eq!(h(&a), h(&b));
+    assert_ne!(h(&a), h(&c));
+    let d = write("d.csv", "1,2,3\n4,5,6\n7,8,9\n");
+    assert_eq!(h(&d), None);
+}

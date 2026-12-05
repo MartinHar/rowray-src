@@ -4,6 +4,7 @@
 //! `mmap` (memory mapping).
 #![deny(unsafe_code)]
 
+pub mod columns;
 mod convert;
 mod dialect;
 mod encoding;
@@ -19,6 +20,7 @@ pub mod stats;
 mod temp;
 pub mod view;
 
+pub use columns::{ColumnKind, column_kinds, header_hash};
 pub use convert::{ConvertStats, convert_to_utf8};
 pub use dialect::{DELIMITERS, Dialect, LineEnding, detect_dialect};
 pub use encoding::{DetectedEncoding, TextEncoding, detect_encoding};
