@@ -227,6 +227,20 @@ fn counts_equal_the_manifest_and_filters_and_navigation_work() {
     });
     h.run_steps(2);
     assert_eq!(doc(&h).done.as_ref().unwrap().view.cursor, Some(first_diff));
+    // Option (Alt) + Down / Up do the same, without the Fn key on a Mac.
+    let alt = |h: &mut Harness<'_, RowrayApp>, key| {
+        h.event(egui::Event::Key {
+            key,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::ALT,
+        });
+        h.run_steps(2);
+        doc(h).done.as_ref().unwrap().view.cursor
+    };
+    assert_eq!(alt(&mut h, Key::ArrowDown), Some(second));
+    assert_eq!(alt(&mut h, Key::ArrowUp), Some(first_diff));
     h.get_by_label(PREVIOUS_DIFFERENCE).click();
     h.run_steps(2);
     // Wraps around to the last difference.

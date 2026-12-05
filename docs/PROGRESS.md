@@ -380,11 +380,11 @@ _None waiting._
 <!-- Newest first -->
 ### 2026-12-05 · Step 12 (follow-up)
 - Martin asked to see, for added and removed rows too, where they come from. Hovering such a row now shows the file and row, and why it has no partner: key not in the other file, or left over (the key is on more rows of this file); with row numbers, the other file's row count. Core: `Comparison::extra_a / extra_b` (left-over duplicate rows). UI test `hovering_an_added_or_removed_row_says_why`; bench within noise. All gates green.
-- Next: Martin checks the hover; Mac shortcut question still open; then step 13.
+- Next: Martin checks the hover and Option+↓ / ↑; then step 13.
 ### 2026-12-05 · Step 12 (done)
 - Martin: "all seems good" (screenshot of the sample pair: 5 differences, Changed 3 · Added 1 · Removed 1 · Same 1); step 12 done.
 - Fixed from the screenshot: the window title stayed "… vs …" (now updated whenever it changes) and the status bar said "No file open" on a compare tab (now "A: a.csv · 5 rows · B: b.csv · 5 rows").
-- Open question: Mac shortcut for previous / next difference without Fn (offered Option+↑ / ↓ beside F7 / Shift+F7); waiting for Martin.
+- Mac shortcut without Fn: Martin said yes → Option (Alt on Windows) + ↓ / ↑ for next / previous difference, beside F7 / Shift+F7; button tooltips name both. Tested in the navigation UI test.
 - Martin asked for the same comparison in Braceray for JSON: that is Braceray's own step 18 (structural JSON diff), to be done in a Braceray session (Rowray never edits outside its folder).
 - Next: step 13 (compare reports & profiles).
 ### 2026-12-05 · Steps 11, 12

@@ -23,6 +23,12 @@ pub const NEXT_DIFFERENCE: &str = "Next difference";
 pub const PREVIOUS_DIFFERENCE: &str = "Previous difference";
 /// Smallest share of the proportion bar a non-empty group gets.
 const MIN_SHARE: f32 = 0.01;
+/// The Alt key's name on this system.
+const ALT: &str = if cfg!(target_os = "macos") {
+    "Option"
+} else {
+    "Alt"
+};
 /// Details listed per warning.
 const LISTED: usize = 20;
 
@@ -352,13 +358,13 @@ fn filters(ui: &mut egui::Ui, t: &Tokens, done: &mut Done) {
         changed_in(ui, t, done, &c, &mut columns);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if kit::button(ui, Some(kit::Icon::Down), NEXT_DIFFERENCE, None, false)
-                .on_hover_text("Next difference (F7)")
+                .on_hover_text(format!("Next difference ({ALT}+Down or F7)"))
                 .clicked()
             {
                 go = Some(true);
             }
             if kit::icon_button(ui, kit::Icon::Up, PREVIOUS_DIFFERENCE, true)
-                .on_hover_text("Previous difference (Shift+F7)")
+                .on_hover_text(format!("Previous difference ({ALT}+Up or Shift+F7)"))
                 .clicked()
             {
                 go = Some(false);

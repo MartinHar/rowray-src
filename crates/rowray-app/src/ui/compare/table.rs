@@ -396,10 +396,15 @@ fn input(ui: &egui::Ui, done: &mut Done, response: &egui::Response, geo: &Geo, t
         let mut next: Option<bool> = None;
         ui.input_mut(|i| {
             use egui::{Key, Modifiers};
-            if i.consume_key(Modifiers::SHIFT, Key::F7) {
+            // F7 / Shift+F7, and Option (Alt) + Down / Up: no Fn key needed on a Mac.
+            if i.consume_key(Modifiers::SHIFT, Key::F7)
+                || i.consume_key(Modifiers::ALT, Key::ArrowUp)
+            {
                 next = Some(false);
             }
-            if i.consume_key(Modifiers::NONE, Key::F7) {
+            if i.consume_key(Modifiers::NONE, Key::F7)
+                || i.consume_key(Modifiers::ALT, Key::ArrowDown)
+            {
                 next = Some(true);
             }
             let at = cur.unwrap_or(0);

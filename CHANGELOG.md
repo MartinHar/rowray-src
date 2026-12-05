@@ -10,7 +10,7 @@ All notable changes to Rowray. Versions follow [Semantic Versioning](https://sem
   untick a column to ignore it), the options, and warns about duplicate and empty keys and
   columns in one file before you start. The results show how many rows changed, were added,
   removed or are the same, with a bar and the warnings; filter by status or by changed
-  column, jump to the next or previous difference (F7 / Shift+F7), and read old and new
+  column, jump to the next or previous difference (Option/Alt+↓ / ↑, or F7 / Shift+F7), and read old and new
   values side by side in one table, with a ruler showing where the differences are.
   Hovering an added or removed row says which file and row it comes from and why it has no
   partner: its key is not in the other file, or the key is on more rows of this file than
