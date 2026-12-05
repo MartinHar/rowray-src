@@ -85,9 +85,14 @@ fn page_switch(ui: &mut egui::Ui, t: &theme::Tokens, grid: &mut GridState) {
         let galley = ui
             .painter()
             .layout_no_wrap(label.to_owned(), font.clone(), ink);
+        // Placeholder colour: the count takes its tag's colour when painted (white on the
+        // amber tag of the selected segment was unreadable).
         let tag_galley = tag.map(|(n, _)| {
-            ui.painter()
-                .layout_no_wrap(n.to_string(), egui::FontId::proportional(11.0), ink)
+            ui.painter().layout_no_wrap(
+                n.to_string(),
+                egui::FontId::proportional(11.0),
+                egui::Color32::PLACEHOLDER,
+            )
         });
         let tag_w = tag_galley.as_ref().map_or(0.0, |g| g.size().x + 12.0 + 6.0);
         let size = egui::vec2(galley.size().x + 20.0 + tag_w, kit::CONTROL_H);

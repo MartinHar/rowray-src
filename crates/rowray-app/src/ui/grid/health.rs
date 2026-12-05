@@ -28,8 +28,13 @@ pub const PROBLEMS: &str = "Problems";
 pub const COLUMNS_HEADING: &str = "Columns";
 /// Start of a row set's filter chip.
 pub const ROWS_CHIP: &str = "Health:";
-/// Most findings listed before the list scrolls.
+/// Share of the page the findings list may take before it scrolls…
 const LIST_HEIGHT: f32 = 0.4;
+/// …but at least this many findings are shown whole (a hidden finding is easy to miss:
+/// the scroll bar only shows on hover).
+const LIST_MIN_ROWS: f32 = 9.0;
+/// Height of one finding's row (a button and the grid's spacing).
+const FINDING_H: f32 = kit::CONTROL_H + 6.0;
 
 /// Draws the Health page into the rest of `ui`.
 pub(super) fn show(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
@@ -214,7 +219,9 @@ fn findings(ui: &mut egui::Ui, t: &Tokens, grid: &mut GridState, c: &Arc<FileChe
     ui.add_space(4.0);
     if !c.findings.is_empty() {
         ui.label(crate::fonts::bold(PROBLEMS).size(14.0));
-        let max = ui.available_height() * LIST_HEIGHT;
+        // Rows: the headings and every finding.
+        let need = (c.findings.len() as f32 + 1.0) * FINDING_H;
+        let max = (ui.available_height() * LIST_HEIGHT).max(LIST_MIN_ROWS * FINDING_H);
         let mut show: Option<RowSet> = None;
         egui::ScrollArea::vertical()
             .id_salt("health-findings")
@@ -240,6 +247,15 @@ fn findings(ui: &mut egui::Ui, t: &Tokens, grid: &mut GridState, c: &Arc<FileChe
                         }
                     });
             });
+        if need > max {
+            ui.label(
+                egui::RichText::new(format!(
+                    "{} findings in all: scroll the list to see every one.",
+                    c.findings.len()
+                ))
+                .color(t.muted),
+            );
+        }
         if let Some(set) = show {
             grid.view.show_rows(set);
             grid.page = Page::Data;
