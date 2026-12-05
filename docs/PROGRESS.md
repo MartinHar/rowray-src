@@ -419,7 +419,7 @@ id,town,amount,name
 <!-- Newest first -->
 ### 2026-12-05 · Steps 11, 12
 - Martin: step 11 numbers confirmed on his run (1.65 s / 1.28 s, 307 MB); step 11 done.
-- Step 12 built: `check_keys` / `suggest_key` (`53a3f81`); compare tabs, setup, results, filters, diff table with ruler; Home's second slot and "Compare with…". The difference list is made on the worker, "Same" found by binary search, so filters stay under 3 ms on 5 M rows. DECISIONS 021.
+- Step 12 built: `check_keys` / `suggest_key` (`53a3f81`), view `40cd764`, tests `0cd0b25`; compare tabs, setup, results, filters, diff table with ruler; Home's second slot and "Compare with…". The difference list is made on the worker, "Same" found by binary search, so filters stay under 3 ms on 5 M rows. DECISIONS 021.
 - Tests: all gates green; 4 compare UI tests + ignored 1 GB timing test (p99 1.67–1.82 ms).
 - Next: Martin runs the step 12 hand tests ("Manual tests for Martin").
 ### 2026-12-05 · Steps 10, 11
