@@ -9,11 +9,11 @@
 | Field | Value |
 |---|---|
 | **Current step** | 15b — Native Calm layout (second layout) |
-| **Status** | 🧪 Built; waiting for Martin's hand test (with the UX fixes of 2026-12-06) |
-| **Current sub-task** | Martin tries Native Calm (Manual tests for Martin) |
-| **Next action** | Martin's hand tests of the UX fixes and of 15b; then I-003 or step 16 |
+| **Status** | ✅ Done (Martin ✓ 2026-12-06); released in v1.1.0 |
+| **Current sub-task** | — |
+| **Next action** | I-003 or step 16 (Martin to choose) |
 | **Last updated** | 2026-12-06 |
-| **Latest version** | v1.0.0 (2026-12-05) · https://github.com/MartinHar/rowray/releases/tag/v1.0.0 |
+| **Latest version** | v1.1.0 (2026-12-06) · https://github.com/MartinHar/rowray/releases/tag/v1.1.0 |
 | **CI on `main`** | ✅ green 2026-12-03 (run 47149808346); manual-only from now on (DECISIONS 005) |
 
 ## Blockers / questions for Martin
@@ -30,64 +30,7 @@
 results. When Martin reports, record the result in the step section and the session log,
 then move the test out of this list. -->
 
-**Hover fade and comma grouping (2026-12-06, DECISIONS 030, 031)**: run from source (`cargo run --release -p rowray-app`), with at least two files in Recent.
-1. On Home, move the pointer slowly over a Recent file row. Expected: the whole row gets a light fill that fades in (not an instant switch), the pointer is a hand, and it fades out when you leave. Click: the file opens. Right-click: Remove from Recent works. Clear (top right of the list) fades too.
-2. Hover each drop box. Expected: the dashed border fades to the accent colour with a light fill.
-3. In a file and in both layouts, hover toolbar buttons, Filter / Sort, segmented controls (Data / Health), column rows, header cells, Settings menu rows and accent swatches. Expected: each fades in and out; pressing darkens slightly. Disabled buttons don't react.
-4. Hover + and Settings on the tab bar. Expected: a grey fill fades in (visible on the bar) and Settings' text darkens; Settings stays filled while its menu is open. Hover an inactive tab (Home or another file): the same grey fill fades in and its name darkens; its × gets its own darker fill. The active tab doesn't change.
-5. Open a large file (e.g. the 1 GB fixture). Expected while counting: no big spinning circle above the grid; one line "Counting rows… <file>" with "N %  ·  N.N s" and Cancel at the right, over a thin blue bar that fills up. The tab still has its small spinner; the status bar still says "Rows: counting… N %". Cancel works.
-6. Select a number column with values over 1,000. Expected: Sum, Average, Min and Max show `4,599.9406` style; the row count shows `10,020 rows` and `Row 1 of 10,020`. Click Sum: the clipboard has the plain value with no commas. Go to row accepts `1,000`.
-
-**One-line toolbar; Sum and Count always shown (2026-12-06, DECISIONS 029)**: run from source (`cargo run --release -p rowray-app`), Split Desk, open a CSV with a number column, click that column's header.
-1. Make the window full-screen. Expected: every toolbar button in one line (Go to row…, Show spaces, Cell details, Copy, Export, Compare with…).
-2. Narrow the window step by step. Expected, always one toolbar line: first a **More** button replaces Go to row / Show spaces / Cell details and the search field gets shorter; then Filter and Sort become icons (hover shows their names); then Copy and Export move into More and Compare with… becomes an icon. Nothing overlaps.
-3. Open More: Copy / Export (when moved), Go to row… ⌘G, Show spaces ⌘., Cell details. Tick Show spaces: More looks pressed with "1". Go to row… opens the row field in the bar.
-4. At each width look at the status bar. Expected: **Sum and Count always visible** on the one line, plus Skipped. As it narrows, Max/Min/Average/Numeric disappear into a grey "+N" (hover lists them), then the size, "Row 1 of …" and the UTF-8 / Comma / Header chips; the row count stays. Widen again: everything comes back.
-5. Select a text column. Expected: "Sum —" (hover: no numbers in the selection) and Count. Native Calm inspector also shows Sum —.
-
-**Dialogs and options spacing pass (2026-12-06, DECISIONS 028)**: run from source (`cargo run --release -p rowray-app`), open `fixtures-data/compare/small/a.csv` (or any CSV).
-1. Select a column → Copy. Expected: a white dialog with even 20 pt margins; "Copy selection | Export rows" as one segmented control; the formats as one segmented control; "With headers" with "The column names come first." right under it; preview; footer hint at the left, Cancel and Copy as … at the right.
-2. Switch to Export rows. Expected: Rows / Columns / Options captions evenly spaced; each option's explanation sits right under its title, aligned with it (no big gap). Click the explanation text of "Protect against spreadsheet formulas": it toggles.
-3. Compare two files → setup. Expected: "Key columns" and "Row number" with their explanations right under them; Options rows evenly spaced; the tolerance field and absolute | % sit right after "Numeric tolerance"; the yellow warnings are full width with normal word spacing.
-4. Run the compare → Report…. Expected: same dialog look; choosing CSV shows an Options section with the formula protection row. Save as profile: same look, "Profile name" caption, Save at the right.
-5. Settings → About Rowray. Expected: the same white dialog with × at the top right (no grey title bar); Third-party licenses is a button and opens the list inside; Escape or a click outside closes it.
-6. Cell details (Split Desk): padded pane, bold column name, the value in a bordered box. Native Calm: select a column; the inspector's Sort / Filter / Hide buttons are one width.
-7. Try a dark theme and another accent: the dialogs, marks and segments follow.
-
-**Settings menu and accent colour (2026-12-06, DECISIONS 027)**: run from source (`cargo run --release -p rowray-app`).
-1. Split Desk: click Settings (top right). Expected: captions Layout / Theme / Accent; Layout and Theme as segmented controls with the current one filled; eight round swatches, the current one ringed (Layout default has a small dot); a line; Show spaces `⌘.` and Columns with switches at the right; a line; About Rowray. No radio buttons or checkboxes.
-2. Click Green, then Orange, then Layout default. Expected: the menu stays open; the Settings segments, the switches, the main buttons and the selected rows/header change colour at once; Layout default brings back indigo.
-3. Theme → Dark, then Light, then System. Expected: the menu stays open and the swatches change to their dark/light shades.
-4. Click Show spaces's row (on the text, not only the switch). Expected: the switch slides on and leading/trailing spaces show as `·`; ⌘. toggles it too.
-5. Pick Pink, quit Rowray, start it again. Expected: still Pink.
-6. Layout → Native Calm, open the gear menu. Expected: same menu, with Sidebar and Inspector switches instead of Columns; Native Calm's Layout default is blue. Picking an accent works the same.
-7. Click outside the menu and press Escape with it open. Expected: it closes both ways.
-
-**Step 15b · Native Calm, matched to the mockup (2026-12-06, DECISIONS 026)**: run from source (`cargo run --release -p rowray-app`). Keep `docs/design/rowray-design-versions.html` (version 1) open beside it.
-1. Settings → Layout → Native Calm. Expected: one toolbar: ◧, Open, View | Compare | Checks | Group | Rules (blue filled = current; Group and Rules grey, tooltip "coming in a later version"), then at the right the search box with `⌘F`, Export and the gear. No second toolbar row.
-2. Close all files. Expected: a white dashed drop box across the page with "or Open file… / Compare two files…", then Recent files at the left and Saved comparisons at the right.
-3. Open `fixtures-data/compare/small/a.csv`. Expected:
-   - The sidebar lists it under Open (size at the right). Recent and Saved comparisons follow. A closed "Columns" section is at the bottom; open it to show or hide columns.
-   - The grid uses the normal font for numbers too, with zebra rows. The status bar is one line: "N rows · M columns", UTF-8, Comma, Header row ✓, and at the right "Select cells to see totals".
-4. Click the `amount` header. Expected:
-   - The inspector shows "amount [number] ×", "Column N of M" and "Selection: whole column", then the totals (click one: "Copied").
-   - The number format has two options, with "Detected from the first rows" under it.
-   - The small buttons work. × hides the inspector; Settings → Inspector brings it back.
-5. Search: ⌘F, type a value, Enter. Expected: "1 of N" in the box; ⌄/⌃ move. The ⌄ menu has Match case, Whole word, Regex, In: column, Results and recent searches. Then type `:5`, Enter. Expected: the cursor goes to row 5 (⌘G opens the box with `:`).
-6. Right-click a cell. Expected: Copy…, Cell details, Show spaces, Go to row…, Sort largest / smallest first, Filter by this column…. Each one works.
-7. Checks. Expected: "File check · a.csv · checked N rows in X s" and Check again. Problems is a table with a grey header row and lines between rows, with Show rows. Then the Column profile table.
-8. Compare with `b.csv`. Expected:
-   - A row of pills: All differences N (blue), ~ Changed, + Added, − Removed, = Same, All rows, Changed in…, and any warnings at the right (click: details).
-   - Under it: Side by side | One table, Previous, Next difference, then Change setup, Save as profile and Report… at the right.
-   - Status bar: "N differences … key …". Export in the toolbar opens the report.
-9. Dark theme: every screen readable. Settings → Layout → Split Desk: as before.
-
-**UX fixes after 1.0.0 (2026-12-06)** — run from source (`cargo run --release -p rowray-app`)
-1. Tab bar: the space above Home / the tabs / Settings is smaller than in 1.0.0 (tabs 28 pt, 4 pt above). Expected: no large empty band at the top; tabs still easy to click.
-2. Hover Home, a file tab, a comparison tab, Settings, column names in the Columns panel, headings and labels on Home and Health. Expected: the normal arrow, never the text cursor (I-beam).
-3. Open a file that can't be read (e.g. rename a `.png` to `.csv`). Expected: the red message and the path can still be selected and copied (text cursor there is correct).
-4. Home with one saved comparison and some recent files. Expected: "Saved comparisons" and "Recent files" start on the same line; each list is as wide as the box above it. Hover a box: hand cursor.
-5. Compare two files → setup, Columns table. Expected: the B column dropdowns show the small chevron (⌄) like every other dropdown, not a filled ▼.
+_None waiting._ (The 2026-12-06 list — UX fixes after 1.0.0, 15b Native Calm, Settings and accent, dialogs spacing, one-line toolbar, hover fade and comma grouping — passed: Martin "all is good", 2026-12-06. Steps are in git history, commit `c06bf7f`.)
 
 ## Phase overview
 | # | Step | Phase | Status | Started | Finished | Commit / Martin tested |
@@ -108,7 +51,7 @@ then move the test out of this list. -->
 | 13 | Compare reports & profiles | V1 | ✅ | 2026-12-05 | 2026-12-05 | `7bf7f78` / Martin ✓ 2026-12-05 |
 | 14 | QA checks & column profile | V1 | ✅ | 2026-12-05 | 2026-12-05 | `f576a4f` / Martin ✓ 2026-12-05 |
 | 15 | Hardening & release v1.0.0 | V1 | ✅ | 2026-12-05 | 2026-12-06 | `9b7e97f` / Martin ✓ 2026-12-06 |
-| 15b | Native Calm layout (DECISIONS 025) | V1+ | 🧪 | 2026-12-06 | | |
+| 15b | Native Calm layout (DECISIONS 025) | V1+ | ✅ | 2026-12-06 | 2026-12-06 | v1.1.0 / Martin ✓ 2026-12-06 |
 | 16 | Validation rules | V2 | ⬜ | | | |
 | 17 | Group by with totals | V2 | ⬜ | | | |
 | 18 | Masking in reports | V2 | ⬜ | | | |
@@ -415,7 +358,7 @@ then move the test out of this list. -->
 **Known limitations:** core only; the compare screen is step 12, reports and saved profiles step 13. Case folding is lower-casing (no full Unicode case folding, e.g. `ß` ≠ `SS`).
 
 ### Step 15b — Native Calm layout (second layout)
-**Status:** 🧪 · **Started:** 2026-12-06
+**Status:** ✅ · **Started:** 2026-12-06 · **Finished:** 2026-12-06 (released in v1.1.0)
 Martin (2026-12-06): "can we please have the 1st Native Calm option as well?" → of three sizes (look only / look + inspector / full layout) he chose **C, the full layout**. Design: `docs/design/rowray-design-versions.html`, version 1. Choices in DECISIONS 025.
 **Plan**
 - [x] Settings: `layout` (Split Desk / Native Calm), sidebar and inspector shown; tolerant load; Settings menu → Layout
@@ -432,7 +375,7 @@ Martin (2026-12-06): "can we please have the 1st Native Calm option as well?" �
 - [x] Switching layout keeps open files, comparisons and selections, and never blocks the UI. (UI test: the file stays shown and open across both switches; a switch only changes a setting and the palette)
 - [x] Split Desk is unchanged (all existing UI tests pass). (One addition in both layouts: the Side by side | One table switch on compare results; Split Desk starts on One table as before)
 **Martin tests by hand**
-- [ ] Switch to Native Calm in Settings; work through a file and a comparison; switch back. (exact steps in "Manual tests for Martin")
+- [x] Switch to Native Calm in Settings; work through a file and a comparison; switch back. (Martin, 2026-12-06: "all is good", with the UX passes below)
 **Results:** `ui/calm/` (frame, toolbar with mode switch, sidebar, start screen), `ui/grid/inspector.rs`, `ui/segments.rs` (segmented control), Native Calm palette in `theme.rs`, `LayoutChoice` + sidebar / inspector settings, Side by side in `ui/compare/table.rs` (+ `table_parts.rs`). Split for the 500-line rule: `settings_tests.rs`, `app_tabs.rs`. Also fixed (both layouts): the compare warnings line covered "= Same n" when long; now cut with the full text on hover. Tests: `tests/native_calm.rs` (6), settings round trip and bad fields, contrast of both palettes; README screens `calm-*` (ignored test).
 **Size:** release binary 11 196 736 → 11 295 888 bytes (+97 KB, +0.9 %); about 1 500 lines of app code (net), 360 lines of tests.
 **Quality gates (last run):** 2026-12-06 · fmt ✅ · clippy ✅ · test ✅ · deny ✅ (no core change: no bench needed)
@@ -530,6 +473,10 @@ Martin (2026-12-06): "can we please have the 1st Native Calm option as well?" �
 
 ## Session log
 
+### 2026-12-06 · Release v1.1.0
+- Martin: "all is good! please bump a version and release it". All hand tests in the list passed (moved out of "Manual tests for Martin"); step 15b ✅.
+- Version 1.0.0 → 1.1.0 (new features, nothing breaking). CHANGELOG `[1.1.0]` rewritten for users (no internal DECISIONS numbers). Bug report template placeholder 1.1.0. Gates pass locally.
+- Release: push `main`, tag `v1.1.0` (runs the release workflow), then `scripts/publish-release.sh v1.1.0` and `scripts/sync-public-repo.sh`. Results below.
 ### 2026-12-06 · Hover fade and comma grouping
 - Martin: "the buttons don't have hover animation", "also the recent list items", then "make these numbers formatted, 4,599.9406". Added `ui/hover.rs` and moved every custom-painted control onto it; Recent files are now full-width hover rows (DECISIONS 030). Number grouping changed from thin spaces to commas (DECISIONS 031).
 - Tests: `grid.rs` and the `ui/mod.rs` unit test expect comma grouping; `ui_audit.rs` opens More before Cell details / Go to row (it broke when those moved into More). All gates pass; audit renders checked (commas in the status bar).

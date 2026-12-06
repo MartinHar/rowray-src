@@ -3,63 +3,52 @@
 All notable changes to Rowray. Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+## [1.1.0] - 2026-12-06
+A second look for Rowray, accent colours, and a calmer, steadier interface. Files are still
+only read, never changed.
+
 ### Added
-- **Accent colour** (Settings → Accent): Layout default, Blue, Purple, Pink, Red, Orange, Green
-  or Graphite, each tuned for light and dark. Saved between runs.
-- **Native Calm layout** (Settings → Layout): a toolbar with View / Compare / Checks, a sidebar
-  of open files, recent files, saved comparisons and the columns of the file shown, a start
-  screen, and a column inspector at the right with the selection's totals (click to copy),
-  number format, sort, filter and hide. macOS-style greys and blue, light and dark. Split Desk
-  stays the default and is unchanged.
-- Compare results: **Side by side | One table**. Side by side shows A's values at the left and
-  B's at the right, rows aligned and scrolled together. Native Calm starts side by side.
+- **Native Calm layout** (Settings → Layout): a macOS-style window with View, Compare and
+  Checks in the toolbar; a sidebar of open files, recent files, saved comparisons and the
+  columns of the file shown; a column inspector at the right with the selection's totals
+  (click to copy), number format, sort, filter and hide; and a right-click menu on cells.
+  Type `:14` in its search box to go to row 14. Light and dark. Split Desk stays the default.
+- **Accent colour** (Settings → Accent): Layout default, Blue, Purple, Pink, Red, Orange,
+  Green or Graphite, each tuned for light and dark. Saved between runs.
+- Compare results: **Side by side | One table**. Side by side shows A's values at the left
+  and B's at the right, rows aligned and scrolled together.
 
 ### Changed
-- **Calmer loading**: the big spinner above the grid is gone; one line with percent, time
-  and Cancel over a slim progress bar. The tab's small spinner and the status bar stay
-  (DECISIONS 032). The tabs, + and Settings on the tab bar now visibly highlight on hover.
-- **Numbers use comma grouping**: totals, row counts and other numbers show as `4,599.9406`
-  and `10,020` (was a thin space). Cell values still show exactly as stored (DECISIONS 031).
-- **Hover animation everywhere** (DECISIONS 030): buttons, toggles, menus, lists and option rows
-  fade their hover colour in and out. Recent files on Home are full-width rows that highlight
-  on hover.
-- **The file toolbar stays on one line** (DECISIONS 029): in a narrower window, Go to row,
-  Show spaces and Cell details move into a More menu, then Filter and Sort become icons, then
-  Copy and Export join More.
-- **Sum and Count are always shown** in the status bar: when space is short, Average, Min, Max
-  and Numeric (listed under "+N") and file details give way instead. Sum shows "—" when the
+- **Numbers use comma grouping**: totals and row counts show as `4,599.9406` and `10,020`.
+  Cell values are still shown exactly as stored, and a click on a total copies the plain
+  value.
+- **Sum and Count are always shown** in the status bar. When space is short, Average, Min,
+  Max and Numeric move under a "+N" note, then file details give way. Sum shows "—" when the
   selection has no numbers.
-- **Dialogs and options tidied** (DECISIONS 028): every dialog has the same margins, title
-  row and footer; options show their explanation right under them, and the whole row can be
-  clicked. Copy / Export and the copy formats are segmented controls. About matches the other
-  dialogs. Compare setup warnings no longer stretch their words; the cell details pane and the
-  inspector buttons line up.
-- **Settings menu redesigned**: Layout and Theme are segmented controls, the accent is a row of
-  swatches, Show spaces and the panels are switches. The menu stays open while you try a theme
-  or accent.
-- **Native Calm now matches its design** (DECISIONS 026):
-  - Window toolbar: View, Compare, Checks, then Group and Rules (greyed until they are built); the search box (type `:14` to go to row 14), Export and Settings. No second toolbar row.
-  - Grid: system font, zebra rows; the columns list is a closed section of the sidebar.
-  - Inspector: a × to close it; a two-option number format.
-  - New right-click menu on cells: Copy…, Cell details, Show spaces, Go to row…, sort and filter.
-  - Checks page: "File check", with tables. Compare results: a row of pills.
-  - Status bar on one line.
-  - The start screen and the segmented controls follow the mockup.
+- **The file toolbar stays on one line**: in a narrower window, Go to row, Show spaces and
+  Cell details move into a More menu, then Filter and Sort become icons, then Copy and
+  Export join More.
+- **Hover animation everywhere**: buttons, tabs, menus, lists and option rows fade their
+  highlight in and out. Recent files on Home are full-width rows that highlight on hover.
+- **Calmer loading**: one line with percent, time and Cancel over a slim progress bar,
+  instead of a large spinner.
+- **Settings menu redesigned**: Layout and Theme are segmented controls, the accent is a row
+  of swatches, the options are switches. The menu stays open while you try a theme or accent.
+- **Dialogs tidied**: every dialog has the same margins, title row and buttons; options show
+  their explanation right under them, and the whole row can be clicked.
 
 ### Fixed
-- The tab bar is shorter: less empty space above Home, the tabs and Settings.
-- Hovering a tab, Settings or any label shows the normal arrow instead of the text cursor.
-  The message of a file that can't be opened, and its path, can still be selected and copied.
-- Home: "Saved comparisons" and "Recent files" start on the same line, and each list lines up
-  with the box above it; the boxes show a hand cursor.
-- Compare setup: the column dropdowns use the same small chevron as every other dropdown.
-- Compare results: a long warnings line no longer covers the "= Same" count; it is cut, with
-  the full text on hover.
-- Health: the number of findings on the selected Health tab was almost invisible (white on
-  amber); it now uses the tag's own colour.
-- Health: the findings list always shows at least nine findings before it scrolls, and says
-  how many there are when some are out of view (the seventh finding could be hidden below a
-  scroll bar that only shows on hover).
+- The tab bar is shorter, and tabs, Settings and labels show the normal arrow instead of a
+  text cursor. The message of a file that can't be opened, and its path, can still be
+  selected and copied.
+- Home: "Saved comparisons" and "Recent files" start on the same line and line up with the
+  boxes above them.
+- Compare setup: the column dropdowns use the same chevron as every other dropdown; warnings
+  no longer stretch their words.
+- Compare results: a long warnings line no longer covers the "= Same" count.
+- Health: the count of findings on the selected Health tab is readable again, and the list
+  always shows at least nine findings before it scrolls, saying how many are out of view.
 
 
 ## [1.0.0] - 2026-12-05
