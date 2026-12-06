@@ -476,7 +476,8 @@ Martin (2026-12-06): "can we please have the 1st Native Calm option as well?" �
 ### 2026-12-06 · Release v1.1.0
 - Martin: "all is good! please bump a version and release it". All hand tests in the list passed (moved out of "Manual tests for Martin"); step 15b ✅.
 - Version 1.0.0 → 1.1.0 (new features, nothing breaking). CHANGELOG `[1.1.0]` rewritten for users (no internal DECISIONS numbers). Bug report template placeholder 1.1.0. Gates pass locally.
-- Release: push `main`, tag `v1.1.0` (runs the release workflow), then `scripts/publish-release.sh v1.1.0` and `scripts/sync-public-repo.sh`. Results below.
+- Release: `main` and tag `v1.1.0` pushed (`730c32a`); Release workflow run 47625465058 green (Windows x64 zip 6.7 MB, macOS universal dmg 12.9 MB, SHA256SUMS). `scripts/publish-release.sh v1.1.0` checked the sums and published https://github.com/MartinHar/rowray/releases/tag/v1.1.0 (latest); `scripts/sync-public-repo.sh` pushed the public docs. Public repo checked: no code files.
+- Next: Martin chooses I-003 or step 16.
 ### 2026-12-06 · Hover fade and comma grouping
 - Martin: "the buttons don't have hover animation", "also the recent list items", then "make these numbers formatted, 4,599.9406". Added `ui/hover.rs` and moved every custom-painted control onto it; Recent files are now full-width hover rows (DECISIONS 030). Number grouping changed from thin spaces to commas (DECISIONS 031).
 - Tests: `grid.rs` and the `ui/mod.rs` unit test expect comma grouping; `ui_audit.rs` opens More before Cell details / Go to row (it broke when those moved into More). All gates pass; audit renders checked (commas in the status bar).
