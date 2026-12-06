@@ -8,10 +8,10 @@
 ## Current status
 | Field | Value |
 |---|---|
-| **Current step** | V1 done · UX polish after 1.0.0 |
-| **Status** | 🧪 UX fixes built; waiting for Martin's hand test |
-| **Current sub-task** | UX audit fixes (tab bar height, text cursor, Home alignment, compare dropdown icon) |
-| **Next action** | Martin checks the UX fixes (Manual tests for Martin); then I-003 (compare column widths) or step 16 |
+| **Current step** | 15b — Native Calm layout (second layout) |
+| **Status** | 🧪 Built; waiting for Martin's hand test (with the UX fixes of 2026-12-06) |
+| **Current sub-task** | Martin tries Native Calm (Manual tests for Martin) |
+| **Next action** | Martin's hand tests of the UX fixes and of 15b; then I-003 or step 16 |
 | **Last updated** | 2026-12-06 |
 | **Latest version** | v1.0.0 (2026-12-05) · https://github.com/MartinHar/rowray/releases/tag/v1.0.0 |
 | **CI on `main`** | ✅ green 2026-12-03 (run 47149808346); manual-only from now on (DECISIONS 005) |
@@ -29,6 +29,17 @@
 <!-- Claude keeps this list: every hand test still waiting, with exact steps and expected
 results. When Martin reports, record the result in the step section and the session log,
 then move the test out of this list. -->
+
+**Step 15b · Native Calm layout (2026-12-06)** — run from source (`cargo run --release -p rowray-app`)
+1. Settings → Layout → Native Calm. Expected: the tabs go; a toolbar with ◧, Open, View | Compare | Checks, ◨ and a gear; a sidebar at the left; blue accents. Open files stay open.
+2. With nothing selected (close all files): the start screen shows "Drop a CSV file here" with Open file… and Compare two files…, then Recent files and Saved comparisons.
+3. Open `fixtures-data/compare/small/a.csv`. Expected: it is listed under Open in the sidebar (size at the right, × on hover); its columns are listed under it; the inspector at the right says to click a column.
+4. Click the `amount` header. Expected: the inspector shows `amount`, its kind, "Column N of M", Sum / Count / Numeric / Average / Min / Max / Skipped (same numbers as the status bar); click the Sum: "Copied", and pasting gives the exact sum. Try Sort largest first, Filter by this column…, the number format switch, Hide this column.
+5. Checks: the Health page with the finding count on the switch. View: back to the rows.
+6. Compare: B is asked for in the Open dialog; choose `b.csv`, Compare. Expected: results start **Side by side** (A left, B right, rows aligned, changed cells tinted in both); switch to One table and back; Report… and Save as profile work.
+7. ◧ and ◨ hide and show the sidebar and the inspector; the choice and the layout are kept after a restart.
+8. Settings → Layout → Split Desk. Expected: everything as before (tabs, Home, columns panel); the compare results have the same Side by side | One table switch, starting on One table.
+9. Light and dark theme both readable in Native Calm.
 
 **UX fixes after 1.0.0 (2026-12-06)** — run from source (`cargo run --release -p rowray-app`)
 1. Tab bar: the space above Home / the tabs / Settings is smaller than in 1.0.0 (tabs 28 pt, 4 pt above). Expected: no large empty band at the top; tabs still easy to click.
@@ -56,6 +67,7 @@ then move the test out of this list. -->
 | 13 | Compare reports & profiles | V1 | ✅ | 2026-12-05 | 2026-12-05 | `7bf7f78` / Martin ✓ 2026-12-05 |
 | 14 | QA checks & column profile | V1 | ✅ | 2026-12-05 | 2026-12-05 | `f576a4f` / Martin ✓ 2026-12-05 |
 | 15 | Hardening & release v1.0.0 | V1 | ✅ | 2026-12-05 | 2026-12-06 | `9b7e97f` / Martin ✓ 2026-12-06 |
+| 15b | Native Calm layout (DECISIONS 025) | V1+ | 🧪 | 2026-12-06 | | |
 | 16 | Validation rules | V2 | ⬜ | | | |
 | 17 | Group by with totals | V2 | ⬜ | | | |
 | 18 | Masking in reports | V2 | ⬜ | | | |
@@ -361,6 +373,30 @@ then move the test out of this list. -->
 **Quality gates (last run):** 2026-12-05 · fmt ✅ · clippy ✅ · test ✅ · deny ✅
 **Known limitations:** core only; the compare screen is step 12, reports and saved profiles step 13. Case folding is lower-casing (no full Unicode case folding, e.g. `ß` ≠ `SS`).
 
+### Step 15b — Native Calm layout (second layout)
+**Status:** 🧪 · **Started:** 2026-12-06
+Martin (2026-12-06): "can we please have the 1st Native Calm option as well?" → of three sizes (look only / look + inspector / full layout) he chose **C, the full layout**. Design: `docs/design/rowray-design-versions.html`, version 1. Choices in DECISIONS 025.
+**Plan**
+- [x] Settings: `layout` (Split Desk / Native Calm), sidebar and inspector shown; tolerant load; Settings menu → Layout
+- [x] Palette: Native Calm tokens (light, dark) chosen by the layout; contrast tests for both palettes
+- [x] Frame: window toolbar (sidebar toggle, Open, View / Compare / Checks, inspector toggle, Settings), no tab bar
+- [x] Sidebar: open files and comparisons (select, ×), Recent (open, right-click remove), Saved comparisons (run), columns list of the file shown
+- [x] Start screen: drop area with Open file… and Compare two files…, Recent files, files still opening with progress
+- [x] File toolbar in Native Calm: no Data / Health switch and no Compare with… (the mode switch has them)
+- [x] Column inspector: column name, kind, "Column N of M"; selection totals as copyable values (Skipped opens the list); number format; Sort largest / smallest first; Filter by this column; hide button
+- [x] Compare results: Side by side | One table (both layouts); side-by-side table with shared scrolling, ruler, keys
+- [x] Tests: settings round trip; contrast; UI tests for switching layout, sidebar, mode switch, inspector totals and actions, side-by-side counts and cells, start screen; README screens for Native Calm
+**Acceptance criteria**
+- [x] Every V1 feature is reachable in Native Calm (open, view, search, filter, sort, totals, copy, export, Health, compare setup and results, report, profiles, settings, About). (Open / ⌘O and the start screen; the file toolbar keeps search, Filter, Sort, Go to row, Show spaces, Cell details, Copy, Export; totals in the status bar and the inspector; Checks = Health; Compare = setup and results with Report…, Save as profile; profiles run from the sidebar and start screen, renamed / deleted on the start screen; detection overrides in the status bar; Settings and About behind the gear. Checked in code, screenshots and `tests/native_calm.rs`)
+- [x] Switching layout keeps open files, comparisons and selections, and never blocks the UI. (UI test: the file stays shown and open across both switches; a switch only changes a setting and the palette)
+- [x] Split Desk is unchanged (all existing UI tests pass). (One addition in both layouts: the Side by side | One table switch on compare results; Split Desk starts on One table as before)
+**Martin tests by hand**
+- [ ] Switch to Native Calm in Settings; work through a file and a comparison; switch back. (exact steps in "Manual tests for Martin")
+**Results:** `ui/calm/` (frame, toolbar with mode switch, sidebar, start screen), `ui/grid/inspector.rs`, `ui/segments.rs` (segmented control), Native Calm palette in `theme.rs`, `LayoutChoice` + sidebar / inspector settings, Side by side in `ui/compare/table.rs` (+ `table_parts.rs`). Split for the 500-line rule: `settings_tests.rs`, `app_tabs.rs`. Also fixed (both layouts): the compare warnings line covered "= Same n" when long; now cut with the full text on hover. Tests: `tests/native_calm.rs` (6), settings round trip and bad fields, contrast of both palettes; README screens `calm-*` (ignored test).
+**Size:** release binary 11 196 736 → 11 295 888 bytes (+97 KB, +0.9 %); about 1 500 lines of app code (net), 360 lines of tests.
+**Quality gates (last run):** 2026-12-06 · fmt ✅ · clippy ✅ · test ✅ · deny ✅ (no core change: no bench needed)
+**Known limitations:** search stays in the file toolbar (not the window toolbar of the mockup); Group and Rules join the mode switch with steps 17 and 16; renaming or deleting a saved comparison is on the start screen, not in the sidebar; Compare with no comparison open asks for file B in the Open dialog (as Compare with… does).
+
 ### Step 15 — Hardening & release v1.0.0
 **Status:** ✅ · **Started:** 2026-12-05 · **Finished:** 2026-12-06
 **Plan** (Braceray's crash handler, icon tool, About dialog, release workflow and public-repo scripts, adapted)
@@ -453,6 +489,11 @@ then move the test out of this list. -->
 
 ## Session log
 <!-- Newest first -->
+### 2026-12-06 · Step 15b Native Calm (built)
+- Martin: "can we please have the 1st Native Calm option as well? how much will it increase our app?" → three sizes offered (look / look + inspector / full layout) with costs; Martin: "I want C".
+- Built the full layout as a second frame around the shared screens (DECISIONS 025); Side by side compare results in both layouts. Tests: 6 new UI tests, settings and contrast tests; all gates ✅.
+- Cost measured: +97 KB release binary (+0.9 %), ≈ 1 500 lines of app code.
+- Next: Martin's hand tests (Manual tests: 15b and the UX fixes).
 ### 2026-12-06 · Step 15 done; UX audit
 - Martin: "we can close 15 step" → step 15 ✅, V1 16 / 16. He asked for a UX and bug pass, naming two problems: too much space at the top of the tab bar, and a text cursor when hovering Home / Settings.
 - Audit: the README screen renders (offscreen, generated data) plus new Home renders, light and dark; code read of the tab bar, Home, kit, compare setup.

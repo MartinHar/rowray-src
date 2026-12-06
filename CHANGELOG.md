@@ -3,6 +3,15 @@
 All notable changes to Rowray. Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+### Added
+- **Native Calm layout** (Settings → Layout): a toolbar with View / Compare / Checks, a sidebar
+  of open files, recent files, saved comparisons and the columns of the file shown, a start
+  screen, and a column inspector at the right with the selection's totals (click to copy),
+  number format, sort, filter and hide. macOS-style greys and blue, light and dark. Split Desk
+  stays the default and is unchanged.
+- Compare results: **Side by side | One table**. Side by side shows A's values at the left and
+  B's at the right, rows aligned and scrolled together. Native Calm starts side by side.
+
 ### Fixed
 - The tab bar is shorter: less empty space above Home, the tabs and Settings.
 - Hovering a tab, Settings or any label shows the normal arrow instead of the text cursor.
@@ -10,6 +19,8 @@ All notable changes to Rowray. Versions follow [Semantic Versioning](https://sem
 - Home: "Saved comparisons" and "Recent files" start on the same line, and each list lines up
   with the box above it; the boxes show a hand cursor.
 - Compare setup: the column dropdowns use the same small chevron as every other dropdown.
+- Compare results: a long warnings line no longer covers the "= Same" count; it is cut, with
+  the full text on hover.
 - Health: the number of findings on the selected Health tab was almost invisible (white on
   amber); it now uses the tag's own colour.
 - Health: the findings list always shows at least nine findings before it scrolls, and says
