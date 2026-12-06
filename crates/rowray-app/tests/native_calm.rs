@@ -7,14 +7,18 @@ use std::time::{Duration, Instant};
 
 use eframe::egui;
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable as _;
+use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use rowray_app::compare::KeyState;
+use rowray_app::grid::search::Phase;
 use rowray_app::grid::{Page, TotalsStatus};
 use rowray_app::open_file::FileState;
 use rowray_app::settings::LayoutChoice;
-use rowray_app::ui::calm::{CHECKS_MODE, COMPARE_MODE, COMPARE_TWO, START_HEADING, VIEW_MODE};
+use rowray_app::ui::calm::{
+    CHECKS_MODE, COMPARE_MODE, COMPARE_TWO, EXPORT_BUTTON, GROUP_MODE, RULES_MODE, START_HEADING,
+    VIEW_MODE,
+};
 use rowray_app::ui::compare::{COMPARE_BUTTON, ONE_TABLE, SIDE_BY_SIDE};
-use rowray_app::ui::grid::{INSPECTOR_LABEL, PICK_A_COLUMN, SORT_LARGEST};
+use rowray_app::ui::grid::{CLOSE_INSPECTOR, INSPECTOR_LABEL, PICK_A_COLUMN, SORT_LARGEST};
 use rowray_app::{Action, AppConfig, RowrayApp};
 
 struct TempDir(PathBuf);
@@ -215,11 +219,69 @@ fn inspector_shows_the_column_totals_and_sorts() {
     assert_eq!(sort.len(), 1);
     assert_eq!(sort[0].column, 1);
     assert!(sort[0].descending);
-    // Hidden from the toolbar: no inspector.
-    h.get_by_label(rowray_app::ui::calm::INSPECTOR).click();
-    h.run_steps(2);
+    // Its × hides it (Settings → Inspector brings it back).
+    h.get_by_label(CLOSE_INSPECTOR).click();
+    h.run_steps(3);
     assert!(!h.state().settings.inspector_visible);
     assert!(!shown(&h, INSPECTOR_LABEL));
+}
+
+#[test]
+fn toolbar_search_finds_and_goes_to_a_row() {
+    let dir = TempDir::new("search");
+    let a = dir.file("a.csv", SMALL);
+    let mut h = harness(&dir, vec![a]);
+    wait(&mut h, "file ready", all_ready);
+    // No file toolbar row in Native Calm: the search box is in the window toolbar.
+    assert!(!shown(&h, rowray_app::ui::grid::SORT_LABEL));
+    let field = h.get_by_role(egui::Role::TextInput).rect();
+    click(&mut h, field);
+    h.event(egui::Event::Text("b".to_owned()));
+    h.run_steps(2);
+    h.key_press(egui::Key::Enter);
+    wait(&mut h, "search", |app| {
+        app.files[0]
+            .grid
+            .search
+            .results()
+            .is_some_and(|r| !matches!(r.phase, Phase::Running(_)))
+    });
+    // `b` is in row 2's name only: the cursor goes there, the box says "1 of 1".
+    assert_eq!(h.state().files[0].grid.cursor.map(|c| c.0), Some(1));
+    assert!(shown(&h, "1 of 1"));
+    // `:3` goes to row 3.
+    let field = h.get_by_role(egui::Role::TextInput).rect();
+    click(&mut h, field);
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    h.event(egui::Event::Text(":3".to_owned()));
+    h.run_steps(2);
+    h.key_press(egui::Key::Enter);
+    h.run_steps(3);
+    assert_eq!(h.state().files[0].grid.cursor.map(|c| c.0), Some(2));
+}
+
+#[test]
+fn group_and_rules_are_shown_but_not_built_yet() {
+    let dir = TempDir::new("later");
+    let a = dir.file("a.csv", SMALL);
+    let mut h = harness(&dir, vec![a]);
+    wait(&mut h, "file ready", all_ready);
+    for mode in [GROUP_MODE, RULES_MODE] {
+        let tab = h.get_by_role_and_label(egui::Role::Tab, mode);
+        assert!(tab.accesskit_node().is_disabled(), "{mode} is greyed");
+        let rect = tab.rect();
+        click(&mut h, rect);
+        assert_eq!(
+            h.state().files[0].grid.page,
+            Page::Data,
+            "{mode} does nothing"
+        );
+    }
+    // Export sits in the toolbar and opens the export dialog of the file shown.
+    h.get_by_role_and_label(egui::Role::Button, EXPORT_BUTTON)
+        .click();
+    h.run_steps(2);
+    assert!(h.state().files[0].grid.out.dialog.is_some());
 }
 
 #[test]

@@ -21,6 +21,8 @@ pub const SORT_LARGEST: &str = "Sort largest first";
 pub const SORT_SMALLEST: &str = "Sort smallest first";
 pub const FILTER_THIS: &str = "Filter by this column…";
 pub const HIDE_THIS: &str = "Hide this column";
+/// The × at the top right.
+pub const CLOSE_INSPECTOR: &str = "Close inspector";
 /// Number format choices.
 pub const FORMAT_DETECT: &str = "Detect";
 /// Shown with no cell selected.
@@ -58,17 +60,45 @@ fn show(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
         .auto_shrink([false, false])
         .show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 4.0;
+            // The top line: the column's name and kind (or what to do), and the × that
+            // hides the inspector, always there.
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 6.0;
+                let close =
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        let c = kit::icon_button(ui, kit::Icon::Close, CLOSE_INSPECTOR, true)
+                            .on_hover_text(
+                                "Hide the inspector (Settings → Inspector brings it back)",
+                            )
+                            .clicked();
+                        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                            match focused {
+                                Some((_, id)) => {
+                                    ui.add(
+                                        egui::Label::new(
+                                            crate::fonts::bold(columns.name(id)).size(14.0),
+                                        )
+                                        .truncate(),
+                                    );
+                                    kit::tag(ui, &t, kind_word(grid.kind(id)))
+                                        .on_hover_text(grid.kind(id).describe());
+                                }
+                                None => {
+                                    ui.label(crate::fonts::bold("Column").size(14.0));
+                                }
+                            }
+                        });
+                        c
+                    });
+                if close.inner {
+                    grid.requests.close_inspector = true;
+                }
+            });
             let Some((pos, id)) = focused else {
                 ui.add_space(6.0);
                 ui.label(RichText::new(PICK_A_COLUMN).color(t.muted));
                 return;
             };
-            ui.horizontal(|ui| {
-                ui.add(
-                    egui::Label::new(crate::fonts::bold(columns.name(id)).size(15.0)).truncate(),
-                );
-                kit::tag(ui, &t, grid.kind(id).badge()).on_hover_text(grid.kind(id).describe());
-            });
             ui.label(
                 RichText::new(format!(
                     "Column {} of {}",
@@ -77,17 +107,39 @@ fn show(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
                 ))
                 .color(t.muted),
             );
-            section(ui, &t, "Selection");
+            ui.add_space(4.0);
+            let what = if grid.selection.column_selected(pos) {
+                "Selection: whole column"
+            } else if grid.selection.is_empty() {
+                "Selection"
+            } else {
+                "Selection: selected cells"
+            };
+            section(ui, &t, what);
             totals(ui, &t, grid);
             section(ui, &t, "Number format");
-            format(ui, grid, id);
+            format(ui, &t, grid, id);
             section(ui, &t, "Column");
             actions(ui, grid, view, id);
         });
 }
 
+/// The kind in one word, for the tag next to the name (`number`, `date`, `ID`…).
+fn kind_word(kind: rowray_core::ColumnKind) -> &'static str {
+    use rowray_core::ColumnKind as K;
+    match kind {
+        K::Id => "ID",
+        K::Integer | K::Decimal => "number",
+        K::Date => "date",
+        K::Time => "time",
+        K::Text => "text",
+        K::Empty => "empty",
+    }
+}
+
+/// A section heading (the mockup's `.sect`: 11.5 px, semibold, grey).
 fn section(ui: &mut egui::Ui, t: &Tokens, text: &str) {
-    ui.add_space(12.0);
+    ui.add_space(10.0);
     ui.label(crate::fonts::bold(text).size(11.5).color(t.muted));
     ui.add_space(2.0);
 }
@@ -227,33 +279,38 @@ fn line(
     r
 }
 
-/// Detect / 1,234.56 / 1.234,56 for the column.
-fn format(ui: &mut egui::Ui, grid: &mut GridState, id: usize) {
+/// 1,234.56 / 1.234,56 for the column; until one is chosen it is read from the first
+/// rows (the note says so; clicking the chosen one again goes back to that).
+fn format(ui: &mut egui::Ui, t: &Tokens, grid: &mut GridState, id: usize) {
     let chosen = grid.formats.get(id).copied().flatten();
     let items = [
-        kit::Segment {
-            label: FORMAT_DETECT,
-            on: chosen.is_none(),
-            tip: "Read the number format from the first rows",
-            count: None,
-        },
         kit::Segment {
             label: "1,234.56",
             on: chosen == Some(NumberFormat::Dot),
             tip: "Dot decimal, comma thousands",
             count: None,
+            enabled: true,
         },
         kit::Segment {
             label: "1.234,56",
             on: chosen == Some(NumberFormat::Comma),
             tip: "Comma decimal, dot thousands",
             count: None,
+            enabled: true,
         },
     ];
     if let Some(k) = kit::segments(ui, &items)
         && let Some(slot) = grid.formats.get_mut(id)
     {
-        *slot = [None, Some(NumberFormat::Dot), Some(NumberFormat::Comma)][k];
+        let pick = [NumberFormat::Dot, NumberFormat::Comma][k];
+        *slot = (chosen != Some(pick)).then_some(pick);
+    }
+    if chosen.is_none() {
+        ui.label(
+            RichText::new(format!("{FORMAT_DETECT}ed from the first rows"))
+                .size(11.5)
+                .color(t.muted),
+        );
     }
 }
 
@@ -261,20 +318,20 @@ fn format(ui: &mut egui::Ui, grid: &mut GridState, id: usize) {
 fn actions(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>, id: usize) {
     let can_sort = view.shared.is_some();
     ui.add_enabled_ui(can_sort, |ui| {
-        if kit::button(ui, Some(kit::Icon::Sort), SORT_LARGEST, None, false)
+        if kit::small_button(ui, Some(kit::Icon::Sort), SORT_LARGEST)
             .on_hover_text("Largest (or last) values at the top")
             .on_disabled_hover_text("Sort and filter are available once every row is counted")
             .clicked()
         {
             grid.view.sort_by(id, true);
         }
-        if kit::button(ui, Some(kit::Icon::Sort), SORT_SMALLEST, None, false)
+        if kit::small_button(ui, Some(kit::Icon::Sort), SORT_SMALLEST)
             .on_hover_text("Smallest (or first) values at the top")
             .clicked()
         {
             grid.view.sort_by(id, false);
         }
-        if kit::button(ui, Some(kit::Icon::Filter), FILTER_THIS, None, false)
+        if kit::small_button(ui, Some(kit::Icon::Filter), FILTER_THIS)
             .on_hover_text("Add a filter condition on this column")
             .clicked()
         {
@@ -284,7 +341,7 @@ fn actions(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>, id: usize) 
     let last = grid.layout.visible().len() <= 1;
     if ui
         .add_enabled_ui(!last, |ui| {
-            kit::button(ui, None, HIDE_THIS, None, false).on_hover_text(
+            kit::small_button(ui, None, HIDE_THIS).on_hover_text(
                 "Hide it from the grid (Show all in the columns list brings it back)",
             )
         })

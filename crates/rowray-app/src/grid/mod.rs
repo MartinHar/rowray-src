@@ -161,6 +161,8 @@ pub struct ShellRequests {
     pub toggle_columns: bool,
     /// Compare this file with another one.
     pub compare_with: bool,
+    /// Native Calm: the inspector's × (hide the inspector).
+    pub close_inspector: bool,
 }
 
 /// One file's grid.

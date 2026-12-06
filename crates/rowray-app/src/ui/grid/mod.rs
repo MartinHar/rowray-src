@@ -4,14 +4,18 @@
 //! the columns on screen are drawn. The scroll position is kept in rows (`f64`), not
 //! points, so 5 million rows scroll as precisely as fifty.
 
+pub mod calm_search;
 mod detail;
 mod export;
 mod filter;
 mod fit;
+mod geometry;
 mod header;
 mod health;
+mod health_calm;
 mod inspector;
 mod keys;
+pub mod menu;
 mod profile;
 mod results;
 mod rows;
@@ -19,7 +23,8 @@ mod search;
 mod sync;
 mod toolbar;
 
-use fit::{fit_widths, number_width};
+use fit::fit_widths;
+use geometry::{Geometry, cell_at, geometry, on_screen};
 use rows::Paint;
 pub(crate) mod scrollbar;
 mod skipped;
@@ -27,11 +32,11 @@ mod strip;
 
 use std::sync::Arc;
 
-use eframe::egui::{self, FontId, Rect, Role, Sense, pos2, vec2};
+use eframe::egui::{self, FontId, Rect, Role, Sense, pos2};
 use rowray_core::{CsvSource, RowIndex};
 
 use crate::grid::selection::{Kind, Mode};
-use crate::grid::{ColumnLayout, DrawStats, GridState};
+use crate::grid::{DrawStats, GridState};
 use crate::theme;
 
 pub use detail::{DETAIL_EMPTY, DETAIL_MAX_BYTES};
@@ -53,8 +58,8 @@ pub use health::{
     finding_text, summary,
 };
 pub use inspector::{
-    FILTER_THIS, FORMAT_DETECT, HIDE_THIS, INSPECTOR_LABEL, PICK_A_COLUMN, SORT_LARGEST,
-    SORT_SMALLEST,
+    CLOSE_INSPECTOR, FILTER_THIS, FORMAT_DETECT, HIDE_THIS, INSPECTOR_LABEL, PICK_A_COLUMN,
+    SORT_LARGEST, SORT_SMALLEST,
 };
 pub use profile::{distinct_text, empty_link_label, type_text};
 pub use results::RESULTS_LIST;
@@ -66,8 +71,19 @@ pub use skipped::SKIPPED_TITLE;
 pub use strip::{DETAILS_LABEL, GOTO_HINT, GOTO_LABEL, NEXT_BROKEN, SHOW_ALL_COLUMNS};
 pub use toolbar::{CLEAR_SORT_MENU, COMPARE_WITH, DATA_VIEW, SHOW_SPACES, SORT_LABEL};
 
-/// Height of a row.
+/// Height of a row (Split Desk).
 pub const ROW_HEIGHT: f32 = 25.0;
+/// Height of a row in Native Calm (the mockup's 24 px).
+pub const CALM_ROW_HEIGHT: f32 = 24.0;
+
+/// Height of a row in the grid of `view`.
+fn row_height(view: &View<'_>) -> f32 {
+    if view.calm {
+        CALM_ROW_HEIGHT
+    } else {
+        ROW_HEIGHT
+    }
+}
 /// Height of the header row.
 pub const HEADER_HEIGHT: f32 = 29.0;
 /// Accessible name of the grid body.
@@ -136,10 +152,14 @@ pub fn show(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
     sync::view(ui.ctx(), grid, view);
     // Toolbar, strip and grid sit flush, divided by lines (as in the mockup).
     ui.spacing_mut().item_spacing.y = 0.0;
-    toolbar::show(ui, grid, view);
+    // Native Calm: search and Export are in the window toolbar; the rest is in the
+    // inspector, the menus and the strip (DECISIONS 026).
+    if !view.calm {
+        toolbar::show(ui, grid, view);
+    }
     if grid.page == crate::grid::Page::Health {
         // Filter, sort or a search started from the toolbar are about rows: show them.
-        if grid.view.bar_open || grid.search.pending {
+        if grid.view.bar_open || grid.search.pending || grid.scroll_to.is_some() {
             grid.page = crate::grid::Page::Data;
         } else {
             health::show(ui, grid, view);
@@ -180,56 +200,6 @@ pub fn show(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
     export::dialog(ui.ctx(), grid, view);
 }
 
-/// Geometry of one frame.
-struct Geometry {
-    rect: Rect,
-    header: Rect,
-    body: Rect,
-    num_w: f32,
-    /// Frozen columns actually kept (fewer if they don't fit).
-    frozen: usize,
-    /// Left edge of the scrolling columns.
-    view_left: f32,
-    view_w: f32,
-    scroll_w: f32,
-    full_rows: u64,
-}
-
-fn geometry(rect: Rect, layout: &ColumnLayout, total: u64, num_char_w: f32) -> Geometry {
-    let num_w = number_width(total, num_char_w);
-    let grid_w = (rect.width() - scrollbar::SIZE).max(0.0);
-    let n = layout.visible().len();
-    let mut frozen = layout.frozen();
-    // Frozen columns that would leave too little room for the rest are let go.
-    while frozen > 0 && num_w + layout.span_width(0..frozen) > grid_w - 120.0 {
-        frozen -= 1;
-    }
-    let view_left = rect.left() + num_w + layout.span_width(0..frozen);
-    let view_w = (rect.left() + grid_w - view_left).max(0.0);
-    let scroll_w = layout.span_width(frozen..n);
-    let hbar = scroll_w > view_w;
-    let header = Rect::from_min_size(rect.min, vec2(grid_w, HEADER_HEIGHT));
-    let body = Rect::from_min_max(
-        pos2(rect.left(), header.bottom()),
-        pos2(
-            rect.left() + grid_w,
-            (rect.bottom() - if hbar { scrollbar::SIZE } else { 0.0 }).max(header.bottom()),
-        ),
-    );
-    let full_rows = ((body.height() / ROW_HEIGHT).floor() as u64).max(1);
-    Geometry {
-        rect,
-        header,
-        body,
-        num_w,
-        frozen,
-        view_left,
-        view_w,
-        scroll_w,
-        full_rows,
-    }
-}
-
 fn table(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
     let Some(columns) = grid.columns().cloned() else {
         return;
@@ -238,7 +208,12 @@ fn table(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
     let font = FontId::proportional(FONT_SIZE);
     let num_font = FontId::monospace(NUMBER_SIZE);
     // Digits are drawn in slots of the widest digit's width, so numbers line up.
-    let number_font = FontId::monospace(NUMBER_CELL_SIZE);
+    // Native Calm: the system font (its digits are tabular), as in the mockup.
+    let number_font = if view.calm {
+        FontId::proportional(FONT_SIZE)
+    } else {
+        FontId::monospace(NUMBER_CELL_SIZE)
+    };
     // Width per character for cutting and fitting: the wider of a digit in either font.
     let char_w = ui
         .fonts_mut(|f| {
@@ -251,7 +226,13 @@ fn table(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
     response.widget_info(|| egui::WidgetInfo::labeled(Role::Table, true, GRID_LABEL));
     let total = grid.row_total(view.index);
     // Row numbers are the file's, so the column fits the file's largest.
-    let g = geometry(rect, &grid.layout, view.index.row_count(), num_char_w);
+    let g = geometry(
+        rect,
+        &grid.layout,
+        view.index.row_count(),
+        num_char_w,
+        row_height(view),
+    );
     let n_visible = grid.layout.visible().len();
 
     let ctx = ui.ctx().clone();
@@ -264,7 +245,7 @@ fn table(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
         if shift && d.x == 0.0 {
             grid.scroll_x -= d.y;
         } else {
-            grid.scroll -= f64::from(d.y / ROW_HEIGHT);
+            grid.scroll -= f64::from(d.y / g.row_h);
             grid.scroll_x -= d.x;
         }
     }
@@ -298,8 +279,8 @@ fn table(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
     grid.scroll_x = grid.scroll_x.clamp(0.0, (g.scroll_w - g.view_w).max(0.0));
 
     let first = grid.scroll.floor() as u64;
-    let offset = ((grid.scroll - first as f64) as f32) * ROW_HEIGHT;
-    let count = ((g.body.height() / ROW_HEIGHT).ceil() as u64 + 1).min(total.saturating_sub(first));
+    let offset = ((grid.scroll - first as f64) as f32) * g.row_h;
+    let count = ((g.body.height() / g.row_h).ceil() as u64 + 1).min(total.saturating_sub(first));
     let layout = grid.layout.clone();
     let cols = on_screen(&layout, &g, grid.scroll_x);
     let cursor = grid.cursor;
@@ -374,6 +355,9 @@ fn table(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
         if double {
             grid.detail_open = true;
         }
+    }
+    if view.calm {
+        menu::cells(&response, grid, view);
     }
     if grid.selecting {
         drag_select(ui, grid, &response, &g, first, offset, &cols, total);
@@ -459,69 +443,4 @@ fn drag_select(
         };
         grid.cursor = Some((row, pos));
     }
-}
-
-/// The visible columns that are on screen, frozen ones first.
-fn on_screen(layout: &ColumnLayout, g: &Geometry, scroll_x: f32) -> Vec<Col> {
-    let mut cols = Vec::new();
-    let mut x = g.rect.left() + g.num_w;
-    for (pos, &id) in layout.visible().iter().enumerate().take(g.frozen) {
-        let w = layout.width(id);
-        cols.push(Col {
-            pos,
-            id,
-            x,
-            w,
-            frozen: true,
-        });
-        x += w;
-    }
-    let right = g.body.right();
-    let mut x = g.view_left - scroll_x;
-    for (pos, &id) in layout.visible().iter().enumerate().skip(g.frozen) {
-        let w = layout.width(id);
-        if x + w > g.view_left && x < right {
-            cols.push(Col {
-                pos,
-                id,
-                x,
-                w,
-                frozen: false,
-            });
-        }
-        x += w;
-        if x >= right {
-            break;
-        }
-    }
-    cols
-}
-
-/// The cell under `p`: (data row, visible column position).
-fn cell_at(
-    p: egui::Pos2,
-    g: &Geometry,
-    first: u64,
-    offset: f32,
-    cols: &[Col],
-    total: u64,
-) -> Option<(u64, usize)> {
-    if !g.body.contains(p) {
-        return None;
-    }
-    let k = ((p.y - g.body.top() + offset) / ROW_HEIGHT)
-        .floor()
-        .max(0.0) as u64;
-    let row = first + k;
-    if row >= total {
-        return None;
-    }
-    let frozen_hit = cols
-        .iter()
-        .find(|c| c.frozen && p.x >= c.x && p.x < c.x + c.w);
-    let hit = frozen_hit.or_else(|| {
-        cols.iter()
-            .find(|c| !c.frozen && p.x >= g.view_left && p.x >= c.x && p.x < c.x + c.w)
-    });
-    Some((row, hit.map_or(0, |c| c.pos)))
 }

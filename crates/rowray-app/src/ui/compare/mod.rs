@@ -6,6 +6,7 @@ mod dialogs;
 mod explain;
 mod options;
 mod results;
+mod results_calm;
 mod setup;
 mod table;
 mod table_parts;
@@ -28,6 +29,7 @@ pub use results::{
     ALL_ROWS, CHANGE_SETUP, CHANGED_IN, DIFFERENCES_ONLY, NEXT_DIFFERENCE, ONE_TABLE,
     PREVIOUS_DIFFERENCE, SHOW_WARNINGS, SIDE_BY_SIDE,
 };
+pub use results_calm::ALL_DIFFERENCES;
 pub use setup::{
     ADD_KEY, BY_KEY, BY_ROW, CHOOSE_FILE, COMPARE_BUTTON, SETUP_HEADING, SHOW_RESULTS,
     STOP_COMPARE, SWAP,
@@ -41,7 +43,10 @@ pub fn draw(ui: &mut egui::Ui, app: &mut RowrayApp, actions: &mut Vec<Action>) {
     let Some(doc) = app.compares.iter_mut().find(|c| c.id == id) else {
         return;
     };
-    if doc.show_results && doc.done.is_some() {
+    let calm = crate::theme::layout(ui.ctx()) == crate::settings::LayoutChoice::NativeCalm;
+    if doc.show_results && doc.done.is_some() && calm {
+        results_calm::draw(ui, doc);
+    } else if doc.show_results && doc.done.is_some() {
         results::draw(ui, doc);
     } else {
         setup::draw(ui, doc, profiles);

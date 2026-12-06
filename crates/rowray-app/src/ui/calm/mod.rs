@@ -14,7 +14,9 @@ use crate::app::{Action, RowrayApp};
 use crate::theme;
 
 pub use start::{COMPARE_TWO, OPENING_HEADING, START_HEADING};
-pub use toolbar::{CHECKS_MODE, COMPARE_MODE, OPEN_BUTTON, VIEW_MODE};
+pub use toolbar::{
+    CHECKS_MODE, COMPARE_MODE, EXPORT_BUTTON, GROUP_MODE, OPEN_BUTTON, RULES_MODE, VIEW_MODE,
+};
 
 /// Name of the sidebar (its toggle and the Settings item).
 pub const SIDEBAR: &str = "Sidebar";
@@ -24,6 +26,9 @@ pub const INSPECTOR: &str = "Inspector";
 pub const OPEN_SECTION: &str = "Open";
 pub const RECENT_SECTION: &str = "Recent";
 pub const SAVED_SECTION: &str = "Saved comparisons";
+pub const COLUMNS_SECTION: &str = "Columns";
+/// Height of the window toolbar (the mockup's 44 px).
+const TOOLBAR_H: f32 = 44.0;
 /// Width range of the sidebar.
 const SIDEBAR_WIDTH: std::ops::RangeInclusive<f32> = 180.0..=380.0;
 
@@ -35,14 +40,15 @@ pub fn draw(ui: &mut egui::Ui, app: &mut RowrayApp, actions: &mut Vec<Action>) {
             egui::Frame::new()
                 .fill(t.panel)
                 .stroke(egui::Stroke::new(1.0, t.line))
-                .inner_margin(egui::Margin::symmetric(12, 8)),
+                .inner_margin(egui::Margin::symmetric(12, 0)),
         )
+        .exact_size(TOOLBAR_H)
         .show(ui, |ui| toolbar::draw(ui, app, actions));
     super::status_panel(ui, app, actions);
     if app.settings.sidebar_visible {
         egui::Panel::left("calm-sidebar")
             .resizable(true)
-            .default_size(230.0)
+            .default_size(220.0)
             .size_range(SIDEBAR_WIDTH)
             .frame(
                 egui::Frame::new()
@@ -55,9 +61,10 @@ pub fn draw(ui: &mut egui::Ui, app: &mut RowrayApp, actions: &mut Vec<Action>) {
     super::centre(ui, app, actions, start::draw);
 }
 
-/// A small grey section heading (`Open`, `Recent`…).
+/// A small grey section heading (`Open`, `Recent`…; the mockup's `.sect`: 14 px above,
+/// 6 below).
 fn section(ui: &mut egui::Ui, t: &theme::Tokens, text: &str) {
-    ui.add_space(6.0);
+    ui.add_space(14.0);
     ui.label(crate::fonts::bold(text).size(11.5).color(t.muted));
-    ui.add_space(2.0);
+    ui.add_space(6.0);
 }

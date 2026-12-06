@@ -40,6 +40,10 @@ const FINDING_H: f32 = kit::CONTROL_H + 6.0;
 pub(super) fn show(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
     grid.health.sync(ui.ctx(), view.shared, &grid.formats);
     let t = theme::tokens(ui);
+    if view.calm {
+        super::health_calm::show(ui, grid, view, &t);
+        return;
+    }
     let name = view
         .source
         .path()
@@ -192,7 +196,7 @@ pub fn finding_text(f: &Finding) -> String {
 }
 
 /// What a finding's tooltip adds.
-fn finding_hint(f: &Finding) -> &'static str {
+pub(super) fn finding_hint(f: &Finding) -> &'static str {
     match &f.kind {
         FindingKind::FieldCount { .. } => {
             "Values of these rows land in the wrong columns. Rows are shown as read, never dropped."
@@ -314,7 +318,7 @@ fn finding_row(ui: &mut egui::Ui, t: &Tokens, f: &Finding) -> Option<RowSet> {
 
 /// The mark in front of a finding (drawn: the fonts have no such symbols).
 #[derive(Clone, Copy)]
-enum Mark {
+pub(super) enum Mark {
     /// A red dot: breaks rows.
     Breaks,
     /// An amber triangle: to look at.
@@ -325,8 +329,18 @@ enum Mark {
 
 fn paint_mark(ui: &mut egui::Ui, t: &Tokens, mark: Mark) {
     let (rect, r) = ui.allocate_exact_size(egui::vec2(12.0, 12.0), egui::Sense::hover());
+    paint_mark_at(ui.painter(), t, mark, rect);
+    let what = match mark {
+        Mark::Breaks => "Breaks rows: values land in the wrong columns",
+        Mark::Look => "To look at",
+        Mark::Fine => "Fine",
+    };
+    r.on_hover_text(what);
+}
+
+/// Paints `mark` in `rect`.
+pub(super) fn paint_mark_at(p: &egui::Painter, t: &Tokens, mark: Mark, rect: egui::Rect) {
     let c = rect.center();
-    let p = ui.painter();
     match mark {
         Mark::Breaks => {
             p.circle_filled(c, 4.5, t.error);
@@ -354,16 +368,10 @@ fn paint_mark(ui: &mut egui::Ui, t: &Tokens, mark: Mark) {
             );
         }
     }
-    let what = match mark {
-        Mark::Breaks => "Breaks rows: values land in the wrong columns",
-        Mark::Look => "To look at",
-        Mark::Fine => "Fine",
-    };
-    r.on_hover_text(what);
 }
 
 /// What is fine: "every row has 20 fields · line endings: all LF · header: 20 unique names".
-fn fine_line(c: &FileCheck) -> String {
+pub(super) fn fine_line(c: &FileCheck) -> String {
     let mut parts = Vec::new();
     if c.breaking() == 0 && c.rows > 0 {
         let n = c.columns.len() as u64 + c.not_profiled;

@@ -27,6 +27,8 @@ pub struct Tokens {
     pub gline: Color32,
     /// Header row and row-number column.
     pub head: Color32,
+    /// Every other row of the grid (Native Calm).
+    pub zebra: Color32,
     /// Header of a selected column.
     pub selected_head: Color32,
     /// Outline of the current search match.
@@ -87,6 +89,7 @@ impl Tokens {
                 line: c(0x3d, 0x3d, 0x41),
                 gline: c(0x2d, 0x2d, 0x30),
                 head: c(0x25, 0x25, 0x27),
+                zebra: c(0x22, 0x22, 0x24),
                 selected_head: c(0x1f, 0x3d, 0x63),
                 match_ring: c(0xf2, 0xc1, 0x4e),
                 text: c(0xec, 0xec, 0xee),
@@ -116,6 +119,7 @@ impl Tokens {
                 line: c(0xdc, 0xdc, 0xe0),
                 gline: c(0xec, 0xec, 0xef),
                 head: c(0xf7, 0xf7, 0xf9),
+                zebra: c(0xfb, 0xfb, 0xfc),
                 selected_head: c(0xc4, 0xda, 0xf7),
                 match_ring: c(0xb7, 0x7f, 0x00),
                 text: c(0x1d, 0x1d, 0x1f),
@@ -151,6 +155,7 @@ impl Tokens {
                 line: c(0x3a, 0x3a, 0x4a),
                 gline: c(0x2b, 0x2b, 0x38),
                 head: c(0x21, 0x21, 0x2b),
+                zebra: c(0x1b, 0x1b, 0x24),
                 selected_head: c(0x3f, 0x3b, 0x74),
                 match_ring: c(0xf2, 0xc1, 0x4e),
                 text: c(0xe6, 0xe6, 0xee),
@@ -180,6 +185,7 @@ impl Tokens {
                 line: c(0xd6, 0xd6, 0xe0),
                 gline: c(0xeb, 0xeb, 0xf1),
                 head: c(0xf6, 0xf6, 0xfa),
+                zebra: c(0xff, 0xff, 0xff),
                 selected_head: c(0xcf, 0xcc, 0xf6),
                 match_ring: c(0xb7, 0x7f, 0x00),
                 text: c(0x1b, 0x1b, 0x2b),
@@ -347,6 +353,7 @@ mod tests {
                 t.match_bg,
                 t.match_current,
                 t.head,
+                t.zebra,
                 t.selected_head,
             ] {
                 assert!(contrast(t.text, bg) >= 7.0, "text on {bg:?}, dark {dark}");

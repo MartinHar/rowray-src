@@ -266,10 +266,20 @@ fn calm_grid(theme: egui::Theme, name: &str) {
     let mut h = harness(vec![transactions(&dir)], theme);
     native_calm(&mut h);
     wait(&mut h, "file ready", ready);
+    // The columns list is a closed section of the sidebar in Native Calm.
+    h.get_by_label(rowray_app::ui::calm::COLUMNS_SECTION)
+        .click();
+    h.run_steps(2);
     for c in ["txn_ref", "settle_time", "trade_date", "account"] {
         h.get_by_label(&format!("Hide {c}")).click();
         h.run_steps(2);
     }
+    // The section's header comes first (the open list has a "Columns" heading too).
+    h.get_all_by_label(rowray_app::ui::calm::COLUMNS_SECTION)
+        .next()
+        .unwrap()
+        .click();
+    h.run_steps(2);
     let header = h
         .get_by_role_and_label(egui::Role::ColumnHeader, "amount")
         .rect()

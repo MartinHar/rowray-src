@@ -1,11 +1,12 @@
-//! The Native Calm window toolbar: the sidebar toggle, Open, the mode switch (View,
-//! Compare, Checks; Group and Rules join with steps 17 and 16), the inspector toggle and
-//! Settings.
+//! The Native Calm window toolbar (mockup version 1): the sidebar toggle, Open, the mode
+//! switch (View, Compare, Checks, and Group and Rules greyed until steps 17 and 16), then
+//! at the right the search box of the file shown, Export and Settings (DECISIONS 026).
 
 use eframe::egui;
 
 use crate::app::{Action, RowrayApp};
 use crate::grid::Page;
+use crate::theme;
 use crate::ui::kit;
 
 /// The Open button.
@@ -14,6 +15,10 @@ pub const OPEN_BUTTON: &str = "Open";
 pub const VIEW_MODE: &str = "View";
 pub const COMPARE_MODE: &str = "Compare";
 pub const CHECKS_MODE: &str = "Checks";
+pub const GROUP_MODE: &str = "Group";
+pub const RULES_MODE: &str = "Rules";
+/// The Export button (the rows shown, or a comparison's report).
+pub const EXPORT_BUTTON: &str = "Export";
 
 /// What the window shows, as the mode switch names it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -24,17 +29,11 @@ enum Mode {
 }
 
 pub(super) fn draw(ui: &mut egui::Ui, app: &mut RowrayApp, actions: &mut Vec<Action>) {
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 8.0;
-        if kit::icon_toggle(
-            ui,
-            kit::Icon::Sidebar,
-            app.settings.sidebar_visible,
-            super::SIDEBAR,
-            true,
-        )
-        .on_hover_text("Show or hide the sidebar")
-        .clicked()
+    ui.horizontal_centered(|ui| {
+        ui.spacing_mut().item_spacing.x = 10.0;
+        if ghost(ui, kit::Icon::Sidebar, super::SIDEBAR)
+            .on_hover_text("Show or hide the sidebar")
+            .clicked()
         {
             actions.push(Action::ToggleSidebar);
         }
@@ -48,23 +47,67 @@ pub(super) fn draw(ui: &mut egui::Ui, app: &mut RowrayApp, actions: &mut Vec<Act
         {
             actions.push(Action::OpenDialog);
         }
-        ui.add_space(4.0);
         mode_switch(ui, app, actions);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.spacing_mut().item_spacing.x = 10.0;
             settings(ui, app, actions);
-            if kit::icon_toggle(
-                ui,
-                kit::Icon::Inspector,
-                app.settings.inspector_visible,
-                super::INSPECTOR,
-                true,
-            )
-            .on_hover_text("Show or hide the column inspector")
-            .clicked()
-            {
-                actions.push(Action::ToggleInspector);
+            export(ui, app);
+            let shown = crate::ui::body::with_file(app, |grid, view| {
+                crate::ui::grid::calm_search::show(ui, grid, view);
+            });
+            if shown.is_none() {
+                crate::ui::grid::calm_search::placeholder(ui);
             }
         });
+    });
+}
+
+/// A borderless icon button (the mockup's `.btn.ghost`).
+fn ghost(ui: &mut egui::Ui, icon: kit::Icon, label: &str) -> egui::Response {
+    let t = theme::tokens(ui);
+    let (rect, r) = ui.allocate_exact_size(
+        egui::vec2(kit::CONTROL_H + 6.0, kit::CONTROL_H),
+        egui::Sense::click(),
+    );
+    r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
+    if r.hovered() {
+        ui.painter().rect_filled(rect, theme::ROUNDING, t.hover);
+    }
+    kit::paint_icon(
+        ui.painter(),
+        icon,
+        egui::Rect::from_center_size(rect.center(), egui::vec2(15.0, 15.0)),
+        t.text,
+    );
+    r
+}
+
+/// Export: the rows shown of a file, or the report of a comparison.
+fn export(ui: &mut egui::Ui, app: &mut RowrayApp) {
+    let active = app.active;
+    let file = active.and_then(|id| app.files.iter_mut().find(|f| f.id == id));
+    if let Some(f) = file.filter(|f| f.state.source().is_some()) {
+        if kit::button(ui, Some(kit::Icon::Export), EXPORT_BUTTON, None, false)
+            .on_hover_text("Export the rows shown (filter and sort applied) to a new CSV file")
+            .clicked()
+        {
+            f.grid.out.dialog = Some(crate::grid::out::Tab::Export);
+        }
+        return;
+    }
+    let doc = active.and_then(|id| app.compares.iter_mut().find(|c| c.id == id));
+    let ready = doc
+        .as_ref()
+        .is_some_and(|d| d.done.is_some() && d.show_results);
+    ui.add_enabled_ui(ready, |ui| {
+        let r = kit::button(ui, Some(kit::Icon::Export), EXPORT_BUTTON, None, false)
+            .on_hover_text("Save an HTML report or a CSV of the differences")
+            .on_disabled_hover_text("Open a file or run a comparison first");
+        if r.clicked()
+            && let Some(d) = doc
+        {
+            d.report.open = true;
+        }
     });
 }
 
@@ -93,24 +136,43 @@ fn mode_switch(ui: &mut egui::Ui, app: &mut RowrayApp, actions: &mut Vec<Action>
             on: now == Some(Mode::View),
             tip: "The rows of the file: search, filter, sort, totals",
             count: None,
+            enabled: true,
         },
         kit::Segment {
             label: COMPARE_MODE,
             on: now == Some(Mode::Compare),
             tip: "Compare two files",
             count: None,
+            enabled: true,
         },
         kit::Segment {
             label: CHECKS_MODE,
             on: now == Some(Mode::Checks),
             tip: "Broken rows, odd values and a profile of every column",
             count: findings,
+            enabled: true,
+        },
+        kit::Segment {
+            label: GROUP_MODE,
+            on: false,
+            tip: "Group by with totals: coming in a later version",
+            count: None,
+            enabled: false,
+        },
+        kit::Segment {
+            label: RULES_MODE,
+            on: false,
+            tip: "Validation rules: coming in a later version",
+            count: None,
+            enabled: false,
         },
     ];
     let Some(k) = kit::segments(ui, &segments) else {
         return;
     };
-    let mode = [Mode::View, Mode::Compare, Mode::Checks][k];
+    let Some(&mode) = [Mode::View, Mode::Compare, Mode::Checks].get(k) else {
+        return;
+    };
     switch(app, mode, actions);
 }
 
@@ -155,20 +217,20 @@ fn switch(app: &mut RowrayApp, mode: Mode, actions: &mut Vec<Action>) {
 /// The Settings menu behind a gear.
 fn settings(ui: &mut egui::Ui, app: &RowrayApp, actions: &mut Vec<Action>) {
     let (rect, r) = ui.allocate_exact_size(
-        egui::vec2(kit::SMALL_H + 4.0, kit::SMALL_H + 4.0),
+        egui::vec2(kit::CONTROL_H + 6.0, kit::CONTROL_H),
         egui::Sense::click(),
     );
     r.widget_info(|| {
         egui::WidgetInfo::labeled(egui::Role::Button, true, crate::ui::SETTINGS_LABEL)
     });
-    let t = crate::theme::tokens(ui);
+    let t = theme::tokens(ui);
     if r.hovered() {
-        ui.painter().rect_filled(rect, 4.0, t.hover);
+        ui.painter().rect_filled(rect, theme::ROUNDING, t.hover);
     }
     kit::paint_icon(
         ui.painter(),
         kit::Icon::Gear,
-        egui::Rect::from_center_size(rect.center(), egui::vec2(14.0, 14.0)),
+        egui::Rect::from_center_size(rect.center(), egui::vec2(15.0, 15.0)),
         t.text,
     );
     let r = r.on_hover_text(super::super::tabs::SETTINGS_TIP);

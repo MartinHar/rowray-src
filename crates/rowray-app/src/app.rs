@@ -249,6 +249,9 @@ impl RowrayApp {
             if r.compare_with {
                 actions.push(Action::NewCompare(Some(file.path.clone()), None));
             }
+            if r.close_inspector && self.settings.inspector_visible {
+                actions.push(Action::ToggleInspector);
+            }
         }
     }
 

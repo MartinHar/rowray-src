@@ -6,7 +6,7 @@ use eframe::egui::{self, Align2, FontId, Rect, pos2, vec2};
 use rowray_core::view::RowView;
 use rowray_core::{ColumnKind, Record};
 
-use super::{Col, Geometry, PAD, ROW_HEIGHT, TOOLTIP_BYTES, View};
+use super::{Col, Geometry, PAD, TOOLTIP_BYTES, View};
 use crate::grid::cell::{EMPTY_MARK, detail_text, grid_text, mark_spaces};
 use crate::grid::search::{Mark, SearchState};
 use crate::grid::selection::Selection;
@@ -61,21 +61,25 @@ impl Paint<'_, '_> {
         );
         let scroll_clip = Rect::from_min_max(pos2(g.view_left, g.body.top()), g.body.max);
         let index = self.view.index;
+        let row_h = g.row_h;
         for (k, rec) in rows.iter().enumerate() {
             let row = first + k as u64;
             // The data row: for broken-row marks, the row number and long rows.
             let file_row = self
                 .row_view
                 .map_or(row, |v| v.row(row).unwrap_or(u64::MAX));
-            let top = g.body.top() + k as f32 * ROW_HEIGHT - offset;
+            let top = g.body.top() + k as f32 * row_h - offset;
             let row_rect =
-                Rect::from_min_size(pos2(g.body.left(), top), vec2(g.body.width(), ROW_HEIGHT));
+                Rect::from_min_size(pos2(g.body.left(), top), vec2(g.body.width(), row_h));
             let broken = broken_row(index, file_row);
             if broken.is_some() {
                 painter.rect_filled(row_rect, 0.0, t.warn_bg);
+            } else if self.view.calm && row % 2 == 1 {
+                // Native Calm: zebra stripes, as in the mockup.
+                painter.rect_filled(row_rect, 0.0, t.zebra);
             }
             painter.hline(row_rect.x_range(), row_rect.bottom() - 0.5, (1.0, t.gline));
-            let num_rect = Rect::from_min_size(row_rect.min, vec2(g.num_w, ROW_HEIGHT));
+            let num_rect = Rect::from_min_size(row_rect.min, vec2(g.num_w, row_h));
             if broken.is_none() {
                 painter.rect_filled(num_rect.shrink2(vec2(0.0, 0.5)), 0.0, t.head);
             }
@@ -87,7 +91,7 @@ impl Paint<'_, '_> {
             if broken.is_some() {
                 // A bar at the left edge marks a broken row (the fonts have no warning sign).
                 painter.rect_filled(
-                    Rect::from_min_size(num_rect.min, vec2(3.0, ROW_HEIGHT)),
+                    Rect::from_min_size(num_rect.min, vec2(3.0, row_h)),
                     0.0,
                     t.warn,
                 );
@@ -113,7 +117,7 @@ impl Paint<'_, '_> {
             let cut_row = row_is_cut(index, file_row);
             for c in cols {
                 let clip = if c.frozen { frozen_clip } else { scroll_clip };
-                let cell_rect = Rect::from_min_size(pos2(c.x, top), vec2(c.w, ROW_HEIGHT));
+                let cell_rect = Rect::from_min_size(pos2(c.x, top), vec2(c.w, row_h));
                 let cell_painter = painter.with_clip_rect(clip);
                 let text_painter =
                     painter.with_clip_rect(cell_rect.shrink2(vec2(PAD, 0.0)).intersect(clip));
@@ -217,7 +221,7 @@ impl Paint<'_, '_> {
                     cell_painter.rect_stroke(
                         cell_rect.shrink(0.5),
                         0.0,
-                        (1.5, t.accent),
+                        (if self.view.calm { 2.0 } else { 1.5 }, t.accent),
                         egui::StrokeKind::Inside,
                     );
                 }

@@ -13,7 +13,7 @@ use crate::ui::{format_bytes, kit};
 /// Recent files listed in the sidebar (the start screen lists them all).
 const RECENT_SHOWN: usize = 6;
 /// Height of a row.
-const ROW_H: f32 = 26.0;
+const ROW_H: f32 = 27.0;
 
 pub(super) fn draw(ui: &mut egui::Ui, app: &mut RowrayApp, actions: &mut Vec<Action>) {
     let t = theme::tokens(ui);
@@ -21,28 +21,34 @@ pub(super) fn draw(ui: &mut egui::Ui, app: &mut RowrayApp, actions: &mut Vec<Act
         .active_file()
         .filter(|f| f.state.source().is_some() && f.grid.columns().is_some())
         .map(|f| f.id);
-    let lists_h = if columns_of.is_some() {
-        ui.available_height() * 0.45
-    } else {
-        ui.available_height()
-    };
     egui::ScrollArea::vertical()
         .id_salt("calm-sidebar-lists")
-        .max_height(lists_h)
-        .auto_shrink([false, true])
-        .show(ui, |ui| lists(ui, &t, app, actions));
-    if let Some(id) = columns_of
-        && let Some(file) = app.files.iter_mut().find(|f| f.id == id)
-    {
-        ui.add_space(6.0);
-        ui.separator();
-        ui.add_space(4.0);
-        crate::ui::columns::draw(ui, &mut file.grid, id);
-    }
+        .auto_shrink([false, false])
+        .show(ui, |ui| {
+            lists(ui, &t, app, actions);
+            // The columns of the file shown: a section closed by default (DECISIONS 026).
+            if let Some(id) = columns_of
+                && let Some(file) = app.files.iter_mut().find(|f| f.id == id)
+            {
+                ui.add_space(14.0);
+                egui::CollapsingHeader::new(
+                    crate::fonts::bold(super::COLUMNS_SECTION)
+                        .size(11.5)
+                        .color(t.muted),
+                )
+                .id_salt(("calm-columns", id))
+                .default_open(false)
+                .show(ui, |ui| {
+                    ui.spacing_mut().item_spacing.y = 6.0;
+                    crate::ui::columns::draw(ui, &mut file.grid, id);
+                });
+            }
+        });
 }
 
 fn lists(ui: &mut egui::Ui, t: &Tokens, app: &RowrayApp, actions: &mut Vec<Action>) {
     ui.spacing_mut().item_spacing.y = 0.0;
+    ui.add_space(-12.0);
     section(ui, t, super::OPEN_SECTION);
     if app.files.is_empty() && app.compares.is_empty() {
         ui.label(egui::RichText::new("Nothing open").color(t.muted));
@@ -93,7 +99,6 @@ fn lists(ui: &mut egui::Ui, t: &Tokens, app: &RowrayApp, actions: &mut Vec<Actio
         .take(RECENT_SHOWN)
         .collect();
     if !recent.is_empty() {
-        ui.add_space(8.0);
         section(ui, t, super::RECENT_SECTION);
         for path in recent {
             let name = path
@@ -122,11 +127,10 @@ fn lists(ui: &mut egui::Ui, t: &Tokens, app: &RowrayApp, actions: &mut Vec<Actio
         }
     }
     if !app.settings.profiles.is_empty() {
-        ui.add_space(8.0);
         section(ui, t, super::SAVED_SECTION);
         for p in &app.settings.profiles {
             let item = Item {
-                icon: kit::Icon::Compare,
+                icon: kit::Icon::Star,
                 name: &p.name,
                 note: None,
                 tip: &format!(
@@ -181,13 +185,13 @@ impl Item<'_> {
             p.rect_filled(rect, 5.0, t.hover);
         }
         let mut x = rect.left() + 8.0;
-        let icon_rect = Rect::from_center_size(pos2(x + 7.0, rect.center().y), vec2(14.0, 14.0));
+        let icon_rect = Rect::from_center_size(pos2(x + 7.5, rect.center().y), vec2(15.0, 15.0));
         if self.busy {
             egui::Spinner::new().size(12.0).paint_at(ui, icon_rect);
         } else {
-            kit::paint_icon(ui.painter(), self.icon, icon_rect, t.muted);
+            kit::paint_icon(ui.painter(), self.icon, icon_rect, t.text);
         }
-        x += 14.0 + 7.0;
+        x += 15.0 + 7.0;
         let show_close = self.close && (r.hovered() || self.selected);
         let mut right = rect.right() - 8.0;
         if show_close {

@@ -30,16 +30,24 @@
 results. When Martin reports, record the result in the step section and the session log,
 then move the test out of this list. -->
 
-**Step 15b · Native Calm layout (2026-12-06)** — run from source (`cargo run --release -p rowray-app`)
-1. Settings → Layout → Native Calm. Expected: the tabs go; a toolbar with ◧, Open, View | Compare | Checks, ◨ and a gear; a sidebar at the left; blue accents. Open files stay open.
-2. With nothing selected (close all files): the start screen shows "Drop a CSV file here" with Open file… and Compare two files…, then Recent files and Saved comparisons.
-3. Open `fixtures-data/compare/small/a.csv`. Expected: it is listed under Open in the sidebar (size at the right, × on hover); its columns are listed under it; the inspector at the right says to click a column.
-4. Click the `amount` header. Expected: the inspector shows `amount`, its kind, "Column N of M", Sum / Count / Numeric / Average / Min / Max / Skipped (same numbers as the status bar); click the Sum: "Copied", and pasting gives the exact sum. Try Sort largest first, Filter by this column…, the number format switch, Hide this column.
-5. Checks: the Health page with the finding count on the switch. View: back to the rows.
-6. Compare: B is asked for in the Open dialog; choose `b.csv`, Compare. Expected: results start **Side by side** (A left, B right, rows aligned, changed cells tinted in both); switch to One table and back; Report… and Save as profile work.
-7. ◧ and ◨ hide and show the sidebar and the inspector; the choice and the layout are kept after a restart.
-8. Settings → Layout → Split Desk. Expected: everything as before (tabs, Home, columns panel); the compare results have the same Side by side | One table switch, starting on One table.
-9. Light and dark theme both readable in Native Calm.
+**Step 15b · Native Calm, matched to the mockup (2026-12-06, DECISIONS 026)**: run from source (`cargo run --release -p rowray-app`). Keep `docs/design/rowray-design-versions.html` (version 1) open beside it.
+1. Settings → Layout → Native Calm. Expected: one toolbar: ◧, Open, View | Compare | Checks | Group | Rules (blue filled = current; Group and Rules grey, tooltip "coming in a later version"), then at the right the search box with `⌘F`, Export and the gear. No second toolbar row.
+2. Close all files. Expected: a white dashed drop box across the page with "or Open file… / Compare two files…", then Recent files at the left and Saved comparisons at the right.
+3. Open `fixtures-data/compare/small/a.csv`. Expected:
+   - The sidebar lists it under Open (size at the right). Recent and Saved comparisons follow. A closed "Columns" section is at the bottom; open it to show or hide columns.
+   - The grid uses the normal font for numbers too, with zebra rows. The status bar is one line: "N rows · M columns", UTF-8, Comma, Header row ✓, and at the right "Select cells to see totals".
+4. Click the `amount` header. Expected:
+   - The inspector shows "amount [number] ×", "Column N of M" and "Selection: whole column", then the totals (click one: "Copied").
+   - The number format has two options, with "Detected from the first rows" under it.
+   - The small buttons work. × hides the inspector; Settings → Inspector brings it back.
+5. Search: ⌘F, type a value, Enter. Expected: "1 of N" in the box; ⌄/⌃ move. The ⌄ menu has Match case, Whole word, Regex, In: column, Results and recent searches. Then type `:5`, Enter. Expected: the cursor goes to row 5 (⌘G opens the box with `:`).
+6. Right-click a cell. Expected: Copy…, Cell details, Show spaces, Go to row…, Sort largest / smallest first, Filter by this column…. Each one works.
+7. Checks. Expected: "File check · a.csv · checked N rows in X s" and Check again. Problems is a table with a grey header row and lines between rows, with Show rows. Then the Column profile table.
+8. Compare with `b.csv`. Expected:
+   - A row of pills: All differences N (blue), ~ Changed, + Added, − Removed, = Same, All rows, Changed in…, and any warnings at the right (click: details).
+   - Under it: Side by side | One table, Previous, Next difference, then Change setup, Save as profile and Report… at the right.
+   - Status bar: "N differences … key …". Export in the toolbar opens the report.
+9. Dark theme: every screen readable. Settings → Layout → Split Desk: as before.
 
 **UX fixes after 1.0.0 (2026-12-06)** — run from source (`cargo run --release -p rowray-app`)
 1. Tab bar: the space above Home / the tabs / Settings is smaller than in 1.0.0 (tabs 28 pt, 4 pt above). Expected: no large empty band at the top; tabs still easy to click.
@@ -488,6 +496,11 @@ Martin (2026-12-06): "can we please have the 1st Native Calm option as well?" �
 **Known limitations:** no saved compare profiles and no report export yet (step 13). The key check and results read cell text from the files only for visible rows and the warning examples.
 
 ## Session log
+
+### 2026-12-06 · Native Calm matched to the mockup (step 15b)
+- Martin: Native Calm must be the same as the HTML mockup. I rendered the mockup's five screens and the app's five Native Calm screens side by side. Then I rebuilt the toolbar, sidebar, start screen, grid look, inspector, status bar, Checks and Compare results to match (DECISIONS 026; Martin chose: the toolbar exactly as the mockup, the columns list as a closed section, Group and Rules greyed, the system font in the grid).
+- Tests: `native_calm.rs` +2 (toolbar search and `:N`; Group and Rules greyed, Export). The inspector test closes the inspector with its × now. All gates pass (fmt, clippy, 313 tests, deny).
+- Next: Martin's hand test (list above).
 <!-- Newest first -->
 ### 2026-12-06 · Step 15b Native Calm (built)
 - Martin: "can we please have the 1st Native Calm option as well? how much will it increase our app?" → three sizes offered (look / look + inspector / full layout) with costs; Martin: "I want C".

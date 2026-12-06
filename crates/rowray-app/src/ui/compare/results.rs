@@ -27,7 +27,7 @@ pub const ONE_TABLE: &str = "One table";
 /// Smallest share of the proportion bar a non-empty group gets.
 const MIN_SHARE: f32 = 0.01;
 /// The Alt key's name on this system.
-const ALT: &str = if cfg!(target_os = "macos") {
+pub(super) const ALT: &str = if cfg!(target_os = "macos") {
     "Option"
 } else {
     "Alt"
@@ -148,12 +148,14 @@ fn headline(ui: &mut egui::Ui, t: &Tokens, done: &Done, side: &mut bool) -> (boo
                     on: *side,
                     tip: "A's values at the left, B's at the right, rows aligned",
                     count: None,
+            enabled: true,
                 },
                 kit::Segment {
                     label: ONE_TABLE,
                     on: !*side,
                     tip: "One table: a changed cell shows the old value struck through, then the new one",
                     count: None,
+            enabled: true,
                 },
             ];
             if let Some(k) = kit::segments(ui, &items) {
@@ -214,7 +216,7 @@ fn counts(ui: &mut egui::Ui, t: &Tokens, done: &mut Done) {
 }
 
 /// Short warnings for the counts line.
-fn warning_summary(c: &Comparison, done: &Done) -> Vec<String> {
+pub(super) fn warning_summary(c: &Comparison, done: &Done) -> Vec<String> {
     let mut w = Vec::new();
     let plural = |n: usize, one: &str, many: &str| {
         format!(
@@ -301,7 +303,7 @@ fn bar(ui: &mut egui::Ui, t: &Tokens, c: &Comparison) {
 
 /// The warnings in full: duplicate keys with their values and rows, empty keys, broken
 /// rows, columns in one file only.
-fn warning_details(ui: &mut egui::Ui, t: &Tokens, done: &Done) {
+pub(super) fn warning_details(ui: &mut egui::Ui, t: &Tokens, done: &Done) {
     let c = &done.comparison;
     let plan = &done.options.columns;
     let key_fields = |side_b: bool| -> Vec<usize> {
@@ -454,7 +456,7 @@ fn filters(ui: &mut egui::Ui, t: &Tokens, done: &mut Done) {
 }
 
 /// The "Changed in" menu: one check per compared column with its count of changed rows.
-fn changed_in(
+pub(super) fn changed_in(
     ui: &mut egui::Ui,
     t: &Tokens,
     done: &Done,

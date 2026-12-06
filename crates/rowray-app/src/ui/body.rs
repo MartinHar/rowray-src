@@ -52,15 +52,66 @@ pub(super) fn draw(ui: &mut egui::Ui, app: &mut RowrayApp, actions: &mut Vec<Act
         }
         FileState::Ready { .. } => {}
     }
+    if let Some(source) = file.state.source() {
+        warnings(ui, source);
+    }
+    with_parts(
+        file,
+        history,
+        show_spaces,
+        columns_panel,
+        &open_paths,
+        calm,
+        inspector,
+        |grid, view| grid::show(ui, grid, view),
+    );
+}
+
+/// The shown file's grid and its [`grid::View`] (once rows can be read), for the window
+/// toolbar of Native Calm (its search and Export belong to the file shown).
+pub(crate) fn with_file<R>(
+    app: &mut RowrayApp,
+    f: impl FnOnce(&mut crate::grid::GridState, &grid::View<'_>) -> R,
+) -> Option<R> {
+    let id = app.active?;
+    let show_spaces = app.settings.show_spaces;
+    let calm = app.settings.window_layout == crate::settings::LayoutChoice::NativeCalm;
+    let inspector = calm && app.settings.inspector_visible;
+    let columns_panel = app.settings.columns_visible;
+    let history = app.search_history.items();
+    let open_paths: Vec<std::path::PathBuf> = app.files.iter().map(|f| f.path.clone()).collect();
+    let file = app.files.iter_mut().find(|f| f.id == id)?;
+    with_parts(
+        file,
+        history,
+        show_spaces,
+        columns_panel,
+        &open_paths,
+        calm,
+        inspector,
+        f,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn with_parts<R>(
+    file: &mut OpenFile,
+    history: &[String],
+    show_spaces: bool,
+    columns_panel: bool,
+    open_paths: &[std::path::PathBuf],
+    calm: bool,
+    inspector: bool,
+    f: impl FnOnce(&mut crate::grid::GridState, &grid::View<'_>) -> R,
+) -> Option<R> {
     let OpenFile {
         state, grid, id, ..
     } = file;
     let (source, index, shared) = match &*state {
         FileState::Indexing { source, first } => (source, first, None),
         FileState::Ready { source, index, .. } => (source, &**index, Some((source, index))),
-        _ => return,
+        _ => return None,
     };
-    warnings(ui, source);
     let view = grid::View {
         source,
         index,
@@ -70,11 +121,11 @@ pub(super) fn draw(ui: &mut egui::Ui, app: &mut RowrayApp, actions: &mut Vec<Act
         history,
         show_spaces,
         columns_panel,
-        open_paths: &open_paths,
+        open_paths,
         calm,
         inspector,
     };
-    grid::show(ui, grid, &view);
+    Some(f(grid, &view))
 }
 
 /// Detection warnings (large file, guessed encoding…), one line each.

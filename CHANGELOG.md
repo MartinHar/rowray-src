@@ -12,6 +12,16 @@ All notable changes to Rowray. Versions follow [Semantic Versioning](https://sem
 - Compare results: **Side by side | One table**. Side by side shows A's values at the left and
   B's at the right, rows aligned and scrolled together. Native Calm starts side by side.
 
+### Changed
+- **Native Calm now matches its design** (DECISIONS 026):
+  - Window toolbar: View, Compare, Checks, then Group and Rules (greyed until they are built); the search box (type `:14` to go to row 14), Export and Settings. No second toolbar row.
+  - Grid: system font, zebra rows; the columns list is a closed section of the sidebar.
+  - Inspector: a × to close it; a two-option number format.
+  - New right-click menu on cells: Copy…, Cell details, Show spaces, Go to row…, sort and filter.
+  - Checks page: "File check", with tables. Compare results: a row of pills.
+  - Status bar on one line.
+  - The start screen and the segmented controls follow the mockup.
+
 ### Fixed
 - The tab bar is shorter: less empty space above Home, the tabs and Settings.
 - Hovering a tab, Settings or any label shows the normal arrow instead of the text cursor.

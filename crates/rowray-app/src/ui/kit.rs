@@ -34,10 +34,10 @@ pub enum Icon {
     Compare,
     /// A window with a panel at the left (the sidebar toggle).
     Sidebar,
-    /// A window with a panel at the right (the inspector toggle).
-    Inspector,
     /// A gear (Settings).
     Gear,
+    /// A five-pointed star (saved comparisons).
+    Star,
 }
 
 /// Paints `icon` centred in `rect`.
@@ -117,11 +117,20 @@ pub fn paint_icon(painter: &egui::Painter, icon: Icon, rect: Rect, color: Color3
                 painter.rect_stroke(page, 1.0, s, egui::StrokeKind::Middle);
             }
         }
-        Icon::Sidebar | Icon::Inspector => {
+        Icon::Sidebar => {
             let frame = Rect::from_min_max(p(-0.85, -0.7), p(0.85, 0.7));
             painter.rect_stroke(frame, 1.5, s, egui::StrokeKind::Middle);
-            let x = if icon == Icon::Sidebar { -0.3 } else { 0.3 };
-            painter.line_segment([p(x, -0.7), p(x, 0.7)], s);
+            painter.line_segment([p(-0.3, -0.7), p(-0.3, 0.7)], s);
+        }
+        Icon::Star => {
+            let pts: Vec<Pos2> = (0..10)
+                .map(|k| {
+                    let a = -std::f32::consts::FRAC_PI_2 + k as f32 * std::f32::consts::PI / 5.0;
+                    let rr = if k % 2 == 0 { 0.9 } else { 0.4 };
+                    p(a.cos() * rr, a.sin() * rr + 0.08)
+                })
+                .collect();
+            painter.add(egui::Shape::closed_line(pts, s));
         }
         Icon::Gear => {
             painter.circle_stroke(c, r * 0.32, s);
@@ -224,6 +233,52 @@ pub fn button(
             p.rect_filled(tr, 4.0, if selected { t.bg } else { t.hover });
             p.galley(tr.center() - g.size() / 2.0, g, t.muted);
         }
+    }
+    r
+}
+
+/// Small bordered button (the mockup's `.btn.sm`: 22 px high, 12 px text), an optional
+/// icon and the text. Its accessible name is `text`.
+pub fn small_button(ui: &mut egui::Ui, icon: Option<Icon>, text: &str) -> Response {
+    let t = theme::tokens(ui);
+    let galley = ui.painter().layout_no_wrap(
+        text.to_owned(),
+        egui::FontId::proportional(12.0),
+        Color32::PLACEHOLDER,
+    );
+    let mut w = 7.0 + galley.size().x + 7.0;
+    if icon.is_some() {
+        w += 13.0 + 6.0;
+    }
+    let (rect, r) = ui.allocate_exact_size(vec2(w, SMALL_H), Sense::click());
+    let enabled = ui.is_enabled();
+    r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, text));
+    if ui.is_rect_visible(rect) {
+        let fill = if r.hovered() && enabled {
+            t.hover
+        } else {
+            t.bg
+        };
+        let p = ui.painter();
+        p.rect(
+            rect,
+            theme::ROUNDING,
+            fill,
+            Stroke::new(1.0, t.line),
+            egui::StrokeKind::Inside,
+        );
+        let ink = if enabled { t.text } else { t.muted };
+        let mut x = rect.left() + 7.0;
+        if let Some(i) = icon {
+            let ir = Rect::from_center_size(pos2(x + 6.5, rect.center().y), vec2(13.0, 13.0));
+            paint_icon(p, i, ir, ink);
+            x += 13.0 + 6.0;
+        }
+        p.galley(
+            pos2(x, rect.center().y - galley.size().y / 2.0),
+            galley,
+            ink,
+        );
     }
     r
 }

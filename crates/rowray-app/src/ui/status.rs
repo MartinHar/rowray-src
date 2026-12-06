@@ -27,11 +27,16 @@ pub const HEADER_LABEL: &str = "Header row";
 
 pub(super) fn draw(ui: &mut egui::Ui, app: &mut RowrayApp, actions: &mut Vec<Action>) {
     let n_files = app.files.len();
+    let calm = app.settings.window_layout == crate::settings::LayoutChoice::NativeCalm;
     let file = app
         .active
         .and_then(|id| app.files.iter_mut().find(|f| f.id == id));
     let Some(file) = file else {
         if let Some(doc) = app.active_compare() {
+            if calm && let Some(done) = doc.done.as_ref().filter(|_| doc.show_results) {
+                calm_compare(ui, done);
+                return;
+            }
             ui.horizontal(|ui| ui.weak(compare_text(doc)));
             return;
         }
@@ -60,6 +65,21 @@ pub(super) fn draw(ui: &mut egui::Ui, app: &mut RowrayApp, actions: &mut Vec<Act
                 ui.label(format!("Rows: counting… {pct:.0} %"));
                 ui.label(file.grid.position_text(first, true));
             }
+            FileState::Ready { index, .. } if calm => {
+                // Native Calm (mockup): `5 111 750 rows · 11 columns`.
+                let mut job = pair(&format_count(index.row_count()), " rows", &t, true);
+                let mut more = format!(" · {} columns", format_count(index.expected_fields()));
+                let broken = index.broken().len() as u64;
+                if broken > 0 {
+                    more.push_str(&format!(" · {} broken", format_count(broken)));
+                }
+                job.append(
+                    &more,
+                    0.0,
+                    egui::TextFormat::simple(egui::FontId::proportional(12.0), t.muted),
+                );
+                ui.label(job);
+            }
             FileState::Ready { index, .. } => {
                 ui.label(pair(&format_count(index.row_count()), " rows", &t, true));
                 ui.label(file.grid.position_text(index, false));
@@ -81,7 +101,7 @@ pub(super) fn draw(ui: &mut egui::Ui, app: &mut RowrayApp, actions: &mut Vec<Act
             }
         }
         if file.state.source().is_some() {
-            overrides(ui, file, actions);
+            overrides(ui, file, calm, actions);
         }
         // The totals keep to the right edge, with a gap before the chips.
         if ui.available_width() >= need + TOTALS_GAP {
@@ -119,7 +139,7 @@ fn totals(ui: &mut egui::Ui, file: &mut OpenFile, width_id: egui::Id, before: f3
 
 /// Encoding, delimiter and header row: the detected (or chosen) value is shown; "Auto"
 /// goes back to detection. A change opens the file again.
-fn overrides(ui: &mut egui::Ui, file: &OpenFile, actions: &mut Vec<Action>) {
+fn overrides(ui: &mut egui::Ui, file: &OpenFile, calm: bool, actions: &mut Vec<Action>) {
     let source = file.state.source();
     let opts = &file.options;
     let id = file.id;
@@ -210,13 +230,20 @@ fn overrides(ui: &mut egui::Ui, file: &OpenFile, actions: &mut Vec<Action>) {
     };
     // The check mark only where the font has it.
     let tick = ui.fonts_mut(|f| f.has_glyph(&egui::FontId::proportional(13.0), '✓'));
-    let on_text = if tick { "Header ✓" } else { "Header row" };
+    let on_text = match (tick, calm) {
+        (true, true) => "Header row ✓",
+        (true, false) => "Header ✓",
+        (false, _) => "Header row",
+    };
     let r = kit::chip(ui, if header { on_text } else { "No header" }.into());
     r.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, header, HEADER_LABEL));
     if r.on_hover_text(tip).clicked() {
         set(actions, &|o| o.has_header = Some(!header));
     }
-    if let Some(le) = source.and_then(|s| s.dialect().line_ending) {
+    if let Some(le) = source
+        .and_then(|s| s.dialect().line_ending)
+        .filter(|_| !calm)
+    {
         ui.weak(le.name());
     }
 }
@@ -256,6 +283,24 @@ pub(super) fn pair(
         job.append(strong, 0.0, bold);
     }
     job
+}
+
+/// Native Calm, a comparison's results: `131 differences` at the left; the key and
+/// tolerance at the right (mockup).
+fn calm_compare(ui: &mut egui::Ui, done: &crate::compare::Done) {
+    let c = &done.comparison.counts;
+    let diffs = c.changed + c.added + c.removed;
+    let word = if diffs == 1 {
+        "difference"
+    } else {
+        "differences"
+    };
+    ui.horizontal(|ui| {
+        ui.label(RichText::new(format!("{} {word}", format_count(diffs))).size(12.0));
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.label(RichText::new(done.setup.summary()).size(12.0));
+        });
+    });
 }
 
 /// The status line of a comparison tab: each file with its rows, once open.

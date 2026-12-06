@@ -37,6 +37,11 @@ pub(super) fn show(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
             let mut inline = true;
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 8.0;
+                if view.calm && super::search::has_status(&grid.search) {
+                    // Native Calm: what the toolbar's search is doing.
+                    kit::icon(ui, kit::Icon::Search, t.muted);
+                    super::search::status(ui, &mut grid.search, &t, view.counting);
+                }
                 let filtering = filter::chips(ui, grid, view);
                 filter::strip_part(ui, grid, view, filtering);
                 facts(ui, grid, view, &t);
@@ -75,7 +80,8 @@ fn right(ui: &mut egui::Ui, grid: &mut GridState, width_id: egui::Id) {
 /// shown.
 fn needed(grid: &GridState, view: &View<'_>) -> bool {
     let v = &grid.view;
-    v.bar_open
+    (view.calm && super::search::has_status(&grid.search))
+        || v.bar_open
         || !v.applied().is_empty()
         || v.current().is_some()
         || v.is_active()

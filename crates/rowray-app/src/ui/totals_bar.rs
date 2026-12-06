@@ -65,9 +65,21 @@ pub(super) fn draw(ui: &mut egui::Ui, grid: &mut GridState) {
     }
 }
 
+/// Native Calm's status bar with fewer than two cells selected.
+pub const SELECT_TO_ADD: &str = "Select cells to see totals";
+
 fn items(ui: &egui::Ui, status: TotalsStatus) -> Vec<Item> {
     let t = theme::tokens(ui);
     match status {
+        // Native Calm says what to do (mockup); Split Desk stays quiet.
+        TotalsStatus::None
+            if theme::layout(ui.ctx()) == crate::settings::LayoutChoice::NativeCalm =>
+        {
+            vec![Item::Text(
+                RichText::new(SELECT_TO_ADD).size(12.0).color(t.muted),
+                None,
+            )]
+        }
         TotalsStatus::None => Vec::new(),
         TotalsStatus::Waiting => vec![Item::Text(
             RichText::new("Totals once the rows are counted…").color(t.muted),

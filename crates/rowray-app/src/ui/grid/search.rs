@@ -44,10 +44,10 @@ pub const CLEAR_SEARCH: &str = "Clear search";
 
 /// What the search bar carries from before its controls are drawn to after.
 pub(super) struct Bar {
-    columns: std::sync::Arc<Columns>,
+    pub(super) columns: std::sync::Arc<Columns>,
     before: (SearchMode, bool, bool, Option<usize>),
-    search_now: bool,
-    step: Option<bool>,
+    pub(super) search_now: bool,
+    pub(super) step: Option<bool>,
 }
 
 /// Search keys (Cmd/Ctrl+F, F3), polling and the automatic first jump; `None` before the
@@ -266,7 +266,12 @@ pub(super) fn finish(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>, b
 }
 
 /// The count, progress and Stop, the last error or note.
-fn status(ui: &mut egui::Ui, s: &mut crate::grid::SearchState, t: &theme::Tokens, counting: bool) {
+pub(super) fn status(
+    ui: &mut egui::Ui,
+    s: &mut crate::grid::SearchState,
+    t: &theme::Tokens,
+    counting: bool,
+) {
     if let Some(e) = &s.error {
         ui.label(egui::RichText::new(e).color(t.error));
         return;
@@ -318,6 +323,47 @@ fn status(ui: &mut egui::Ui, s: &mut crate::grid::SearchState, t: &theme::Tokens
     if let Some(note) = &s.note {
         ui.weak(note);
     }
+}
+
+/// Whether [`status`] has something to show.
+pub(super) fn has_status(s: &crate::grid::SearchState) -> bool {
+    s.error.is_some()
+        || s.pending
+        || s.note.is_some()
+        || (!s.is_current() && !s.text.is_empty() && !s.text.starts_with(':'))
+        || s.results()
+            .is_some_and(|r| r.is_capped() || !matches!(r.phase, Phase::Done))
+}
+
+/// The column to search, as a submenu (Native Calm's search options).
+pub(super) fn column_menu(ui: &mut egui::Ui, columns: &Columns, s: &mut crate::grid::SearchState) {
+    let name = |id: usize| match columns.name(id) {
+        "" => format!("Column {}", id + 1),
+        n => crate::grid::cell::grid_text(n.as_bytes(), 40).text,
+    };
+    let selected = s.column.map_or_else(|| ALL_COLUMNS.to_owned(), name);
+    ui.menu_button(format!("In: {selected}"), |ui| {
+        egui::ScrollArea::vertical()
+            .max_height(360.0)
+            .show(ui, |ui| {
+                if ui
+                    .selectable_label(s.column.is_none(), ALL_COLUMNS)
+                    .clicked()
+                {
+                    s.column = None;
+                    ui.close();
+                }
+                for id in 0..columns.len() {
+                    if ui
+                        .selectable_label(s.column == Some(id), name(id))
+                        .clicked()
+                    {
+                        s.column = Some(id);
+                        ui.close();
+                    }
+                }
+            });
+    });
 }
 
 /// "3 of 1 234 matching cells", "1 234 matching cells so far", "No matches".

@@ -198,3 +198,25 @@ Rust + egui; no index cache (re-indexing 1 GB should be fast enough); number rul
 - **Compare results: Side by side | One table**, in both layouts. Side by side shows A's columns at the left and B's at the right, rows aligned, scrolled together; changed cells tinted in both halves, the other half of an added or removed row left empty. Native Calm starts on Side by side, Split Desk on One table; the choice is kept per comparison.
 - **Palette** of the mockup: macOS greys (`#f5f5f7` panels), system blue accent (`#006ae0`; dark `#0a84ff` family), pale-blue selection; dark variant in the same family. The theme tests check the contrast of both palettes, light and dark.
 - **Not taken from the mockup**: its own title bar (the OS draws it), search in the window toolbar (it stays in the file toolbar, where it belongs to the file shown), 24 px rows (the grid keeps one row height for both layouts).
+
+## 026 · 2026-12-06 · Step 15b · Native Calm made to match the mockup
+**Context:** Martin: "I want Native Calm to be exact same as we had in html file! it's not the same!" The first build (025) took the mockup's colours and frame but kept Split Desk's file toolbar, columns panel, Health page and compare headline. Each screen was rendered side by side with the mockup (`docs/design/rowray-design-versions.html`, version 1) and changed to match.
+
+**Decisions (Martin, product, 2026-12-06):**
+- **Toolbar exactly as the mockup**: ◧, Open, View | Compare | Checks | Group | Rules, then the search box (300 pt, `⌘F` key cap, `1 of 52` with previous / next), Export and the gear. No second toolbar row. **This replaces 025's "search stays in the file toolbar".**
+  - Go to row is typed in the search box: `:14` (⌘G opens the box with `:`).
+  - Match case, Whole word, Regex, the column, the results list and recent searches are in the box's options menu (⌄).
+  - What a search is doing (progress, Stop, errors, notes) shows in the strip under the toolbar.
+  - Filter and Sort: the inspector, the header's right-click menu and a new right-click menu on the cells (also Copy…, Cell details, Show spaces, Go to row…, each with its shortcut).
+- **Columns list**: kept, as a closed "Columns" section at the bottom of the sidebar.
+- **Group and Rules** show in the mode switch, greyed, with a "coming in a later version" tooltip, until steps 17 and 16.
+- **Grid in Native Calm**: system font for every cell (tabular digits), 24 pt rows, zebra stripes, a 2 pt cursor ring. Split Desk keeps monospace numbers and 25 pt rows. **Replaces 025's "one row height for both layouts".**
+
+**Decisions (Claude, technical; Martin can change):**
+- **Inspector**: name, a one-word kind tag (`number`), ×; "Selection: whole column"; the number format switch has the mockup's two options. Until one is chosen the format is detected, and a note says so; clicking the chosen option again goes back to detection. The buttons are small. Sort smallest first and Hide this column stay (they are not in the mockup).
+- **Checks**: "File check · name · checked N rows in X s", then Problems and Column profile as tables with a grey header row and lines between rows. The summary sentence is the tooltip of that line.
+- **Compare results**: pills: All differences, each status with its count, All rows (kept, not in the mockup) and Changed in…. The warnings are at the right; click them for details. A second row has Side by side | One table, Previous, Next difference and, at the right, Change setup, Save as profile and Report…. There is no headline or proportion bar: the counts are on the pills and in the status bar.
+- **Status bar**: one line, `N rows · M columns` (broken rows added when there are any), encoding, delimiter, `Header row ✓`, and at the right the totals or "Select cells to see totals". For a comparison: `N differences` … `key …`.
+- **Start screen**: a white dashed drop box across the page, "or Open file… Compare two files…", then Recent files at the left and Opening now (else Saved comparisons) at the right.
+- **Segmented control** (both layouts): the mockup's bordered box with the chosen segment filled with the accent.
+- **Still different from the mockup**: the OS draws the title bar; the side-by-side table keeps Row A / Row B and the A / B badges, not "A · id" headings; Group and Rules can't be used yet; Export on a comparison opens its report.
