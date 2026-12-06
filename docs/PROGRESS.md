@@ -8,11 +8,11 @@
 ## Current status
 | Field | Value |
 |---|---|
-| **Current step** | 15 — Hardening & release v1.0.0 |
-| **Status** | 🧪 v1.0.0 published; waiting for Martin's download test |
-| **Current sub-task** | Martin installs v1.0.0 from the public repo on a Mac and a Windows machine |
-| **Next action** | Martin's download test (Manual tests for Martin), then step 15 ✅ and V1 done |
-| **Last updated** | 2026-12-05 |
+| **Current step** | V1 done · UX polish after 1.0.0 |
+| **Status** | 🧪 UX fixes built; waiting for Martin's hand test |
+| **Current sub-task** | UX audit fixes (tab bar height, text cursor, Home alignment, compare dropdown icon) |
+| **Next action** | Martin checks the UX fixes (Manual tests for Martin); then I-003 (compare column widths) or step 16 |
+| **Last updated** | 2026-12-06 |
 | **Latest version** | v1.0.0 (2026-12-05) · https://github.com/MartinHar/rowray/releases/tag/v1.0.0 |
 | **CI on `main`** | ✅ green 2026-12-03 (run 47149808346); manual-only from now on (DECISIONS 005) |
 
@@ -30,11 +30,12 @@
 results. When Martin reports, record the result in the step section and the session log,
 then move the test out of this list. -->
 
-**Step 15 · Download and install v1.0.0**
-1. Mac: open https://github.com/MartinHar/rowray/releases/latest, download `Rowray-1.0.0-macos-universal.dmg`, open it, drag Rowray to Applications. Launch it; macOS blocks it once → System Settings → Privacy & Security → Open Anyway. Expected: Rowray opens; Settings → About Rowray says 1.0.0; right-click a `.csv` in Finder → Open With lists Rowray; a CSV opens.
-2. Windows 10/11: download `Rowray-1.0.0-windows-x64.zip`, extract, run `Rowray.exe`; SmartScreen → More info → Run anyway. Expected: Rowray opens (icon on the window and the taskbar), About says 1.0.0, a CSV opens by drag and drop.
-3. Optional: `shasum -a 256 <file>` / `Get-FileHash <file>` matches `SHA256SUMS.txt`.
-4. The public page shows the README with the screenshot and no source code.
+**UX fixes after 1.0.0 (2026-12-06)** — run from source (`cargo run --release -p rowray-app`)
+1. Tab bar: the space above Home / the tabs / Settings is smaller than in 1.0.0 (tabs 28 pt, 4 pt above). Expected: no large empty band at the top; tabs still easy to click.
+2. Hover Home, a file tab, a comparison tab, Settings, column names in the Columns panel, headings and labels on Home and Health. Expected: the normal arrow, never the text cursor (I-beam).
+3. Open a file that can't be read (e.g. rename a `.png` to `.csv`). Expected: the red message and the path can still be selected and copied (text cursor there is correct).
+4. Home with one saved comparison and some recent files. Expected: "Saved comparisons" and "Recent files" start on the same line; each list is as wide as the box above it. Hover a box: hand cursor.
+5. Compare two files → setup, Columns table. Expected: the B column dropdowns show the small chevron (⌄) like every other dropdown, not a filled ▼.
 
 ## Phase overview
 | # | Step | Phase | Status | Started | Finished | Commit / Martin tested |
@@ -54,13 +55,13 @@ then move the test out of this list. -->
 | 12 | Compare view | V1 | ✅ | 2026-12-05 | 2026-12-05 | `40cd764` / Martin ✓ 2026-12-05 |
 | 13 | Compare reports & profiles | V1 | ✅ | 2026-12-05 | 2026-12-05 | `7bf7f78` / Martin ✓ 2026-12-05 |
 | 14 | QA checks & column profile | V1 | ✅ | 2026-12-05 | 2026-12-05 | `f576a4f` / Martin ✓ 2026-12-05 |
-| 15 | Hardening & release v1.0.0 | V1 | 🧪 | 2026-12-05 | | |
+| 15 | Hardening & release v1.0.0 | V1 | ✅ | 2026-12-05 | 2026-12-06 | `9b7e97f` / Martin ✓ 2026-12-06 |
 | 16 | Validation rules | V2 | ⬜ | | | |
 | 17 | Group by with totals | V2 | ⬜ | | | |
 | 18 | Masking in reports | V2 | ⬜ | | | |
 | 19 | Command line (optional) | Last | ⬜ | | | |
 
-**V1:** 15 / 16 · **V2:** 0 / 3 · **Optional:** 0 / 1
+**V1:** 16 / 16 · **V2:** 0 / 3 · **Optional:** 0 / 1
 
 ## Performance targets tracker
 | Action | Target | Measured | Date | Machine |
@@ -361,7 +362,7 @@ then move the test out of this list. -->
 **Known limitations:** core only; the compare screen is step 12, reports and saved profiles step 13. Case folding is lower-casing (no full Unicode case folding, e.g. `ß` ≠ `SS`).
 
 ### Step 15 — Hardening & release v1.0.0
-**Status:** 🧪 · **Started:** 2026-12-05
+**Status:** ✅ · **Started:** 2026-12-05 · **Finished:** 2026-12-06
 **Plan** (Braceray's crash handler, icon tool, About dialog, release workflow and public-repo scripts, adapted)
 - [x] Crash handling: panic hook writes a local crash log (version, OS, thread, location, message, backtrace) and a second process shows "Rowray hit a bug" with the log's path; "Open issue on GitHub" only on the user's click. Text in quotes or backticks in the message is removed (a Rust panic can quote a string, e.g. a slice error), so no cell value reaches the log
 - [x] Icon: SVG (rows on a dark tile with a scan beam), `tools/icon` renders PNG / `.ico` / `.icns` (outputs committed); window and Dock icon; Windows `.exe` icon and version info (`build.rs`, `winresource`)
@@ -375,14 +376,14 @@ then move the test out of this list. -->
 - [x] Version 1.0.0, CHANGELOG (user-facing 1.0.0 section = release notes; the development log kept below as 0.1.0, never released)
 - [x] **Ask Martin** before creating the public repo `MartinHar/rowray`, pushing, tagging (release candidate) or publishing
 **Acceptance criteria** (copied from the step file)
-- [ ] Release checklist in testing-strategy.md completed.
+- [x] Release checklist in testing-strategy.md completed. (last item closed by Martin's test 2026-12-06)
 - [x] The public repo has downloads and docs only, no code. (https://github.com/MartinHar/rowray, release v1.0.0 = latest)
 **Martin tests by hand**
-- [ ] Download from the public repo and install on a Mac and a Windows machine.
+- [x] Download from the public repo and install on a Mac and a Windows machine. (Martin ✓ 2026-12-06: "we can close 15 step")
 **Release checklist** (testing-strategy.md)
 - [x] Quality gates pass; fuzz targets run 10 minutes each with no crashes (load 80 313 runs, index 1 551 276, number 2 439 380, check 80 178, compare 6 129: slow because each run writes two files; no crash, no artifact)
 - [x] Performance targets measured and written to `docs/PERF.md` (all in the tracker; Windows zip size waits for the release run)
-- [ ] Downloads launch on a clean Mac (Apple Silicon) and Windows machine (local dmg: universal, ad-hoc signed, launches; clean machines are Martin's test)
+- [x] Downloads launch on a clean Mac (Apple Silicon) and Windows machine (Martin ✓ 2026-12-06) (local dmg: universal, ad-hoc signed, launches; clean machines are Martin's test)
 - [x] No network calls; no cell values in logs (no HTTP code or crate; no log subscriber; the crash log removes quoted text; the issue page opens only on click)
 - [x] LICENSE and THIRD_PARTY_LICENSES.md included in every download (release workflow; local dmg checked)
 - [x] Source code is not in the public repo (public repo holds only .github issue templates, images, LICENSE, README.md, SECURITY.md, THIRD_PARTY_LICENSES.md; checked 2026-12-05)
@@ -452,6 +453,12 @@ then move the test out of this list. -->
 
 ## Session log
 <!-- Newest first -->
+### 2026-12-06 · Step 15 done; UX audit
+- Martin: "we can close 15 step" → step 15 ✅, V1 16 / 16. He asked for a UX and bug pass, naming two problems: too much space at the top of the tab bar, and a text cursor when hovering Home / Settings.
+- Audit: the README screen renders (offscreen, generated data) plus new Home renders, light and dark; code read of the tab bar, Home, kit, compare setup.
+- Fixed: (1) tab bar 8 → 4 pt above, tabs 32 → 28 pt; (2) labels not selectable app-wide (`selectable_labels = false`), so tabs, Settings and every label show the arrow; the file error message and path stay selectable; regression test `hovering_tabs_and_labels_shows_the_arrow` (fails with the old setting); (3) Home: "Recent files" sat 6 pt lower than "Saved comparisons" (one heading row for both), and the two lists now line up with the two boxes; hand cursor on the boxes and their links; (4) compare setup: the B column dropdowns used egui's filled ▼, now the app's chevron.
+- Noted, not changed (taste, ask first): the two Home boxes use dashed vs dotted borders on purpose (second = optional); on Health the grid-only buttons (Search, Filter, Sort, Go to row, Cell details) stay in the toolbar.
+- Gates ✅ (fmt, clippy, test, deny). Next: Martin's hand test of the fixes (Manual tests).
 ### 2026-12-05 · Public README with screenshots and comparison
 - Martin: "add a better readme.md on release repo with screenshots and comparation with other similar tools".
 - Screenshots rendered offscreen from the real app on generated data (`tests/readme_screens.rs`, ignored test; egui_kittest `wgpu` + `snapshot`, `image` dev-only; licenses ok): grid with totals (light, dark), search results, compare setup, Health. No desktop capture.
