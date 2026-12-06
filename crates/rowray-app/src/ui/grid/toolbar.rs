@@ -10,7 +10,8 @@ use super::{View, export, filter, health, search, strip};
 use crate::grid::out::Tab;
 use crate::grid::{GridState, Page};
 use crate::theme;
-use crate::ui::kit;
+use crate::ui::choice::{self, Mark};
+use crate::ui::{icon_only, kit};
 
 /// The Data view of the switch.
 pub const DATA_VIEW: &str = "Data";
@@ -35,28 +36,51 @@ pub(super) fn show(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
         return;
     };
     let t = theme::tokens(ui);
-    let width_id = egui::Id::unique(("toolbar-right", view.file_id));
-    let need = kit::stored_width(ui, width_id, 420.0);
     let r = egui::Frame::new()
         .inner_margin(egui::Margin::symmetric(14, 9))
         .show(ui, |ui| {
-            let mut inline = true;
+            // One line: the fullest arrangement whose width (measured when it was last
+            // drawn) fits the bar. Only a window too narrow even for icons gets a second line.
+            let room = ui.available_width();
+            let need = |f: Fit| kit::stored_width(ui, f.id(view.file_id), f.guess());
+            let fit = Fit::ALL
+                .into_iter()
+                .find(|&f| room >= need(f))
+                .unwrap_or(Fit::Tight);
+            let wrap = room < need(Fit::Tight);
+            let mut left = 0.0;
+            let mut right_w = 0.0;
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 8.0;
+                let start = ui.cursor().left();
                 if !view.calm {
                     page_switch(ui, &t, grid);
                     ui.add_space(2.0);
                 }
-                search::controls(ui, grid, view, &mut bar);
+                search::controls(ui, grid, view, &mut bar, fit != Fit::Full);
                 ui.add_space(2.0);
-                left_buttons(ui, grid);
-                inline = ui.available_width() >= need;
-                if inline {
-                    right(ui, grid, view, width_id);
+                left_buttons(ui, grid, fit >= Fit::Narrow);
+                left = ui.cursor().left() - start;
+                if !wrap {
+                    right_w = right(ui, grid, view, fit);
                 }
             });
-            if !inline {
-                ui.horizontal(|ui| right(ui, grid, view, width_id));
+            if wrap {
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 8.0;
+                    right_w = right(ui, grid, view, fit);
+                });
+            }
+            // The Go to row field is wider than its button: measure without it.
+            if grid.goto.is_none() {
+                let used = left + right_w + 24.0;
+                let id = fit.id(view.file_id);
+                ui.data_mut(|d| d.insert_temp(id, used));
+                // Draw again at once only when this arrangement doesn't fit (a smaller
+                // change waits for the next frame, so typing doesn't cost extra frames).
+                if used > room + 1.0 && fit != Fit::Tight {
+                    ui.ctx().request_repaint();
+                }
             }
         });
     let rect = r.response.rect;
@@ -151,31 +175,40 @@ fn page_switch(ui: &mut egui::Ui, t: &theme::Tokens, grid: &mut GridState) {
 }
 
 /// Filter and Sort, each with how many conditions or keys are in force.
-fn left_buttons(ui: &mut egui::Ui, grid: &mut GridState) {
+/// `narrow`: icons only (the names are in the tooltips).
+fn left_buttons(ui: &mut egui::Ui, grid: &mut GridState, narrow: bool) {
     let applied = grid.view.applied();
     let conditions = applied.conditions.len() + usize::from(applied.only.is_some());
-    if kit::button(
+    let button = |ui: &mut egui::Ui, icon, label: &str, count, on, tip: &str| {
+        if narrow {
+            icon_only::button(ui, icon, label, Some(count), on)
+                .on_hover_text(format!("{label}\n{tip}"))
+        } else {
+            kit::button(ui, Some(icon), label, Some(count), on).on_hover_text(tip)
+        }
+    };
+    if button(
         ui,
-        Some(kit::Icon::Filter),
+        kit::Icon::Filter,
         filter::FILTER_LABEL,
-        Some(conditions),
+        conditions,
         grid.view.bar_open,
+        "Show only rows that pass conditions",
     )
-    .on_hover_text("Show only rows that pass conditions")
     .clicked()
     {
         grid.view.bar_open = !grid.view.bar_open;
     }
     let keys = filter::sort_words(grid);
     let mut asked = Asked::default();
-    let b = kit::button(
+    let b = button(
         ui,
-        Some(kit::Icon::Sort),
+        kit::Icon::Sort,
         SORT_LABEL,
-        Some(keys.len()),
+        keys.len(),
         false,
-    )
-    .on_hover_text("The columns the rows are sorted by");
+        "The columns the rows are sorted by",
+    );
     sort_menu(&b, &keys, &mut asked);
     if let Some(c) = asked.unsort {
         grid.view.unsort(c);
@@ -185,58 +218,224 @@ fn left_buttons(ui: &mut egui::Ui, grid: &mut GridState) {
     }
 }
 
-/// Go to row, Show spaces and Cell details, right-aligned. Remembers how wide they were, so the
-/// toolbar can put them on a line of their own when the window is narrow.
-fn right(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>, width_id: egui::Id) {
+/// How much of the right group shows as buttons; the rest is in the More menu.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Fit {
+    /// Every button.
+    Full,
+    /// Go to row, Show spaces and Cell details are in More; a shorter search field.
+    Compact,
+    /// Filter and Sort are icons too.
+    Narrow,
+    /// Copy and Export are in More too; Compare with… is an icon.
+    Tight,
+}
+
+impl Fit {
+    const ALL: [Fit; 4] = [Fit::Full, Fit::Compact, Fit::Narrow, Fit::Tight];
+
+    fn id(self, file: u64) -> egui::Id {
+        egui::Id::unique(("toolbar-right", file, self as u8))
+    }
+
+    /// Width of the whole bar before it was measured once.
+    fn guess(self) -> f32 {
+        match self {
+            Fit::Full => 1250.0,
+            Fit::Compact => 1000.0,
+            Fit::Narrow => 880.0,
+            Fit::Tight => 600.0,
+        }
+    }
+}
+
+/// Label of the menu that holds the buttons there's no room for.
+pub const MORE_LABEL: &str = "More";
+
+/// The right group, right-aligned: Compare with…, Export, Copy, Cell details, Show spaces,
+/// Go to row, or as many as `fit` allows with a More menu for the rest. Returns its width.
+fn right(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>, fit: Fit) -> f32 {
     let r = ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
         let start = ui.cursor().right();
-        let copy_keys = ui.ctx().format_shortcut(&egui::KeyboardShortcut::new(
-            egui::Modifiers::COMMAND,
-            egui::Key::C,
-        ));
-        if !view.calm
-            && kit::primary(ui, Some(kit::Icon::Compare), COMPARE_WITH)
-                .on_hover_text("Compare this file with another one")
-                .clicked()
-        {
-            grid.requests.compare_with = true;
+        let tip = "Compare this file with another one";
+        if !view.calm {
+            let b = if fit == Fit::Tight {
+                icon_only::primary(ui, kit::Icon::Compare, COMPARE_WITH)
+                    .on_hover_text(format!("{COMPARE_WITH}\n{tip}"))
+            } else {
+                kit::primary(ui, Some(kit::Icon::Compare), COMPARE_WITH).on_hover_text(tip)
+            };
+            if b.clicked() {
+                grid.requests.compare_with = true;
+            }
         }
-        if kit::button(ui, Some(kit::Icon::Export), export::EXPORT_BUTTON, None, false)
-            .on_hover_text("Export the rows shown (filter and sort applied) to a new CSV file")
-            .clicked()
-        {
-            grid.out.dialog = Some(Tab::Export);
+        if fit != Fit::Tight {
+            export_copy(ui, grid);
         }
-        if kit::button(ui, Some(kit::Icon::Copy), export::COPY_BUTTON, None, false)
-            .on_hover_text(format!(
-                "Copy the selection as TSV, CSV, JSON or Markdown ({copy_keys} copies it as TSV)"
-            ))
-            .clicked()
-        {
-            grid.out.dialog = Some(Tab::Copy);
+        if fit == Fit::Full {
+            toggles(ui, grid, view);
+            strip::goto(ui, grid, view.index.row_count(), view.counting);
+        } else {
+            more_menu(ui, grid, view, fit);
+            // An open Go to row field shows in the bar, beside More.
+            if grid.goto.is_some() {
+                strip::goto(ui, grid, view.index.row_count(), view.counting);
+            }
         }
-        if kit::button(ui, None, strip::DETAILS_LABEL, None, grid.detail_open)
-            .on_hover_text("Full value of the selected cell (Space)")
+        start - ui.cursor().right()
+    });
+    r.inner
+}
+
+fn copy_tip(ui: &egui::Ui) -> String {
+    let keys = ui.ctx().format_shortcut(&egui::KeyboardShortcut::new(
+        egui::Modifiers::COMMAND,
+        egui::Key::C,
+    ));
+    format!("Copy the selection as TSV, CSV, JSON or Markdown ({keys} copies it as TSV)")
+}
+
+const EXPORT_TIP: &str = "Export the rows shown (filter and sort applied) to a new CSV file";
+
+fn spaces_tip(ui: &egui::Ui) -> String {
+    let shortcut = ui.ctx().format_shortcut(&egui::KeyboardShortcut::new(
+        egui::Modifiers::COMMAND,
+        egui::Key::Period,
+    ));
+    format!(
+        "Show spaces at the start and end of values as · ({shortcut}); empty cells say empty. Copy and search see the value as stored."
+    )
+}
+
+/// Export and Copy (right to left).
+fn export_copy(ui: &mut egui::Ui, grid: &mut GridState) {
+    if kit::button(
+        ui,
+        Some(kit::Icon::Export),
+        export::EXPORT_BUTTON,
+        None,
+        false,
+    )
+    .on_hover_text(EXPORT_TIP)
+    .clicked()
+    {
+        grid.out.dialog = Some(Tab::Export);
+    }
+    let tip = copy_tip(ui);
+    if kit::button(ui, Some(kit::Icon::Copy), export::COPY_BUTTON, None, false)
+        .on_hover_text(tip)
+        .clicked()
+    {
+        grid.out.dialog = Some(Tab::Copy);
+    }
+}
+
+/// Cell details and Show spaces (right to left).
+fn toggles(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
+    if kit::button(ui, None, strip::DETAILS_LABEL, None, grid.detail_open)
+        .on_hover_text("Full value of the selected cell (Space)")
+        .clicked()
+    {
+        grid.detail_open = !grid.detail_open;
+    }
+    let tip = spaces_tip(ui);
+    if kit::button(ui, None, SHOW_SPACES, None, view.show_spaces)
+        .on_hover_text(tip)
+        .clicked()
+    {
+        grid.requests.toggle_spaces = true;
+    }
+}
+
+/// The More menu: what `fit` leaves out of the bar. The button is marked while one of its
+/// toggles is on, so an active Show spaces or Cell details is never hidden.
+fn more_menu(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>, fit: Fit) {
+    let on = usize::from(view.show_spaces) + usize::from(grid.detail_open);
+    let b = kit::button(
+        ui,
+        Some(kit::Icon::ChevronDown),
+        MORE_LABEL,
+        Some(on),
+        on > 0,
+    )
+    .on_hover_text("Go to row, Show spaces, Cell details");
+    egui::Popup::menu(&b).show(|ui| {
+        ui.set_width(220.0);
+        let t = theme::tokens(ui);
+        let key = |k| {
+            ui.ctx()
+                .format_shortcut(&egui::KeyboardShortcut::new(egui::Modifiers::COMMAND, k))
+        };
+        let (goto_key, spaces_key) = (key(egui::Key::G), key(egui::Key::Period));
+        if fit == Fit::Tight {
+            if choice::row(
+                ui,
+                Mark::Plain,
+                false,
+                export::COPY_BUTTON,
+                Some(("Choose a format", t.muted)),
+            )
+            .on_hover_text(copy_tip(ui))
             .clicked()
-        {
-            grid.detail_open = !grid.detail_open;
+            {
+                grid.out.dialog = Some(Tab::Copy);
+                ui.close();
+            }
+            if choice::row(
+                ui,
+                Mark::Plain,
+                false,
+                export::EXPORT_BUTTON,
+                Some(("To a new file", t.muted)),
+            )
+            .on_hover_text(EXPORT_TIP)
+            .clicked()
+            {
+                grid.out.dialog = Some(Tab::Export);
+                ui.close();
+            }
+            ui.separator();
         }
-        let shortcut = ui.ctx().format_shortcut(&egui::KeyboardShortcut::new(
-            egui::Modifiers::COMMAND,
-            egui::Key::Period,
-        ));
-        if kit::button(ui, None, SHOW_SPACES, None, view.show_spaces)
-            .on_hover_text(format!(
-                "Show spaces at the start and end of values as · ({shortcut}); empty cells say empty. Copy and search see the value as stored."
-            ))
-            .clicked()
+        if choice::row(
+            ui,
+            Mark::Plain,
+            false,
+            strip::GOTO_LABEL,
+            Some((&goto_key, t.muted)),
+        )
+        .clicked()
+        {
+            grid.goto = Some(crate::grid::GoTo {
+                focus: true,
+                ..crate::grid::GoTo::default()
+            });
+            ui.close();
+        }
+        if choice::row(
+            ui,
+            Mark::Check,
+            view.show_spaces,
+            SHOW_SPACES,
+            Some((&spaces_key, t.muted)),
+        )
+        .on_hover_text(spaces_tip(ui))
+        .clicked()
         {
             grid.requests.toggle_spaces = true;
         }
-        strip::goto(ui, grid, view.index.row_count(), view.counting);
-        start - ui.cursor().right()
+        if choice::row(
+            ui,
+            Mark::Check,
+            grid.detail_open,
+            strip::DETAILS_LABEL,
+            Some(("Space", t.muted)),
+        )
+        .on_hover_text("Full value of the selected cell")
+        .clicked()
+        {
+            grid.detail_open = !grid.detail_open;
+        }
     });
-    kit::remember_width(ui, width_id, r.inner + 16.0);
 }
 
 /// "Sort 2": the keys in force, each with ×, and Clear sort.

@@ -32,6 +32,41 @@ enum Item {
     Progress(f32),
     Stop,
     AddUpAgain,
+    /// Left out for room (listed in the "+N" note).
+    Hidden,
+}
+
+/// Which items go first when there's no room: higher goes first; 0 never goes.
+fn priority(item: &Item) -> u8 {
+    match item {
+        Item::Value { label, .. } => match label.as_str() {
+            "Numeric" => 2,
+            "Average" => 3,
+            "Min" | "Max" => 4,
+            _ => 0,
+        },
+        _ => 0,
+    }
+}
+
+/// About how wide `item` is drawn.
+fn width(ui: &egui::Ui, item: &Item) -> f32 {
+    let w = |text: String| {
+        ui.fonts_mut(|f| {
+            f.layout_no_wrap(text, egui::FontId::proportional(13.0), egui::Color32::WHITE)
+                .size()
+                .x
+        })
+    };
+    match item {
+        Item::Text(text, _) => w(text.text().to_owned()),
+        Item::Value { label, shown, .. } => w(format!("{label} {shown}")),
+        Item::Skipped(n) => w(format!("{SKIPPED_LABEL} {}", format_count(*n))),
+        Item::Progress(_) => 80.0,
+        Item::Stop => w(TOTALS_CANCEL.to_owned()) + 12.0,
+        Item::AddUpAgain => w("Add up again".to_owned()) + 12.0,
+        Item::Hidden => 0.0,
+    }
 }
 
 /// What a click asked for.
@@ -42,12 +77,37 @@ enum Clicked {
     Retry,
 }
 
-/// Draws the totals; `ui` must lay out right to left.
-pub(super) fn draw(ui: &mut egui::Ui, grid: &mut GridState) {
-    let items = items(ui, grid.totals.status());
+/// Draws the totals in at most `room` points; `ui` must lay out right to left. When they
+/// don't fit, Max, Min, Average and Numeric are left out first (a "+N" note lists them);
+/// Sum, Count, Skipped and the warnings always show.
+pub(super) fn draw(ui: &mut egui::Ui, grid: &mut GridState, room: f32) {
+    let mut items = items(ui, grid.totals.status());
     let t = theme::tokens(ui);
     let mut clicked = None;
     copied_note(ui);
+    let gap = ui.spacing().item_spacing.x;
+    let widths: Vec<f32> = items.iter().map(|i| width(ui, i) + gap).collect();
+    let mut total: f32 = widths.iter().sum();
+    let mut hidden: Vec<String> = Vec::new();
+    let more_w = 40.0;
+    for rank in [4, 3, 2] {
+        if total <= room {
+            break;
+        }
+        for k in (0..items.len()).rev() {
+            if total > room - more_w && priority(&items[k]) == rank {
+                total -= widths[k];
+                if let Item::Value { label, shown, .. } = &items[k] {
+                    hidden.insert(0, format!("{label} {shown}"));
+                }
+                items[k] = Item::Hidden;
+            }
+        }
+    }
+    if !hidden.is_empty() {
+        let r = ui.label(RichText::new(format!("+{}", hidden.len())).color(t.muted));
+        r.on_hover_text(format!("Not shown for lack of room: {}", hidden.join(", ")));
+    }
     for item in items.into_iter().rev() {
         if let Some(c) = show(ui, &t, item) {
             clicked = Some(c);
@@ -133,6 +193,14 @@ pub(crate) fn values(t: &Totals) -> Vec<Value> {
             format_decimal(&t.sum),
             t.sum.to_string(),
             &tip,
+        ));
+    } else if !t.overflow {
+        // Sum always shows: "—" says there was nothing to add.
+        out.push(value(
+            SUM_LABEL,
+            "—".to_owned(),
+            String::new(),
+            "No numbers in the selection, so nothing to add.",
         ));
     }
     out.push(value(
@@ -239,7 +307,7 @@ fn show(ui: &mut egui::Ui, t: &theme::Tokens, item: Item) -> Option<Clicked> {
             let r = ui
                 .add(egui::Label::new(job).sense(Sense::click()))
                 .on_hover_text(format!("{tip}\nClick to copy {plain}"));
-            if r.clicked() {
+            if r.clicked() && !plain.is_empty() {
                 return Some(Clicked::Copy(plain));
             }
         }
@@ -273,6 +341,7 @@ fn show(ui: &mut egui::Ui, t: &theme::Tokens, item: Item) -> Option<Clicked> {
                 return Some(Clicked::Retry);
             }
         }
+        Item::Hidden => {}
     }
     None
 }

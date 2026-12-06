@@ -407,7 +407,7 @@ fn header_and_sum(h: &Harness<'_, RowrayApp>) -> (egui::Rect, egui::Rect) {
 }
 
 #[test]
-fn totals_move_to_a_second_line_instead_of_overlapping() {
+fn sum_and_count_stay_on_the_line_when_narrow() {
     let dir = TempDir::new("narrow");
     let mut h = open(dir.file("n.csv", &numbered(30)));
     click_cell(&mut h, 0, 2, Modifiers::NONE);
@@ -421,13 +421,30 @@ fn totals_move_to_a_second_line_instead_of_overlapping() {
         "{header:?} {sum:?}"
     );
     assert!(sum.left() > header.right());
-    // Narrow: the totals wrap below, never drawn over the chips.
-    h.set_size(egui::vec2(900.0, 800.0));
-    h.run_steps(4);
-    let (header, sum) = header_and_sum(&h);
-    assert!(!header.intersects(sum), "{header:?} {sum:?}");
-    assert!(sum.top() >= header.bottom() - 1.0, "{header:?} {sum:?}");
-    // Wide again: back on one line.
+    // Narrow: Sum and Count keep their line, inside the window; the chips give way
+    // rather than being drawn under them.
+    for width in [900.0, 640.0, 520.0] {
+        h.set_size(egui::vec2(width, 800.0));
+        h.run_steps(4);
+        let sum = h.get_by_label_contains(&format!("{SUM_LABEL} ")).rect();
+        let count = h.get_by_label_contains("Count ").rect();
+        assert!(
+            (sum.center().y - count.center().y).abs() < 2.0,
+            "{sum:?} {count:?}"
+        );
+        assert!(
+            count.right() <= width + 1.0,
+            "Count inside at {width}: {count:?}"
+        );
+        if let Some(header) = h.query_by_label(HEADER_LABEL) {
+            let header = header.rect();
+            assert!(
+                header.right() <= sum.left(),
+                "chips left of the totals at {width}: {header:?} {sum:?}"
+            );
+        }
+    }
+    // Wide again: the chips are back.
     h.set_size(egui::vec2(1400.0, 800.0));
     h.run_steps(4);
     let (header, sum) = header_and_sum(&h);
@@ -435,4 +452,44 @@ fn totals_move_to_a_second_line_instead_of_overlapping() {
         (header.center().y - sum.center().y).abs() < 2.0,
         "{header:?} {sum:?}"
     );
+}
+
+#[test]
+fn sum_shows_a_dash_when_nothing_is_numeric() {
+    let dir = TempDir::new("text-sum");
+    let mut h = open(dir.file("t.csv", &numbered(10)));
+    // Column 1 is `name`: text only.
+    click_cell(&mut h, 0, 1, Modifiers::NONE);
+    click_cell(&mut h, 4, 1, Modifiers::SHIFT);
+    let t = totals(&mut h);
+    assert_eq!(t.numeric, 0);
+    h.run_steps(3);
+    h.get_by_label(&format!("{SUM_LABEL} —"));
+    h.get_by_label_contains("Count ");
+}
+
+#[test]
+fn narrow_toolbar_keeps_one_line_with_a_more_menu() {
+    let dir = TempDir::new("more");
+    let mut h = open(dir.file("m.csv", &numbered(10)));
+    h.set_size(egui::vec2(1000.0, 800.0));
+    h.run_steps(6);
+    // Go to row, Show spaces and Cell details moved into More.
+    assert!(h.query_by_label(rowray_app::ui::grid::GOTO_LABEL).is_none());
+    let more = h.get_by_label(rowray_app::ui::grid::MORE_LABEL).rect();
+    let filter = h.get_by_label(rowray_app::ui::grid::FILTER_LABEL).rect();
+    assert!(
+        (more.center().y - filter.center().y).abs() < 2.0,
+        "one line"
+    );
+    h.get_by_label(rowray_app::ui::grid::MORE_LABEL).click();
+    h.run_steps(2);
+    h.get_by_label(rowray_app::ui::grid::DETAILS_LABEL).click();
+    h.run_steps(2);
+    assert!(h.state().files[0].grid.detail_open);
+    // Wide: the buttons are back in the bar.
+    h.set_size(egui::vec2(1700.0, 800.0));
+    h.run_steps(6);
+    assert!(h.query_by_label(rowray_app::ui::grid::MORE_LABEL).is_none());
+    h.get_by_label(rowray_app::ui::grid::GOTO_LABEL);
 }

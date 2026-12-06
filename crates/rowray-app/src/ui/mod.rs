@@ -13,6 +13,7 @@ pub mod debug_overlay;
 pub(crate) mod dialog;
 pub mod grid;
 mod home;
+mod icon_only;
 pub(crate) mod kit;
 mod segments;
 pub mod settings_menu;

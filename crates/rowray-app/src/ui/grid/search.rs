@@ -97,7 +97,14 @@ pub(super) fn begin(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) ->
 
 /// The field (icon, text, count, previous / next, Match case / Whole word / Regex, history,
 /// clear), the column and Results; then the status of the search.
-pub(super) fn controls(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>, bar: &mut Bar) {
+/// `narrow`: a shorter field, for a narrow window.
+pub(super) fn controls(
+    ui: &mut egui::Ui,
+    grid: &mut GridState,
+    view: &View<'_>,
+    bar: &mut Bar,
+    narrow: bool,
+) {
     let t = theme::tokens(ui);
     let columns = &bar.columns;
     let step = &mut bar.step;
@@ -136,8 +143,12 @@ pub(super) fn controls(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>,
                         .frame(egui::Frame::NONE)
                         .align(egui::Align2::LEFT_CENTER)
                         .min_size(egui::vec2(0.0, kit::CONTROL_H - 2.0))
-                        .hint_text(format!("{SEARCH_HINT} ({shortcut})"))
-                        .desired_width(128.0),
+                        .hint_text(if narrow {
+                            SEARCH_HINT.to_owned()
+                        } else {
+                            format!("{SEARCH_HINT} ({shortcut})")
+                        })
+                        .desired_width(if narrow { 64.0 } else { 128.0 }),
                 )
                 .labelled_by(icon.id);
             if let Some(r) = s.results() {

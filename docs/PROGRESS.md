@@ -30,6 +30,13 @@
 results. When Martin reports, record the result in the step section and the session log,
 then move the test out of this list. -->
 
+**One-line toolbar; Sum and Count always shown (2026-12-06, DECISIONS 029)**: run from source (`cargo run --release -p rowray-app`), Split Desk, open a CSV with a number column, click that column's header.
+1. Make the window full-screen. Expected: every toolbar button in one line (Go to row…, Show spaces, Cell details, Copy, Export, Compare with…).
+2. Narrow the window step by step. Expected, always one toolbar line: first a **More** button replaces Go to row / Show spaces / Cell details and the search field gets shorter; then Filter and Sort become icons (hover shows their names); then Copy and Export move into More and Compare with… becomes an icon. Nothing overlaps.
+3. Open More: Copy / Export (when moved), Go to row… ⌘G, Show spaces ⌘., Cell details. Tick Show spaces: More looks pressed with "1". Go to row… opens the row field in the bar.
+4. At each width look at the status bar. Expected: **Sum and Count always visible** on the one line, plus Skipped. As it narrows, Max/Min/Average/Numeric disappear into a grey "+N" (hover lists them), then the size, "Row 1 of …" and the UTF-8 / Comma / Header chips; the row count stays. Widen again: everything comes back.
+5. Select a text column. Expected: "Sum —" (hover: no numbers in the selection) and Count. Native Calm inspector also shows Sum —.
+
 **Dialogs and options spacing pass (2026-12-06, DECISIONS 028)**: run from source (`cargo run --release -p rowray-app`), open `fixtures-data/compare/small/a.csv` (or any CSV).
 1. Select a column → Copy. Expected: a white dialog with even 20 pt margins; "Copy selection | Export rows" as one segmented control; the formats as one segmented control; "With headers" with "The column names come first." right under it; preview; footer hint at the left, Cancel and Copy as … at the right.
 2. Switch to Export rows. Expected: Rows / Columns / Options captions evenly spaced; each option's explanation sits right under its title, aligned with it (no big gap). Click the explanation text of "Protect against spreadsheet formulas": it toggles.
@@ -515,6 +522,10 @@ Martin (2026-12-06): "can we please have the 1st Native Calm option as well?" �
 
 ## Session log
 
+### 2026-12-06 · One-line toolbar; Sum and Count always shown
+- Martin: "fix it" (the toolbar wrap), "I want sum count to be always visible rest up to you". Toolbar now picks Full / Compact / Narrow / Tight by measured width with a More menu and icon buttons (`ui/icon_only.rs`); status bar lays out totals first and gives way on the left; Sum shows "—" with no numbers (DECISIONS 029). Rendered 1280 / 1000 / 820 pt (`ui_audit.rs` `desk_narrow`) and checked.
+- Tests: `totals.rs` — the narrow test now checks Sum and Count stay on one line inside the window down to 520 pt (replaces "totals move to a second line"); new tests for "Sum —" and the More menu. `view.rs` opens Go to row through More when the bar is narrow. All gates pass.
+- Next: Martin's hand test (Manual tests: One-line toolbar).
 ### 2026-12-06 · Dialogs and options spacing pass
 - Martin: the Copy and export dialog's padding looks wrong; check this across the app and improve the UX. Added `tests/ui_audit.rs` (ignored; renders 24 dialogs and pages of both layouts) and reviewed every image. Common cause: hand-made layouts. Built `ui/dialog.rs` and `ui/choice.rs` and moved Copy and export, Compare report, Save as profile, About, the compare setup options, the warning boxes, cell details and the inspector actions onto them (DECISIONS 028).
 - Tests: `out.rs` finds the formats and the Copy tab as tabs (they are segmented controls now). All gates pass (fmt, clippy, tests, deny).

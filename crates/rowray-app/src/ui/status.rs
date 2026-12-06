@@ -48,92 +48,133 @@ pub(super) fn draw(ui: &mut egui::Ui, app: &mut RowrayApp, actions: &mut Vec<Act
         ui.horizontal(|ui| ui.weak(text));
         return;
     };
-    // Width the totals took last frame: when the row has less room left, they go on a
-    // second line instead of being drawn over the encoding, delimiter and header chips.
-    let width_id = egui::Id::unique("status-totals-width");
-    let need = ui.data(|d| d.get_temp::<f32>(width_id)).unwrap_or(0.0);
-    let mut wrapped = false;
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 10.0;
-        let t = theme::tokens(ui);
-        match &file.state {
-            FileState::Opening => {
-                ui.label("Opening…");
-            }
-            FileState::Indexing { first, .. } => {
-                let pct = file.progress().map_or(0.0, |(f, _)| f * 100.0);
-                ui.label(format!("Rows: counting… {pct:.0} %"));
-                ui.label(file.grid.position_text(first, true));
-            }
-            FileState::Ready { index, .. } if calm => {
-                // Native Calm (mockup): `5 111 750 rows · 11 columns`.
-                let mut job = pair(&format_count(index.row_count()), " rows", &t, true);
-                let mut more = format!(" · {} columns", format_count(index.expected_fields()));
-                let broken = index.broken().len() as u64;
-                if broken > 0 {
-                    more.push_str(&format!(" · {} broken", format_count(broken)));
-                }
-                job.append(
-                    &more,
-                    0.0,
-                    egui::TextFormat::simple(egui::FontId::proportional(12.0), t.muted),
-                );
-                ui.label(job);
-            }
-            FileState::Ready { index, .. } => {
-                ui.label(pair(&format_count(index.row_count()), " rows", &t, true));
-                ui.label(file.grid.position_text(index, false));
-                let mut more = vec![format!("{} columns", format_count(index.expected_fields()))];
-                let broken = index.broken().len() as u64;
-                if broken > 0 {
-                    more.push(format!("{} broken", format_count(broken)));
-                }
-                if let Some(source) = file.state.source() {
-                    more.push(format_bytes(source.file_len()));
-                }
-                ui.label(RichText::new(more.join(" · ")).color(t.muted));
-            }
-            FileState::Failed { .. } => {
-                ui.label("Couldn't open");
-            }
-            FileState::Cancelled => {
-                ui.label("Cancelled");
-            }
-        }
-        if file.state.source().is_some() {
-            overrides(ui, file, calm, actions);
-        }
-        // The totals keep to the right edge, with a gap before the chips.
-        if ui.available_width() >= need + TOTALS_GAP {
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                totals(ui, file, width_id, need);
-            });
-        } else {
-            wrapped = true;
-        }
-    });
-    if wrapped {
-        let size = egui::vec2(ui.available_width(), ui.spacing().interact_size.y);
-        let layout = egui::Layout::right_to_left(egui::Align::Center);
-        ui.allocate_ui_with_layout(size, layout, |ui| {
+    // One line. The totals are laid out first, at the right, so Sum and Count are never
+    // pushed off; the left side then drops its least important parts to fit what is left.
+    let row_h = ui.spacing().interact_size.y;
+    let row = egui::Rect::from_min_size(ui.cursor().min, egui::vec2(ui.available_width(), row_h));
+    let totals_room = (row.width() - MIN_LEFT).max(MIN_TOTALS);
+    let totals_rect =
+        egui::Rect::from_min_max(egui::pos2(row.right() - totals_room, row.top()), row.max);
+    let used = ui
+        .scope_builder(
+            egui::UiBuilder::new()
+                .max_rect(totals_rect)
+                .layout(egui::Layout::right_to_left(egui::Align::Center)),
+            |ui| {
+                ui.spacing_mut().item_spacing.x = 10.0;
+                let right = ui.max_rect().right();
+                super::totals_bar::draw(ui, &mut file.grid, totals_room);
+                (right - ui.min_rect().left()).max(0.0)
+            },
+        )
+        .inner;
+    let gap = if used > 1.0 { TOTALS_GAP } else { 0.0 };
+    let left_rect = egui::Rect::from_min_max(
+        row.min,
+        egui::pos2((row.right() - used - gap).max(row.left()), row.bottom()),
+    );
+    ui.scope_builder(
+        egui::UiBuilder::new()
+            .max_rect(left_rect)
+            .layout(egui::Layout::left_to_right(egui::Align::Center)),
+        |ui| {
+            ui.set_clip_rect(left_rect.intersect(ui.clip_rect()));
             ui.spacing_mut().item_spacing.x = 10.0;
-            totals(ui, file, width_id, need);
-        });
-    }
+            left(ui, file, calm, actions);
+        },
+    );
+    ui.advance_cursor_after_rect(row);
 }
 
-/// Space kept free between the chips and the totals.
+/// Space kept free between the left side and the totals.
 const TOTALS_GAP: f32 = 24.0;
+/// The left side keeps at least this much (the row count).
+const MIN_LEFT: f32 = 150.0;
+/// The totals get at least this much (Sum and Count).
+const MIN_TOTALS: f32 = 160.0;
 
-/// Draws the totals in a right-to-left `ui` and remembers how wide they were.
-fn totals(ui: &mut egui::Ui, file: &mut OpenFile, width_id: egui::Id, before: f32) {
-    let right = ui.max_rect().right();
-    super::totals_bar::draw(ui, &mut file.grid);
-    let width = right - ui.min_rect().left();
-    if (width - before).abs() > 0.5 {
-        ui.data_mut(|d| d.insert_temp(width_id, width));
-        // Lay out again at once with the new width, so a wrong line shows for no frame.
-        ui.ctx().request_repaint();
+/// The left side of the status bar: what is known about the file, then the encoding,
+/// delimiter and header chips. Parts that don't fit are left out, least important first:
+/// size and columns, then the cursor's row, then the chips. The row count always shows.
+fn left(ui: &mut egui::Ui, file: &OpenFile, calm: bool, actions: &mut Vec<Action>) {
+    let t = theme::tokens(ui);
+    let gap = ui.spacing().item_spacing.x;
+    let chips_id = egui::Id::unique(("status-chips-width", calm));
+    let chips_w = kit::stored_width(ui, chips_id, 260.0);
+    let width = |ui: &egui::Ui, job: &egui::text::LayoutJob| {
+        ui.fonts_mut(|f| f.layout_job(job.clone())).size().x
+    };
+    let plain = |text: &str, color| {
+        egui::text::LayoutJob::simple_singleline(
+            text.to_owned(),
+            egui::FontId::proportional(13.0),
+            color,
+        )
+    };
+    // The parts in reading order; the first is always shown.
+    let mut parts: Vec<egui::text::LayoutJob> = Vec::new();
+    match &file.state {
+        FileState::Opening => parts.push(plain("Opening…", t.text)),
+        FileState::Indexing { first, .. } => {
+            let pct = file.progress().map_or(0.0, |(f, _)| f * 100.0);
+            parts.push(plain(&format!("Rows: counting… {pct:.0} %"), t.text));
+            parts.push(plain(&file.grid.position_text(first, true), t.text));
+        }
+        FileState::Ready { index, .. } if calm => {
+            // Native Calm (mockup): `5 111 750 rows · 11 columns`.
+            let mut job = pair(&format_count(index.row_count()), " rows", &t, true);
+            let mut more = format!(" · {} columns", format_count(index.expected_fields()));
+            let broken = index.broken().len() as u64;
+            if broken > 0 {
+                more.push_str(&format!(" · {} broken", format_count(broken)));
+            }
+            job.append(
+                &more,
+                0.0,
+                egui::TextFormat::simple(egui::FontId::proportional(12.0), t.muted),
+            );
+            parts.push(job);
+        }
+        FileState::Ready { index, .. } => {
+            parts.push(pair(&format_count(index.row_count()), " rows", &t, true));
+            parts.push(plain(&file.grid.position_text(index, false), t.text));
+            let mut more = vec![format!("{} columns", format_count(index.expected_fields()))];
+            let broken = index.broken().len() as u64;
+            if broken > 0 {
+                more.push(format!("{} broken", format_count(broken)));
+            }
+            if let Some(source) = file.state.source() {
+                more.push(format_bytes(source.file_len()));
+            }
+            parts.push(plain(&more.join(" · "), t.muted));
+        }
+        FileState::Failed { .. } => parts.push(plain("Couldn't open", t.text)),
+        FileState::Cancelled => parts.push(plain("Cancelled", t.text)),
+    }
+    let widths: Vec<f32> = parts.iter().map(|j| width(ui, j) + gap).collect();
+    let has_chips = file.state.source().is_some();
+    // Which parts to show: the first always; then the chips; then the others in order.
+    let mut room = ui.available_width() - widths[0];
+    let chips = has_chips && room >= chips_w;
+    if chips {
+        room -= chips_w;
+    }
+    let mut show = vec![true; parts.len()];
+    for (k, w) in widths.iter().enumerate().skip(1) {
+        show[k] = room >= *w;
+        if show[k] {
+            room -= w;
+        }
+    }
+    for (job, on) in parts.into_iter().zip(show) {
+        if on {
+            ui.label(job);
+        }
+    }
+    if chips {
+        let start = ui.cursor().left();
+        overrides(ui, file, calm, actions);
+        kit::remember_width(ui, chips_id, ui.cursor().left() - start + gap);
     }
 }
 

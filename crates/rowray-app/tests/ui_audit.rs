@@ -292,3 +292,52 @@ fn desk_compare() {
 fn calm_compare() {
     compare(LayoutChoice::NativeCalm);
 }
+
+/// Split Desk at narrow widths with a numeric column selected: the toolbar stays on one
+/// line (More menu) and Sum and Count stay in the status bar.
+#[test]
+#[ignore = "renders PNGs for a design review"]
+fn desk_narrow() {
+    for width in [1280.0, 1000.0, 820.0] {
+        let dir = TempDir::new(&format!("narrow-{width}"));
+        let config = AppConfig {
+            files: vec![transactions(&dir)],
+            fonts: Some(rowray_app::fonts::system()),
+            settings_path: Some(dir.0.join("config/settings.json")),
+            temp_dir: Some(dir.0.join("conv")),
+            ..AppConfig::default()
+        };
+        let mut h = Harness::builder()
+            .with_size(egui::vec2(width, 600.0))
+            .with_pixels_per_point(SCALE)
+            .with_theme(egui::Theme::Light)
+            .with_os(egui::os::OperatingSystem::Mac)
+            .with_render_cursor(false)
+            .wgpu()
+            .build_ui_state(
+                |ui, app: &mut RowrayApp| app.show(ui),
+                RowrayApp::new(config),
+            );
+        let ctx = h.ctx.clone();
+        h.state_mut()
+            .apply(&ctx, Action::SetTheme(ThemeChoice::Light));
+        h.run_steps(3);
+        wait(&mut h, "file ready", ready);
+        let header = h
+            .get_all_by_role(egui::Role::ColumnHeader)
+            .next()
+            .expect("a column")
+            .rect()
+            .center();
+        click_at(&mut h, header);
+        wait(&mut h, "totals", |a| {
+            matches!(a.files[0].grid.totals.status(), TotalsStatus::Done(..))
+        });
+        save(&mut h, &format!("desk-20-narrow-{width}.png"));
+        if let Some(more) = h.query_by_label(rowray_app::ui::grid::MORE_LABEL) {
+            let r = more.rect();
+            click_at(&mut h, r.center());
+            save(&mut h, &format!("desk-21-more-{width}.png"));
+        }
+    }
+}

@@ -237,3 +237,10 @@ Rust + egui; no index cache (re-indexing 1 GB should be fast enough); number rul
 - Copy / Export rows and the copy formats are segmented controls; "With headers" is an option row. The tolerance unit (absolute / %) is a segmented control next to its field.
 - Warning boxes are full width with left-aligned text. The cell details pane has 16 pt padding and the value in a bordered box. The inspector's actions share one width.
 
+## 029 · 2026-12-06 · Step 15b · One-line toolbar; Sum and Count always shown
+**Request (Martin):** fix the Split Desk toolbar that wraps onto a second line; "I want sum count to be always visible, rest up to you".
+**Decision (Claude, design; Martin can change):**
+- **Toolbar** picks the fullest of four arrangements that fits on one line (each measured when last drawn): *Full*; *Compact* (Go to row…, Show spaces and Cell details move into a **More** menu; a shorter search field); *Narrow* (Filter and Sort become icon buttons); *Tight* (Copy and Export move into More; Compare with… becomes an icon). Icon buttons keep their names as tooltip and accessible name. More is marked while Show spaces or Cell details is on, so an active toggle is never hidden. An open Go to row field shows in the bar beside More. Only a window too narrow even for *Tight* (about 950 pt with the columns panel) puts the right group on a second line.
+- **Status bar** lays out the totals first. **Sum and Count always stay on the line**, as do Skipped and the warnings (nothing left out silently). When room is short, Max, Min, Average and then Numeric give way to a muted "+N" whose tooltip lists them; then the left side drops the size and column count, the cursor's row, then the encoding / delimiter / header chips. The row count always shows. Replaces the earlier "totals move to a second line".
+- **Sum shows "—"** when the selection has no numbers (it used to disappear), in the status bar and the inspector; the tooltip says why and there's nothing to copy.
+

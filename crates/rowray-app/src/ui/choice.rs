@@ -18,6 +18,8 @@ const PAD_Y: f32 = 4.0;
 pub enum Mark {
     Radio,
     Check,
+    /// No mark, text in line with marked rows (a command in a menu).
+    Plain,
 }
 
 /// A radio row. Returns the row's response (clicked: choose it).
@@ -67,11 +69,17 @@ pub fn row(
     });
     let text_h = title_g.size().y + hint_g.as_ref().map_or(0.0, |g| 2.0 + g.size().y);
     let (rect, r) = ui.allocate_exact_size(vec2(width, text_h + 2.0 * PAD_Y), Sense::click());
-    let role = match mark {
-        Mark::Radio => egui::Role::RadioButton,
-        Mark::Check => egui::Role::CheckBox,
-    };
-    r.widget_info(|| egui::WidgetInfo::selected(role, enabled, on, title));
+    match mark {
+        Mark::Radio => r.widget_info(|| {
+            egui::WidgetInfo::selected(egui::Role::RadioButton, enabled, on, title)
+        }),
+        Mark::Check => {
+            r.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, enabled, on, title))
+        }
+        Mark::Plain => {
+            r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, title))
+        }
+    }
     if r.hovered() && enabled {
         p.rect_filled(rect.expand2(vec2(6.0, 0.0)), theme::ROUNDING, t.hover);
     }
@@ -86,6 +94,7 @@ pub fn row(
     match mark {
         Mark::Radio => paint_radio(&p, mark_rect, on, &tt),
         Mark::Check => paint_check(&p, mark_rect, on, &tt),
+        Mark::Plain => {}
     }
     let title_h = title_g.size().y;
     p.galley(pos2(x, title_top), title_g, ink);

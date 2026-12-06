@@ -175,9 +175,14 @@ fn totals(ui: &mut egui::Ui, t: &Tokens, grid: &mut GridState) {
                     .on_hover_text(totals_bar::OVERFLOW_TIP);
             }
             for v in totals_bar::values(&totals) {
-                let r = line(ui, t, v.label, &v.shown, t.text, true)
-                    .on_hover_text(format!("{}\nClick to copy {}", v.tip, v.plain));
-                if r.clicked() {
+                let copyable = !v.plain.is_empty();
+                let tip = if copyable {
+                    format!("{}\nClick to copy {}", v.tip, v.plain)
+                } else {
+                    v.tip.clone()
+                };
+                let r = line(ui, t, v.label, &v.shown, t.text, copyable).on_hover_text(tip);
+                if copyable && r.clicked() {
                     ui.ctx().copy_text(v.plain);
                     ui.data_mut(|d| d.insert_temp(copied_id(), Instant::now()));
                 }

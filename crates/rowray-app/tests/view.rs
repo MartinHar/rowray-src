@@ -14,8 +14,8 @@ use rowray_app::grid::view::ViewStatus;
 use rowray_app::grid::{GridState, TotalsStatus};
 use rowray_app::open_file::FileState;
 use rowray_app::ui::grid::{
-    ADD_CONDITION, APPLY_FILTER, CLEAR_VIEW, FILTER_LABEL, GOTO_HINT, GOTO_LABEL, SEARCH_HINT,
-    SORT_ASC, SORT_DESC,
+    ADD_CONDITION, APPLY_FILTER, CLEAR_VIEW, FILTER_LABEL, GOTO_HINT, SEARCH_HINT, SORT_ASC,
+    SORT_DESC,
 };
 use rowray_app::{AppConfig, RowrayApp};
 use rowray_core::view::{Condition, FilterOp};
@@ -250,8 +250,13 @@ fn filter_bar_with_totals_search_and_go_to_row() {
     let first = grid(&h).search.results().unwrap().hits[0];
     assert_eq!(first.row, 0, "the first match is the top row shown");
 
-    // Go to a row the filter hides: a clear message; to one it shows: there.
-    h.get_by_label(GOTO_LABEL).click();
+    // Go to a row the filter hides: a clear message; to one it shows: there. At this width
+    // the button may be in the toolbar's More menu.
+    if let Some(more) = h.query_by_label(rowray_app::ui::grid::MORE_LABEL) {
+        more.click();
+        h.run_steps(2);
+    }
+    h.get_by_label(rowray_app::ui::grid::GOTO_LABEL).click();
     h.run_steps(2);
     h.get_by_label(GOTO_HINT).type_text("2");
     settle(&mut h);

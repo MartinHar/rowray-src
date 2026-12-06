@@ -15,6 +15,12 @@ All notable changes to Rowray. Versions follow [Semantic Versioning](https://sem
   B's at the right, rows aligned and scrolled together. Native Calm starts side by side.
 
 ### Changed
+- **The file toolbar stays on one line** (DECISIONS 029): in a narrower window, Go to row,
+  Show spaces and Cell details move into a More menu, then Filter and Sort become icons, then
+  Copy and Export join More.
+- **Sum and Count are always shown** in the status bar: when space is short, Average, Min, Max
+  and Numeric (listed under "+N") and file details give way instead. Sum shows "—" when the
+  selection has no numbers.
 - **Dialogs and options tidied** (DECISIONS 028): every dialog has the same margins, title
   row and footer; options show their explanation right under them, and the whole row can be
   clicked. Copy / Export and the copy formats are segmented controls. About matches the other
