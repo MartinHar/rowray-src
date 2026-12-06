@@ -227,6 +227,24 @@ fn desk_loading() {
     save(&mut h, "desk-30-loading.png");
 }
 
+/// The pointer over an inactive tab (its hover fill has faded in).
+#[test]
+#[ignore = "renders PNGs for a design review"]
+fn desk_tab_hover() {
+    let dir = TempDir::new("desk-tab-hover");
+    let mut h = harness(&dir, vec![transactions(&dir)], LayoutChoice::SplitDesk);
+    wait(&mut h, "file ready", ready);
+    let home = h
+        .get_by_role_and_label(egui::Role::Tab, rowray_app::ui::HOME_TAB)
+        .rect()
+        .center();
+    h.event(Event::PointerMoved(home));
+    for _ in 0..30 {
+        h.step();
+    }
+    save(&mut h, "desk-31-tab-hover.png");
+}
+
 #[test]
 #[ignore = "renders PNGs for a design review"]
 fn desk_file() {

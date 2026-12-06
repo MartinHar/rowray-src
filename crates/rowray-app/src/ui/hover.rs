@@ -14,6 +14,13 @@ pub fn amount(ui: &egui::Ui, r: &Response) -> f32 {
         .animate_bool_with_time(r.id.with("hover-fade"), on, FADE)
 }
 
+/// How far `id` is hovered, 0 to 1, faded over time; `on` is whether it is hovered now.
+/// For containers whose fill is painted before their response exists (the tabs).
+pub fn amount_of(ui: &egui::Ui, id: egui::Id, on: bool) -> f32 {
+    ui.ctx()
+        .animate_bool_with_time(id.with("hover-fade"), on && ui.is_enabled(), FADE)
+}
+
 /// `base` faded toward `hover` as `r` is hovered; a little further while pressed.
 pub fn fill(ui: &egui::Ui, r: &Response, base: Color32, hover: Color32) -> Color32 {
     let t = amount(ui, r);

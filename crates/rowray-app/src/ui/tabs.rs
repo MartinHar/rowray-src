@@ -100,10 +100,16 @@ fn tab(
     tip: Option<&str>,
     file: Option<(kit::Icon, bool, Option<egui::Color32>)>,
 ) -> (bool, bool) {
+    // The fill is painted before the tab's response exists, so hover is read from where
+    // the tab was last frame (a one-frame lag nobody sees) and faded (DECISIONS 030).
+    let id = ui.make_persistent_id(("tab", name, tip));
+    let last: Option<egui::Rect> = ui.data(|d| d.get_temp(id));
+    let over = !active && last.is_some_and(|r| ui.rect_contains_pointer(r));
+    let lift = super::hover::amount_of(ui, id, over);
     let fill = if active {
         t.bg
     } else {
-        egui::Color32::TRANSPARENT
+        super::hover::mix(egui::Color32::TRANSPARENT, t.line, lift * 0.7)
     };
     let stroke = if active {
         egui::Stroke::new(1.0, t.line)
@@ -128,7 +134,11 @@ fn tab(
             ui.horizontal_centered(|ui| {
                 ui.spacing_mut().item_spacing.x = 6.0;
                 let (icon, busy, color) = file.unwrap_or((kit::Icon::File, false, None));
-                let text_color = color.unwrap_or(if active { t.text } else { t.muted });
+                let text_color = color.unwrap_or(if active {
+                    t.text
+                } else {
+                    super::hover::mix(t.muted, t.text, lift)
+                });
                 if busy {
                     ui.add(egui::Spinner::new().size(12.0));
                 } else if file.is_some() {
@@ -148,9 +158,11 @@ fn tab(
                 };
                 let clicked = label.clicked();
                 if file.is_some() {
-                    let button =
-                        kit::icon_button(ui, kit::Icon::Close, &format!("Close {name}"), true)
-                            .on_hover_text(format!("Close {name}"));
+                    // On the grey bar (an inactive tab) the usual hover colour doesn't show.
+                    let on = if active { t.hover } else { t.line };
+                    let label = format!("Close {name}");
+                    let button = kit::icon_button_on(ui, kit::Icon::Close, &label, true, on)
+                        .on_hover_text(label);
                     close |= button.clicked();
                     close_rect = Some(button.rect);
                 }
@@ -160,6 +172,7 @@ fn tab(
         });
     // The whole tab is clickable. Registered after the × it lies on top of it and gets
     // its clicks, so a click on the × is read from the pointer position here.
+    ui.data_mut(|d| d.insert_temp(id, r.response.rect));
     let whole = r.response.interact(Sense::click());
     let on_close = close_rect.is_some_and(|rect| {
         whole
