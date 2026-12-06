@@ -4,6 +4,8 @@ All notable changes to Rowray. Versions follow [Semantic Versioning](https://sem
 
 ## [Unreleased]
 ### Added
+- **Accent colour** (Settings → Accent): Layout default, Blue, Purple, Pink, Red, Orange, Green
+  or Graphite, each tuned for light and dark. Saved between runs.
 - **Native Calm layout** (Settings → Layout): a toolbar with View / Compare / Checks, a sidebar
   of open files, recent files, saved comparisons and the columns of the file shown, a start
   screen, and a column inspector at the right with the selection's totals (click to copy),
@@ -13,6 +15,9 @@ All notable changes to Rowray. Versions follow [Semantic Versioning](https://sem
   B's at the right, rows aligned and scrolled together. Native Calm starts side by side.
 
 ### Changed
+- **Settings menu redesigned**: Layout and Theme are segmented controls, the accent is a row of
+  swatches, Show spaces and the panels are switches. The menu stays open while you try a theme
+  or accent.
 - **Native Calm now matches its design** (DECISIONS 026):
   - Window toolbar: View, Compare, Checks, then Group and Rules (greyed until they are built); the search box (type `:14` to go to row 14), Export and Settings. No second toolbar row.
   - Grid: system font, zebra rows; the columns list is a closed section of the sidebar.

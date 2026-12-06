@@ -3,7 +3,7 @@
 
 use eframe::egui::{self, Color32, CornerRadius, Stroke, Theme, ThemePreference, Visuals};
 
-use crate::settings::{LayoutChoice, ThemeChoice};
+use crate::settings::{AccentChoice, LayoutChoice, ThemeChoice};
 
 /// Corner radius of controls.
 pub const ROUNDING: u8 = 5;
@@ -209,24 +209,30 @@ impl Tokens {
     }
 }
 
-/// The tokens for `ui`'s layout and theme.
+/// The tokens for `ui`'s layout, accent and theme.
 pub fn tokens(ui: &egui::Ui) -> Tokens {
-    Tokens::of(layout(ui.ctx()), ui.visuals().dark_mode)
+    let (layout, accent) = palette(ui.ctx());
+    Tokens::of(layout, ui.visuals().dark_mode).with_accent(accent)
 }
 
-fn layout_id() -> egui::Id {
-    egui::Id::unique("rowray-window-layout")
+fn palette_id() -> egui::Id {
+    egui::Id::unique("rowray-window-palette")
 }
 
 /// The layout whose palette is in use.
 pub fn layout(ctx: &egui::Context) -> LayoutChoice {
-    ctx.data(|d| d.get_temp(layout_id())).unwrap_or_default()
+    palette(ctx).0
 }
 
-/// Sets spacing and both themes' visuals for `layout` (at startup and when the layout
-/// changes).
-pub fn install(ctx: &egui::Context, layout: LayoutChoice) {
-    ctx.data_mut(|d| d.insert_temp(layout_id(), layout));
+/// The layout and accent in use.
+pub fn palette(ctx: &egui::Context) -> (LayoutChoice, AccentChoice) {
+    ctx.data(|d| d.get_temp(palette_id())).unwrap_or_default()
+}
+
+/// Sets spacing and both themes' visuals for `layout` and `accent` (at startup and when
+/// either changes).
+pub fn install(ctx: &egui::Context, layout: LayoutChoice, accent: AccentChoice) {
+    ctx.data_mut(|d| d.insert_temp(palette_id(), (layout, accent)));
     for theme in [Theme::Dark, Theme::Light] {
         ctx.style_mut_of(theme, |style| {
             style.spacing.item_spacing = egui::vec2(8.0, 6.0);
@@ -259,7 +265,10 @@ pub fn install(ctx: &egui::Context, layout: LayoutChoice) {
             ];
             style.text_styles.extend(sizes);
         });
-        ctx.set_visuals_of(theme, visuals(&Tokens::of(layout, theme == Theme::Dark)));
+        ctx.set_visuals_of(
+            theme,
+            visuals(&Tokens::of(layout, theme == Theme::Dark).with_accent(accent)),
+        );
     }
 }
 
@@ -337,14 +346,17 @@ mod tests {
     }
 
     #[test]
-    fn text_is_readable_in_both_themes() {
-        for (layout, dark) in [
+    fn text_is_readable_in_both_themes_and_every_accent() {
+        let palettes = [
             (LayoutChoice::SplitDesk, false),
             (LayoutChoice::SplitDesk, true),
             (LayoutChoice::NativeCalm, false),
             (LayoutChoice::NativeCalm, true),
-        ] {
-            let t = Tokens::of(layout, dark);
+        ]
+        .into_iter()
+        .flat_map(|p| AccentChoice::ALL.map(|a| (p, a)));
+        for ((layout, dark), accent) in palettes {
+            let t = Tokens::of(layout, dark).with_accent(accent);
             for bg in [
                 t.bg,
                 t.panel,

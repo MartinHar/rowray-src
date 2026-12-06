@@ -50,6 +50,50 @@ impl ThemeChoice {
     }
 }
 
+/// The accent colour: focus, selection, the main button (DECISIONS 027).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum AccentChoice {
+    /// The layout's own accent (indigo in Split Desk, blue in Native Calm).
+    #[default]
+    Default,
+    Blue,
+    Purple,
+    Pink,
+    Red,
+    Orange,
+    Green,
+    Graphite,
+}
+
+impl AccentChoice {
+    /// All choices, in menu order.
+    pub const ALL: [AccentChoice; 8] = [
+        AccentChoice::Default,
+        AccentChoice::Blue,
+        AccentChoice::Purple,
+        AccentChoice::Pink,
+        AccentChoice::Red,
+        AccentChoice::Orange,
+        AccentChoice::Green,
+        AccentChoice::Graphite,
+    ];
+
+    /// Label in the UI.
+    pub fn label(self) -> &'static str {
+        match self {
+            AccentChoice::Default => "Layout default",
+            AccentChoice::Blue => "Blue",
+            AccentChoice::Purple => "Purple",
+            AccentChoice::Pink => "Pink",
+            AccentChoice::Red => "Red",
+            AccentChoice::Orange => "Orange",
+            AccentChoice::Green => "Green",
+            AccentChoice::Graphite => "Graphite",
+        }
+    }
+}
+
 /// The window's layout (DECISIONS 018 and 025).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -119,6 +163,8 @@ impl SavedLayout {
 pub struct Settings {
     /// Colour theme.
     pub theme: ThemeChoice,
+    /// Accent colour.
+    pub accent: AccentChoice,
     /// Window layout (`layout` in the file).
     #[serde(rename = "layout")]
     pub window_layout: LayoutChoice,
@@ -144,6 +190,7 @@ impl Default for Settings {
     fn default() -> Self {
         Settings {
             theme: ThemeChoice::System,
+            accent: AccentChoice::Default,
             window_layout: LayoutChoice::SplitDesk,
             sidebar_visible: true,
             inspector_visible: true,
@@ -206,6 +253,9 @@ impl Settings {
         };
         if let Some(theme) = field::<ThemeChoice>(&map, "theme") {
             s.theme = theme;
+        }
+        if let Some(accent) = field::<AccentChoice>(&map, "accent") {
+            s.accent = accent;
         }
         if let Some(layout) = field::<LayoutChoice>(&map, "layout") {
             s.window_layout = layout;

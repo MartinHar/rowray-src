@@ -14,7 +14,7 @@ use crate::dialog::OpenDialog;
 use crate::open_file::{OpenEnv, OpenFile, canonical_key};
 use crate::profiles::ProfileEdit;
 use crate::search_history::SearchHistory;
-use crate::settings::{LayoutChoice, Settings, SettingsStore, ThemeChoice};
+use crate::settings::{AccentChoice, LayoutChoice, Settings, SettingsStore, ThemeChoice};
 use crate::ui::debug_overlay::{self, FrameStats};
 use crate::{open_requests, theme, ui};
 
@@ -78,6 +78,8 @@ pub enum Action {
     ClearRecent,
     /// Change the theme.
     SetTheme(ThemeChoice),
+    /// Change the accent colour.
+    SetAccent(AccentChoice),
     /// Show or hide the columns panel.
     ToggleColumns,
     /// Show spaces at the start and end of values as `·` (display only).
@@ -179,7 +181,7 @@ impl RowrayApp {
         if !self.started {
             self.started = true;
             crate::fonts::install(&ctx, self.config.fonts.as_ref());
-            theme::install(&ctx, self.settings.window_layout);
+            theme::install(&ctx, self.settings.window_layout, self.settings.accent);
             theme::apply(&ctx, self.settings.theme);
             open_requests::set_wake(&ctx);
         }
@@ -432,6 +434,11 @@ impl RowrayApp {
                 theme::apply(ctx, choice);
                 self.store.save(&self.settings);
             }
+            Action::SetAccent(accent) => {
+                self.settings.accent = accent;
+                theme::install(ctx, self.settings.window_layout, accent);
+                self.store.save(&self.settings);
+            }
             Action::ToggleColumns => {
                 self.settings.columns_visible = !self.settings.columns_visible;
                 self.store.save(&self.settings);
@@ -439,7 +446,7 @@ impl RowrayApp {
             Action::ShowAbout => self.about.open = true,
             Action::SetLayout(layout) => {
                 self.settings.window_layout = layout;
-                theme::install(ctx, layout);
+                theme::install(ctx, layout, self.settings.accent);
                 self.store.save(&self.settings);
             }
             Action::ToggleSidebar => {

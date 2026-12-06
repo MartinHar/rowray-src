@@ -30,6 +30,15 @@
 results. When Martin reports, record the result in the step section and the session log,
 then move the test out of this list. -->
 
+**Settings menu and accent colour (2026-12-06, DECISIONS 027)**: run from source (`cargo run --release -p rowray-app`).
+1. Split Desk: click Settings (top right). Expected: captions Layout / Theme / Accent; Layout and Theme as segmented controls with the current one filled; eight round swatches, the current one ringed (Layout default has a small dot); a line; Show spaces `⌘.` and Columns with switches at the right; a line; About Rowray. No radio buttons or checkboxes.
+2. Click Green, then Orange, then Layout default. Expected: the menu stays open; the Settings segments, the switches, the main buttons and the selected rows/header change colour at once; Layout default brings back indigo.
+3. Theme → Dark, then Light, then System. Expected: the menu stays open and the swatches change to their dark/light shades.
+4. Click Show spaces's row (on the text, not only the switch). Expected: the switch slides on and leading/trailing spaces show as `·`; ⌘. toggles it too.
+5. Pick Pink, quit Rowray, start it again. Expected: still Pink.
+6. Layout → Native Calm, open the gear menu. Expected: same menu, with Sidebar and Inspector switches instead of Columns; Native Calm's Layout default is blue. Picking an accent works the same.
+7. Click outside the menu and press Escape with it open. Expected: it closes both ways.
+
 **Step 15b · Native Calm, matched to the mockup (2026-12-06, DECISIONS 026)**: run from source (`cargo run --release -p rowray-app`). Keep `docs/design/rowray-design-versions.html` (version 1) open beside it.
 1. Settings → Layout → Native Calm. Expected: one toolbar: ◧, Open, View | Compare | Checks | Group | Rules (blue filled = current; Group and Rules grey, tooltip "coming in a later version"), then at the right the search box with `⌘F`, Export and the gear. No second toolbar row.
 2. Close all files. Expected: a white dashed drop box across the page with "or Open file… / Compare two files…", then Recent files at the left and Saved comparisons at the right.
@@ -497,6 +506,10 @@ Martin (2026-12-06): "can we please have the 1st Native Calm option as well?" �
 
 ## Session log
 
+### 2026-12-06 · Settings menu redesign and accent colour
+- Martin: didn't like the Settings menu; asked for an accent colour picker. Rebuilt the menu (segmented Layout/Theme, accent swatches, switch rows) and added eight preset accents tuned for light and dark, saved in settings (DECISIONS 027). New `accent.rs`, `ui/settings_menu.rs`.
+- Tests: `tests/settings_menu.rs` (accent + theme change and save, Show spaces switch; an ignored render of the open menu), settings round-trip and bad-value fallback cover `accent`, the contrast test now runs over every accent in both layouts and themes. All gates pass (fmt, clippy, tests, deny).
+- Next: Martin's hand test (Manual tests: Settings menu and accent colour).
 ### 2026-12-06 · Native Calm matched to the mockup (step 15b)
 - Martin: Native Calm must be the same as the HTML mockup. I rendered the mockup's five screens and the app's five Native Calm screens side by side. Then I rebuilt the toolbar, sidebar, start screen, grid look, inspector, status bar, Checks and Compare results to match (DECISIONS 026; Martin chose: the toolbar exactly as the mockup, the columns list as a closed section, Group and Rules greyed, the system font in the grid).
 - Tests: `native_calm.rs` +2 (toolbar search and `:N`; Group and Rules greyed, Export). The inspector test closes the inspector with its × now. All gates pass (fmt, clippy, 313 tests, deny).

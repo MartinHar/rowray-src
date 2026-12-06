@@ -234,5 +234,7 @@ fn settings(ui: &mut egui::Ui, app: &RowrayApp, actions: &mut Vec<Action>) {
         t.text,
     );
     let r = r.on_hover_text(super::super::tabs::SETTINGS_TIP);
-    egui::Popup::menu(&r).show(|ui| super::super::tabs::settings_items(ui, app, actions));
+    egui::Popup::menu(&r)
+        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+        .show(|ui| super::super::tabs::settings_items(ui, app, actions));
 }

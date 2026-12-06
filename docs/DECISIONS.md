@@ -220,3 +220,11 @@ Rust + egui; no index cache (re-indexing 1 GB should be fast enough); number rul
 - **Start screen**: a white dashed drop box across the page, "or Open file… Compare two files…", then Recent files at the left and Opening now (else Saved comparisons) at the right.
 - **Segmented control** (both layouts): the mockup's bordered box with the chosen segment filled with the accent.
 - **Still different from the mockup**: the OS draws the title bar; the side-by-side table keeps Row A / Row B and the A / B badges, not "A · id" headings; Group and Rules can't be used yet; Export on a comparison opens its report.
+
+## 027 · 2026-12-06 · Step 15b · Settings menu redesign and accent colour
+**Request (Martin):** "I don't like the design of this menu" and "add a colour accent picker so I can change it".
+**Decision (Claude, design; Martin can change):**
+- The menu (both layouts) is one 248-pt panel: muted captions; Layout and Theme as segmented controls; Accent as a row of colour swatches; Show spaces and the panels as rows with a switch at the right (the whole row toggles; `⌘.` shown beside Show spaces); a line; About Rowray. No radio buttons or checkboxes.
+- The menu stays open while trying a theme or accent (closes on a click outside, Escape, a layout change or About).
+- **Accent**: eight presets, not a free colour picker: Layout default (indigo in Split Desk, blue in Native Calm), Blue, Purple, Pink, Red, Orange, Green, Graphite. Each has its own light and dark values for the accent, the text on it, the selected row and the selected header, so every combination keeps the contrast test (text ≥ 7:1, buttons ≥ 4.5:1). A free picker could make buttons or selections unreadable. Saved as `"accent"` in the settings file; an unknown value falls back to Layout default.
+

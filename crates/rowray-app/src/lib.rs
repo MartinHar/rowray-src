@@ -1,5 +1,6 @@
 //! Rowray desktop app (egui): the window around the data.
 
+pub mod accent;
 mod app;
 pub mod compare;
 pub mod crash;

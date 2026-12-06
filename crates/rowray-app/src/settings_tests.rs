@@ -6,6 +6,7 @@ use super::*;
 fn round_trip() {
     let mut s = Settings {
         theme: ThemeChoice::Dark,
+        accent: AccentChoice::Green,
         window_layout: LayoutChoice::NativeCalm,
         sidebar_visible: false,
         inspector_visible: false,
@@ -15,6 +16,7 @@ fn round_trip() {
         ..Settings::default()
     };
     assert!(s.to_json().contains("\"native_calm\""));
+    assert!(s.to_json().contains("\"accent\": \"green\""));
     s.add_recent(Path::new("/a.csv"));
     assert!(s.put_layout(layout("/a.csv", 3)));
     assert_eq!(Settings::from_json(&s.to_json()), s);
@@ -49,10 +51,11 @@ fn bad_fields_fall_back_one_by_one() {
     let s = Settings::from_json(
         r#"{"theme":"purple","recent_files":["/a.csv",3,"","rel/x.csv","/a.csv","/b.csv"],
             "columns_visible":"yes","columns_width":99999,"show_spaces":1,
-            "layout":"spreadsheet","sidebar_visible":0,"inspector_visible":false}"#,
+            "layout":"spreadsheet","accent":"teal","sidebar_visible":0,"inspector_visible":false}"#,
     );
     assert_eq!(s.theme, ThemeChoice::System);
     assert_eq!(s.window_layout, LayoutChoice::SplitDesk);
+    assert_eq!(s.accent, AccentChoice::Default);
     assert!(s.sidebar_visible && !s.inspector_visible);
     assert_eq!(
         s.recent_files,

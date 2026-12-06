@@ -6,7 +6,6 @@ use eframe::egui::{self, Sense};
 
 use crate::app::{Action, RowrayApp};
 use crate::open_file::FileState;
-use crate::settings::{LayoutChoice, ThemeChoice};
 use crate::theme;
 use crate::ui::kit;
 
@@ -176,100 +175,25 @@ fn tab(
     ((r.inner || whole.clicked()) && !close, close)
 }
 
-/// Settings: layout, theme, Show spaces, columns panel, About Rowray.
+/// Settings: layout, theme, accent, Show spaces, columns panel, About Rowray.
 fn settings_menu(ui: &mut egui::Ui, app: &RowrayApp, actions: &mut Vec<Action>) {
     let w = &mut ui.visuals_mut().widgets;
     w.inactive.bg_stroke = egui::Stroke::NONE;
     w.inactive.weak_bg_fill = egui::Color32::TRANSPARENT;
-    ui.menu_button(
+    egui::containers::menu::MenuButton::new(
         egui::RichText::new(SETTINGS_LABEL).color(theme::tokens(ui).muted),
-        |ui| settings_items(ui, app, actions),
     )
-    .response
+    .config(super::settings_menu::config())
+    .ui(ui, |ui| settings_items(ui, app, actions))
+    .0
     .on_hover_text(SETTINGS_TIP);
 }
 
 /// Tooltip of the Settings menu.
 pub(super) const SETTINGS_TIP: &str =
-    "Layout, theme, Show spaces, the columns panel and About Rowray";
+    "Layout, theme, accent, Show spaces, the columns panel and About Rowray";
 
 /// The items of the Settings menu (both layouts).
 pub(super) fn settings_items(ui: &mut egui::Ui, app: &RowrayApp, actions: &mut Vec<Action>) {
-    {
-        ui.label(egui::RichText::new("Layout").strong());
-        for choice in LayoutChoice::ALL {
-            let tip = match choice {
-                LayoutChoice::SplitDesk => "Tabs, a compare-first Home and the columns panel",
-                LayoutChoice::NativeCalm => {
-                    "A sidebar of files, View / Compare / Checks and a column inspector"
-                }
-            };
-            if ui
-                .radio(app.settings.window_layout == choice, choice.label())
-                .on_hover_text(tip)
-                .clicked()
-            {
-                actions.push(Action::SetLayout(choice));
-                ui.close();
-            }
-        }
-        ui.separator();
-        ui.label(egui::RichText::new("Theme").strong());
-        for choice in ThemeChoice::ALL {
-            if ui
-                .radio(app.settings.theme == choice, choice.label())
-                .clicked()
-            {
-                actions.push(Action::SetTheme(choice));
-                ui.close();
-            }
-        }
-        ui.separator();
-        let mut spaces = app.settings.show_spaces;
-        let shortcut = ui.ctx().format_shortcut(&egui::KeyboardShortcut::new(
-            egui::Modifiers::COMMAND,
-            egui::Key::Period,
-        ));
-        if ui
-            .checkbox(&mut spaces, super::grid::SHOW_SPACES)
-            .on_hover_text(format!(
-                "Spaces at the start and end of values show as · ({shortcut}). Copy and search see the value as stored."
-            ))
-            .changed()
-        {
-            actions.push(Action::ToggleSpaces);
-        }
-        if app.settings.window_layout == LayoutChoice::SplitDesk {
-            let mut columns = app.settings.columns_visible;
-            if ui
-                .checkbox(&mut columns, super::columns::COLUMNS_HEADING)
-                .on_hover_text("The list of columns at the left")
-                .changed()
-            {
-                actions.push(Action::ToggleColumns);
-            }
-        } else {
-            let mut sidebar = app.settings.sidebar_visible;
-            if ui
-                .checkbox(&mut sidebar, super::calm::SIDEBAR)
-                .on_hover_text("Files, Recent, Saved comparisons and the columns at the left")
-                .changed()
-            {
-                actions.push(Action::ToggleSidebar);
-            }
-            let mut inspector = app.settings.inspector_visible;
-            if ui
-                .checkbox(&mut inspector, super::calm::INSPECTOR)
-                .on_hover_text("The selected column's totals and actions at the right")
-                .changed()
-            {
-                actions.push(Action::ToggleInspector);
-            }
-        }
-        ui.separator();
-        if ui.button(super::about::TITLE).clicked() {
-            actions.push(Action::ShowAbout);
-            ui.close();
-        }
-    }
+    super::settings_menu::items(ui, app, actions);
 }
