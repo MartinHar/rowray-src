@@ -5,6 +5,7 @@
 
 use eframe::egui::{self, Color32, Pos2, Rect, Response, Sense, Stroke, pos2, vec2};
 
+use super::hover;
 use crate::theme::{self, Tokens};
 
 /// Height of buttons and fields.
@@ -196,11 +197,9 @@ pub fn button(
     });
     if ui.is_rect_visible(rect) {
         let fill = if selected {
-            t.selected
-        } else if r.hovered() {
-            t.hover
+            hover::fill(ui, &r, t.selected, t.selected)
         } else {
-            t.bg
+            hover::fill(ui, &r, t.bg, t.hover)
         };
         let stroke = if selected { t.accent } else { t.line };
         let p = ui.painter();
@@ -256,11 +255,7 @@ pub fn small_button(ui: &mut egui::Ui, icon: Option<Icon>, text: &str) -> Respon
     let enabled = ui.is_enabled();
     r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, text));
     if ui.is_rect_visible(rect) {
-        let fill = if r.hovered() && enabled {
-            t.hover
-        } else {
-            t.bg
-        };
+        let fill = hover::fill(ui, &r, t.bg, t.hover);
         let p = ui.painter();
         p.rect(
             rect,
@@ -302,12 +297,16 @@ pub fn primary(ui: &mut egui::Ui, icon: Option<Icon>, text: &str) -> Response {
     r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, text));
     if ui.is_rect_visible(rect) {
         let p = ui.painter();
-        let fill = if !enabled {
-            t.muted
-        } else if r.hovered() {
-            t.accent.gamma_multiply(0.9)
+        let fill = if enabled {
+            // Hover darkens the accent a little (lightens it in the dark theme).
+            let toward = if t.dark {
+                Color32::WHITE
+            } else {
+                Color32::BLACK
+            };
+            hover::fill(ui, &r, t.accent, hover::mix(t.accent, toward, 0.12))
         } else {
-            t.accent
+            t.muted
         };
         p.rect_filled(rect, theme::ROUNDING, fill);
         let mut x = rect.left() + 12.0;
@@ -336,8 +335,9 @@ pub fn icon_button(ui: &mut egui::Ui, icon: Icon, label: &str, enabled: bool) ->
         r.on_disabled_hover_text(label)
     };
     r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, label));
-    if r.hovered() && enabled {
-        ui.painter().rect_filled(rect, 4.0, t.hover);
+    if enabled {
+        let fill = hover::fill(ui, &r, Color32::TRANSPARENT, t.hover);
+        ui.painter().rect_filled(rect, 4.0, fill);
     }
     let ink = if enabled { t.text } else { t.line };
     paint_icon(
@@ -362,8 +362,9 @@ pub fn icon_toggle(
     r.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, enabled, on, label));
     if on {
         ui.painter().rect_filled(rect, 4.0, t.selected);
-    } else if r.hovered() && enabled {
-        ui.painter().rect_filled(rect, 4.0, t.hover);
+    } else if enabled {
+        let fill = hover::fill(ui, &r, Color32::TRANSPARENT, t.hover);
+        ui.painter().rect_filled(rect, 4.0, fill);
     }
     let ink = match (enabled, on) {
         (false, _) => t.line,
@@ -395,10 +396,12 @@ pub fn toggle(ui: &mut egui::Ui, on: &mut bool, short: &str, label: &str) -> Res
     r.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, state, label));
     let (fill, ink) = if state {
         (t.selected, t.accent)
-    } else if r.hovered() {
-        (t.hover, t.text)
     } else {
-        (Color32::TRANSPARENT, t.muted)
+        let h = hover::amount(ui, &r);
+        (
+            hover::fill(ui, &r, Color32::TRANSPARENT, t.hover),
+            hover::mix(t.muted, t.text, h),
+        )
     };
     ui.painter().rect_filled(rect, 4.0, fill);
     if state {
@@ -450,9 +453,8 @@ pub fn chip(ui: &mut egui::Ui, text: egui::WidgetText) -> Response {
     );
     let (rect, r) = ui.allocate_exact_size(galley.size() + vec2(12.0, 4.0), Sense::click());
     let t = theme::tokens(ui);
-    if r.hovered() || r.is_pointer_button_down_on() {
-        ui.painter().rect_filled(rect, 4.0, t.hover);
-    }
+    let fill = hover::fill(ui, &r, Color32::TRANSPARENT, t.hover);
+    ui.painter().rect_filled(rect, 4.0, fill);
     ui.painter()
         .galley(rect.center() - galley.size() / 2.0, galley, t.text);
     r

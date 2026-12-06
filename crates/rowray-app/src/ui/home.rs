@@ -6,7 +6,7 @@ use eframe::egui::{self, Sense, Stroke, vec2};
 
 use crate::app::{Action, RowrayApp};
 use crate::theme;
-use crate::ui::kit;
+use crate::ui::{hover, kit};
 
 /// Heading of the Home tab.
 pub const HOME_HEADING: &str = "Open one file to read it. Open two to compare.";
@@ -39,6 +39,8 @@ const SLOT_HEIGHT: f32 = 220.0;
 const SLOT_GAP: f32 = 18.0;
 /// Widest the page gets.
 const PAGE_MAX: f32 = 860.0;
+/// Height of a Recent files row.
+const ROW_H: f32 = 32.0;
 
 pub(super) fn draw(ui: &mut egui::Ui, app: &RowrayApp, actions: &mut Vec<Action>) {
     let t = theme::tokens(ui);
@@ -117,11 +119,17 @@ fn slot(ui: &mut egui::Ui, t: &theme::Tokens, width: f32, s: &Slot) -> bool {
     let (rect, response) = ui.allocate_exact_size(vec2(width, SLOT_HEIGHT), Sense::click());
     let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
     let hovering = ui.input(|i| !i.raw.hovered_files.is_empty());
-    let color = if hovering || response.hovered() {
-        t.accent
+    let lift = if hovering {
+        1.0
     } else {
-        t.line
+        hover::amount(ui, &response)
     };
+    let color = hover::mix(t.line, t.accent, lift);
+    ui.painter().rect_filled(
+        rect.shrink(1.0),
+        theme::ROUNDING,
+        hover::mix(egui::Color32::TRANSPARENT, t.hover, lift * 0.6),
+    );
     let painter = ui.painter_at(rect.expand(2.0));
     let r = rect.shrink(1.0);
     let corners = [
@@ -184,8 +192,7 @@ pub(super) fn recent(
 ) {
     section_heading(ui, t, RECENT_HEADING, |ui| {
         if !app.settings.recent_files.is_empty()
-            && ui
-                .small_button("Clear")
+            && kit::small_button(ui, None, "Clear")
                 .on_hover_text("Empty the Recent list")
                 .clicked()
         {
@@ -205,27 +212,71 @@ pub(super) fn recent(
             .parent()
             .map(|p| p.display().to_string())
             .unwrap_or_default();
-        let line = ui.horizontal(|ui| {
-            ui.set_min_height(30.0);
-            kit::icon(ui, kit::Icon::Clock, t.muted);
-            let row = ui
-                .add(egui::Button::new(name).frame(false).truncate())
-                .on_hover_text(path.display().to_string());
-            ui.add(egui::Label::new(egui::RichText::new(folder).color(t.muted)).truncate());
-            if row.clicked() {
-                actions.push(Action::Open(path.clone()));
+        let row = recent_row(ui, t, &name, &folder).on_hover_text(path.display().to_string());
+        if row.clicked() {
+            actions.push(Action::Open(path.clone()));
+        }
+        row.context_menu(|ui| {
+            if ui.button("Remove from Recent").clicked() {
+                actions.push(Action::RemoveRecent(path.clone()));
+                ui.close();
             }
-            row.context_menu(|ui| {
-                if ui.button("Remove from Recent").clicked() {
-                    actions.push(Action::RemoveRecent(path.clone()));
-                    ui.close();
-                }
-            });
         });
-        let r = line.response.rect;
-        ui.painter()
-            .hline(ui.max_rect().x_range(), r.bottom() + 2.0, (1.0, t.gline));
     }
+}
+
+/// One Recent file: the whole row is one target with a faded hover fill (DECISIONS 030);
+/// the name, then its folder in muted text, both cut with … when long.
+fn recent_row(ui: &mut egui::Ui, t: &theme::Tokens, name: &str, folder: &str) -> egui::Response {
+    let width = ui.available_width();
+    let (rect, r) = ui.allocate_exact_size(vec2(width, ROW_H), Sense::click());
+    let r = r.on_hover_cursor(egui::CursorIcon::PointingHand);
+    r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), name));
+    if !ui.is_rect_visible(rect) {
+        return r;
+    }
+    let p = ui.painter();
+    let fill = hover::fill(ui, &r, egui::Color32::TRANSPARENT, t.hover);
+    p.rect_filled(rect.expand2(vec2(6.0, -1.0)), theme::ROUNDING, fill);
+    p.hline(rect.x_range(), rect.bottom(), Stroke::new(1.0, t.gline));
+    let icon = egui::Rect::from_center_size(
+        egui::pos2(rect.left() + 7.0, rect.center().y),
+        vec2(14.0, 14.0),
+    );
+    kit::paint_icon(p, kit::Icon::Clock, icon, t.muted);
+    let x = rect.left() + 24.0;
+    let room = (rect.right() - x).max(20.0);
+    let font = egui::FontId::proportional(13.0);
+    let name_g = p.layout_job(one_line(name, font.clone(), t.text, room));
+    let name_w = name_g.size().x;
+    p.galley(
+        egui::pos2(x, rect.center().y - name_g.size().y / 2.0),
+        name_g,
+        t.text,
+    );
+    let left = room - name_w - 10.0;
+    if left > 30.0 && !folder.is_empty() {
+        let g = p.layout_job(one_line(folder, font, t.muted, left));
+        let fx = x + name_w + 10.0;
+        p.galley(
+            egui::pos2(fx, rect.center().y - g.size().y / 2.0),
+            g,
+            t.muted,
+        );
+    }
+    r
+}
+
+/// A single line cut with … to `width`.
+fn one_line(
+    text: &str,
+    font: egui::FontId,
+    color: egui::Color32,
+    width: f32,
+) -> egui::text::LayoutJob {
+    let mut job = egui::text::LayoutJob::simple_singleline(text.to_owned(), font, color);
+    job.wrap = egui::text::TextWrapping::truncate_at_width(width);
+    job
 }
 
 /// A profile row being renamed (with the text typed) or asked about before deleting.
@@ -315,15 +366,13 @@ pub(super) fn saved(
                         actions.push(Action::RunProfile(p.name.clone()));
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui
-                            .small_button(DELETE_PROFILE)
+                        if kit::small_button(ui, None, DELETE_PROFILE)
                             .on_hover_text(format!("Delete the profile {}", p.name))
                             .clicked()
                         {
                             editing = Some(Editing::Delete(p.name.clone()));
                         }
-                        if ui
-                            .small_button(RENAME_PROFILE)
+                        if kit::small_button(ui, None, RENAME_PROFILE)
                             .on_hover_text(format!("Rename the profile {}", p.name))
                             .clicked()
                         {
@@ -332,8 +381,7 @@ pub(super) fn saved(
                                 text: p.name.clone(),
                             });
                         }
-                        if ui
-                            .small_button(RUN_PROFILE)
+                        if kit::small_button(ui, None, RUN_PROFILE)
                             .on_hover_text(
                                 "A new comparison set up by this profile; choose the two files",
                             )

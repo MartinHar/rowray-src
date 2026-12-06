@@ -70,9 +70,8 @@ fn ghost(ui: &mut egui::Ui, icon: kit::Icon, label: &str) -> egui::Response {
         egui::Sense::click(),
     );
     r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
-    if r.hovered() {
-        ui.painter().rect_filled(rect, theme::ROUNDING, t.hover);
-    }
+    let fill = crate::ui::hover::fill(ui, &r, egui::Color32::TRANSPARENT, t.hover);
+    ui.painter().rect_filled(rect, theme::ROUNDING, fill);
     kit::paint_icon(
         ui.painter(),
         icon,
@@ -224,9 +223,8 @@ fn settings(ui: &mut egui::Ui, app: &RowrayApp, actions: &mut Vec<Action>) {
         egui::WidgetInfo::labeled(egui::Role::Button, true, crate::ui::SETTINGS_LABEL)
     });
     let t = theme::tokens(ui);
-    if r.hovered() {
-        ui.painter().rect_filled(rect, theme::ROUNDING, t.hover);
-    }
+    let fill = crate::ui::hover::fill(ui, &r, egui::Color32::TRANSPARENT, t.hover);
+    ui.painter().rect_filled(rect, theme::ROUNDING, fill);
     kit::paint_icon(
         ui.painter(),
         kit::Icon::Gear,

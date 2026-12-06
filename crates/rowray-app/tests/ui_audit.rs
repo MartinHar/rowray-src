@@ -147,6 +147,13 @@ fn select_amount(h: &mut Harness<'_, RowrayApp>) {
     });
 }
 
+/// Opens the toolbar's More menu when the toolbar is too narrow for every button.
+fn open_more(h: &mut Harness<'_, RowrayApp>) {
+    if h.query_by_label(grid::MORE_LABEL).is_some() {
+        click(h, grid::MORE_LABEL);
+    }
+}
+
 fn prefix(layout: LayoutChoice) -> &'static str {
     match layout {
         LayoutChoice::SplitDesk => "desk",
@@ -174,8 +181,10 @@ fn file_screens(layout: LayoutChoice) {
         save(&mut h, &format!("{p}-05-filter.png"));
         h.key_press(egui::Key::Escape);
         h.run_steps(3);
+        open_more(&mut h);
         click(&mut h, grid::DETAILS_LABEL);
         save(&mut h, &format!("{p}-06-details.png"));
+        open_more(&mut h);
         click(&mut h, grid::GOTO_LABEL);
         save(&mut h, &format!("{p}-07-goto.png"));
     } else {

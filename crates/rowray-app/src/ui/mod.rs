@@ -13,6 +13,7 @@ pub mod debug_overlay;
 pub(crate) mod dialog;
 pub mod grid;
 mod home;
+pub(crate) mod hover;
 mod icon_only;
 pub(crate) mod kit;
 mod segments;
@@ -184,13 +185,13 @@ pub fn format_bytes(bytes: u64) -> String {
     }
 }
 
-/// `5111750` → `5 111 750` (thin, unambiguous grouping in any locale).
+/// `5111750` → `5,111,750` (comma thousands, as in spreadsheets; DECISIONS 031).
 pub fn format_count(n: u64) -> String {
     group_digits(&n.to_string())
 }
 
 /// A decimal with its whole part grouped like [`format_count`]; the decimals are shown
-/// exactly (`-1234567.50` → `-1 234 567.50`).
+/// exactly (`-1234567.50` → `-1,234,567.50`).
 pub fn format_decimal(d: &rowray_core::Decimal) -> String {
     let s = d.to_string();
     let (sign, rest) = s.strip_prefix('-').map_or(("", s.as_str()), |r| ("-", r));
@@ -204,7 +205,7 @@ fn group_digits(digits: &str) -> String {
     let mut out = String::with_capacity(digits.len() + digits.len() / 3);
     for (i, c) in digits.chars().enumerate() {
         if i > 0 && (digits.len() - i).is_multiple_of(3) {
-            out.push('\u{202f}');
+            out.push(',');
         }
         out.push(c);
     }
@@ -235,10 +236,10 @@ mod tests {
         assert_eq!(format_bytes(1_073_741_917), "1.07 GB");
         assert_eq!(format_count(0), "0");
         assert_eq!(format_count(999), "999");
-        assert_eq!(format_count(5_111_750), "5\u{202f}111\u{202f}750");
+        assert_eq!(format_count(5_111_750), "5,111,750");
         assert_eq!(delimiter_name(b'\t'), "Tab");
         let d = |s: &str| format_decimal(&s.parse().unwrap());
-        assert_eq!(d("-1234567.50"), "-1\u{202f}234\u{202f}567.50");
+        assert_eq!(d("-1234567.50"), "-1,234,567.50");
         assert_eq!(d("999"), "999");
         assert_eq!(d("0.000001"), "0.000001");
     }

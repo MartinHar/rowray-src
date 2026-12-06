@@ -15,6 +15,11 @@ All notable changes to Rowray. Versions follow [Semantic Versioning](https://sem
   B's at the right, rows aligned and scrolled together. Native Calm starts side by side.
 
 ### Changed
+- **Numbers use comma grouping**: totals, row counts and other numbers show as `4,599.9406`
+  and `10,020` (was a thin space). Cell values still show exactly as stored (DECISIONS 031).
+- **Hover animation everywhere** (DECISIONS 030): buttons, toggles, menus, lists and option rows
+  fade their hover colour in and out. Recent files on Home are full-width rows that highlight
+  on hover.
 - **The file toolbar stays on one line** (DECISIONS 029): in a narrower window, Go to row,
   Show spaces and Cell details move into a More menu, then Filter and Sort become icons, then
   Copy and Export join More.

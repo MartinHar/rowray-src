@@ -145,7 +145,7 @@ fn only_the_rows_and_columns_on_screen_are_read() {
     assert_eq!(rows_on_screen(&h).last(), Some(&99_999));
     assert_eq!(drawn(&h, 99_999, 0).as_deref(), Some("099999"));
     assert_eq!(grid(&h).cursor, Some((99_999, 0)));
-    h.get_by_label("Row 100\u{202f}000 of 100\u{202f}000");
+    h.get_by_label("Row 100,000 of 100,000");
 
     // 300 columns: only those on screen are drawn.
     let h = open(dir.file("wide.csv", &wide(300)));

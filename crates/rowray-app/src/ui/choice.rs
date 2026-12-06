@@ -80,8 +80,9 @@ pub fn row(
             r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, title))
         }
     }
-    if r.hovered() && enabled {
-        p.rect_filled(rect.expand2(vec2(6.0, 0.0)), theme::ROUNDING, t.hover);
+    if enabled {
+        let fill = super::hover::fill(ui, &r, Color32::TRANSPARENT, t.hover);
+        p.rect_filled(rect.expand2(vec2(6.0, 0.0)), theme::ROUNDING, fill);
     }
     let x = rect.left() + MARK_W;
     let title_top = rect.top() + PAD_Y;

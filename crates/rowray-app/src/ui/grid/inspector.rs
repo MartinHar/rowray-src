@@ -262,9 +262,10 @@ fn line(
     let (rect, r) = ui.allocate_exact_size(egui::vec2(w, 22.0), sense);
     let label_owned = format!("{label} {value}");
     r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &label_owned));
-    if click && r.hovered() {
+    if click {
+        let fill = crate::ui::hover::fill(ui, &r, egui::Color32::TRANSPARENT, t.hover);
         ui.painter()
-            .rect_filled(rect.expand2(egui::vec2(4.0, 0.0)), 4.0, t.hover);
+            .rect_filled(rect.expand2(egui::vec2(4.0, 0.0)), 4.0, fill);
     }
     let y = rect.center().y;
     ui.painter().text(

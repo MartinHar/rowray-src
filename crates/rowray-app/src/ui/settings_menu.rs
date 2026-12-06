@@ -145,10 +145,9 @@ fn divider(ui: &mut egui::Ui) {
 /// A full-width row with a hover fill. Returns the row's response and rect.
 fn row(ui: &mut egui::Ui, t: &Tokens) -> (egui::Response, Rect) {
     let (rect, r) = ui.allocate_exact_size(vec2(WIDTH, ROW_H), Sense::click());
-    if r.hovered() {
-        ui.painter()
-            .rect_filled(rect.expand2(vec2(4.0, 0.0)), theme::ROUNDING, t.hover);
-    }
+    let fill = super::hover::fill(ui, &r, Color32::TRANSPARENT, t.hover);
+    ui.painter()
+        .rect_filled(rect.expand2(vec2(4.0, 0.0)), theme::ROUNDING, fill);
     (r, rect)
 }
 
@@ -226,11 +225,7 @@ fn swatches(ui: &mut egui::Ui, current: AccentChoice) -> Option<AccentChoice> {
                 p.circle_stroke(c, SWATCH / 2.0 + 2.0, Stroke::new(1.5, color));
                 p.circle_filled(c, SWATCH / 2.0 - 1.5, color);
             } else {
-                let radius = if r.hovered() {
-                    SWATCH / 2.0 + 1.0
-                } else {
-                    SWATCH / 2.0
-                };
+                let radius = SWATCH / 2.0 + crate::ui::hover::amount(ui, &r);
                 p.circle_filled(c, radius, color);
             }
             if choice == AccentChoice::Default {

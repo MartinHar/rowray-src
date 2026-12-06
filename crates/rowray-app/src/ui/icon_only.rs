@@ -2,6 +2,7 @@
 //! bordered and accent buttons without the text. The text stays the accessible name and
 //! the start of the tooltip, and a count shows as a small tag.
 
+use crate::ui::hover;
 use eframe::egui::{self, Rect, Response, Sense, Stroke, pos2, vec2};
 
 use crate::theme;
@@ -51,18 +52,21 @@ fn paint(
     if ui.is_rect_visible(rect) {
         let p = ui.painter();
         let (fill, stroke, ink) = if primary {
-            let fill = if r.hovered() {
-                t.accent.gamma_multiply(0.9)
+            let toward = if t.dark {
+                egui::Color32::WHITE
             } else {
-                t.accent
+                egui::Color32::BLACK
             };
+            let fill = hover::fill(ui, &r, t.accent, hover::mix(t.accent, toward, 0.12));
             (fill, Stroke::NONE, t.on_accent)
         } else if selected {
             (t.selected, Stroke::new(1.0, t.accent), t.text)
-        } else if r.hovered() {
-            (t.hover, Stroke::new(1.0, t.line), t.text)
         } else {
-            (t.bg, Stroke::new(1.0, t.line), t.text)
+            (
+                hover::fill(ui, &r, t.bg, t.hover),
+                Stroke::new(1.0, t.line),
+                t.text,
+            )
         };
         p.rect(
             rect,

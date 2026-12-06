@@ -150,8 +150,11 @@ impl Header<'_, '_> {
                 painter
                     .with_clip_rect(clip)
                     .rect_filled(cell, 0.0, t.selected_head);
-            } else if r.hovered() || dragging == Some(c.pos) {
+            } else if dragging == Some(c.pos) {
                 painter.with_clip_rect(clip).rect_filled(cell, 0.0, t.hover);
+            } else {
+                let fill = crate::ui::hover::fill(ui, &r, egui::Color32::TRANSPARENT, t.hover);
+                painter.with_clip_rect(clip).rect_filled(cell, 0.0, fill);
             }
             let color = if columns.is_extra(c.id) {
                 t.warn

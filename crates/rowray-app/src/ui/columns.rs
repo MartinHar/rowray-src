@@ -102,8 +102,11 @@ pub(super) fn draw(ui: &mut egui::Ui, grid: &mut GridState, file_id: u64) {
                 row.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name));
                 if Some(c) == current {
                     ui.painter().rect_filled(rect, 4.0, t.selected);
-                } else if row.hovered() || st.dragging == Some(c) {
+                } else if st.dragging == Some(c) {
                     ui.painter().rect_filled(rect, 4.0, t.hover);
+                } else {
+                    let fill = super::hover::fill(ui, &row, egui::Color32::TRANSPARENT, t.hover);
+                    ui.painter().rect_filled(rect, 4.0, fill);
                 }
                 let mut child = ui.new_child(
                     egui::UiBuilder::new()

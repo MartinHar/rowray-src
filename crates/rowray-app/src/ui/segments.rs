@@ -70,8 +70,9 @@ pub fn segments(ui: &mut egui::Ui, items: &[Segment<'_>]) -> Option<usize> {
         };
         if s.on {
             p.rect_filled(rect, corners, t.accent);
-        } else if r.hovered() && s.enabled {
-            p.rect_filled(rect, corners, t.hover);
+        } else if s.enabled {
+            let fill = crate::ui::hover::fill(ui, &r, egui::Color32::TRANSPARENT, t.hover);
+            ui.painter().rect_filled(rect, corners, fill);
         }
         if k > 0 {
             p.vline(rect.left(), rect.y_range(), Stroke::new(1.0, t.line));

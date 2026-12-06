@@ -139,10 +139,8 @@ fn page_switch(ui: &mut egui::Ui, t: &theme::Tokens, grid: &mut GridState) {
         };
         let fill = if on {
             t.accent
-        } else if r.hovered() {
-            t.hover
         } else {
-            t.bg
+            crate::ui::hover::fill(ui, &r, t.bg, t.hover)
         };
         ui.painter().rect(
             rect,

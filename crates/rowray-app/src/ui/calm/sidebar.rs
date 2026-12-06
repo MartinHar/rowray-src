@@ -178,12 +178,13 @@ impl Item<'_> {
             pos2(rect.right() - 4.0 - kit::SMALL_H / 2.0, rect.center().y),
             vec2(kit::SMALL_H, kit::SMALL_H),
         );
+        let fill = if self.selected {
+            t.selected
+        } else {
+            crate::ui::hover::fill(ui, &r, egui::Color32::TRANSPARENT, t.hover)
+        };
         let p = ui.painter();
-        if self.selected {
-            p.rect_filled(rect, 5.0, t.selected);
-        } else if r.hovered() {
-            p.rect_filled(rect, 5.0, t.hover);
-        }
+        p.rect_filled(rect, 5.0, fill);
         let mut x = rect.left() + 8.0;
         let icon_rect = Rect::from_center_size(pos2(x + 7.5, rect.center().y), vec2(15.0, 15.0));
         if self.busy {
@@ -223,9 +224,8 @@ impl Item<'_> {
             if show_close {
                 let c = ui.interact(close_rect, cid, Sense::click());
                 c.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &label));
-                if c.hovered() {
-                    ui.painter().rect_filled(close_rect, 4.0, t.line);
-                }
+                let fill = crate::ui::hover::fill(ui, &c, egui::Color32::TRANSPARENT, t.line);
+                ui.painter().rect_filled(close_rect, 4.0, fill);
                 kit::paint_icon(
                     ui.painter(),
                     kit::Icon::Close,

@@ -251,10 +251,8 @@ fn pill(
     });
     let fill = if on {
         t.accent.gamma_multiply(0.14)
-    } else if r.hovered() {
-        t.hover
     } else {
-        t.bg
+        crate::ui::hover::fill(ui, &r, t.bg, t.hover)
     };
     let p = ui.painter();
     p.rect(

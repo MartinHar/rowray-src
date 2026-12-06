@@ -242,10 +242,9 @@ fn row(
 ) -> bool {
     let total = ui.available_width();
     let (rect, r) = ui.allocate_exact_size(vec2(total, ROW_H), Sense::hover());
+    let fill = crate::ui::hover::fill(ui, &r, egui::Color32::TRANSPARENT, t.selected);
     let p = ui.painter();
-    if r.hovered() {
-        p.rect_filled(rect, 0.0, t.selected);
-    }
+    p.rect_filled(rect, 0.0, fill);
     p.hline(rect.x_range(), rect.bottom() - 0.5, (1.0, t.gline));
     let y = rect.center().y;
     let mut x = rect.left();

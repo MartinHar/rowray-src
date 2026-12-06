@@ -30,6 +30,12 @@
 results. When Martin reports, record the result in the step section and the session log,
 then move the test out of this list. -->
 
+**Hover fade and comma grouping (2026-12-06, DECISIONS 030, 031)**: run from source (`cargo run --release -p rowray-app`), with at least two files in Recent.
+1. On Home, move the pointer slowly over a Recent file row. Expected: the whole row gets a light fill that fades in (not an instant switch), the pointer is a hand, and it fades out when you leave. Click: the file opens. Right-click: Remove from Recent works. Clear (top right of the list) fades too.
+2. Hover each drop box. Expected: the dashed border fades to the accent colour with a light fill.
+3. In a file and in both layouts, hover toolbar buttons, Filter / Sort, segmented controls (Data / Health), column rows, header cells, Settings menu rows and accent swatches. Expected: each fades in and out; pressing darkens slightly. Disabled buttons don't react.
+4. Select a number column with values over 1,000. Expected: Sum, Average, Min and Max show `4,599.9406` style; the row count shows `10,020 rows` and `Row 1 of 10,020`. Click Sum: the clipboard has the plain value with no commas. Go to row accepts `1,000`.
+
 **One-line toolbar; Sum and Count always shown (2026-12-06, DECISIONS 029)**: run from source (`cargo run --release -p rowray-app`), Split Desk, open a CSV with a number column, click that column's header.
 1. Make the window full-screen. Expected: every toolbar button in one line (Go to row…, Show spaces, Cell details, Copy, Export, Compare with…).
 2. Narrow the window step by step. Expected, always one toolbar line: first a **More** button replaces Go to row / Show spaces / Cell details and the search field gets shorter; then Filter and Sort become icons (hover shows their names); then Copy and Export move into More and Compare with… becomes an icon. Nothing overlaps.
@@ -522,6 +528,10 @@ Martin (2026-12-06): "can we please have the 1st Native Calm option as well?" �
 
 ## Session log
 
+### 2026-12-06 · Hover fade and comma grouping
+- Martin: "the buttons don't have hover animation", "also the recent list items", then "make these numbers formatted, 4,599.9406". Added `ui/hover.rs` and moved every custom-painted control onto it; Recent files are now full-width hover rows (DECISIONS 030). Number grouping changed from thin spaces to commas (DECISIONS 031).
+- Tests: `grid.rs` and the `ui/mod.rs` unit test expect comma grouping; `ui_audit.rs` opens More before Cell details / Go to row (it broke when those moved into More). All gates pass; audit renders checked (commas in the status bar).
+- Next: Martin's hand test (Manual tests: Hover fade and comma grouping).
 ### 2026-12-06 · One-line toolbar; Sum and Count always shown
 - Martin: "fix it" (the toolbar wrap), "I want sum count to be always visible rest up to you". Toolbar now picks Full / Compact / Narrow / Tight by measured width with a More menu and icon buttons (`ui/icon_only.rs`); status bar lays out totals first and gives way on the left; Sum shows "—" with no numbers (DECISIONS 029). Rendered 1280 / 1000 / 820 pt (`ui_audit.rs` `desk_narrow`) and checked.
 - Tests: `totals.rs` — the narrow test now checks Sum and Count stay on one line inside the window down to 520 pt (replaces "totals move to a second line"); new tests for "Sum —" and the More menu. `view.rs` opens Go to row through More when the bar is narrow. All gates pass.
