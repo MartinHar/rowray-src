@@ -251,3 +251,7 @@ Rust + egui; no index cache (re-indexing 1 GB should be fast enough); number rul
 ## 031 · 2026-12-06 · Step 15b · Numbers grouped with commas
 **Request (Martin):** show `4,599.9406` instead of `4 599.9406`.
 **Decision (Martin):** every number Rowray itself shows (totals, row counts, Row N of M, sizes of lists) groups thousands with a comma and uses a point for decimals, as in spreadsheets. This replaces the thin-space grouping of the totals decision above. Cell values are still shown exactly as stored, and a click on a total still copies the plain value (`4599.9406`). Go to row accepts commas, spaces, `_` and `'` as before.
+
+## 032 · 2026-12-06 · Step 15b · One loading indicator per place; tab bar hover
+**Request (Martin):** three loaders on one page ("maybe we can remove the big circle as we have the progress bar"); hovering + showed no animation.
+**Decision (Claude, design; Martin can change):** while a file opens or its rows are counted, the panel above the grid is one line (what is happening and the file name at the left; percent, time and Cancel at the right) over a slim 4 pt accent bar on a grey track, at most 420 pt wide. No spinner there: the tab keeps its small spinner (it shows which tab is busy from any tab), and the status bar keeps "Rows: counting… N %". The bar is a progress indicator for screen readers. The tab bar's grey is almost the usual hover colour, so + and Settings on it fade to the line colour instead; Settings is now a kit-style text button (muted text that darkens, fill that fades, stays filled while its menu is open).

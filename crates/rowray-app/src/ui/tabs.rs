@@ -76,7 +76,8 @@ pub(super) fn draw(ui: &mut egui::Ui, app: &RowrayApp, actions: &mut Vec<Action>
             egui::Modifiers::COMMAND,
             egui::Key::O,
         ));
-        if kit::icon_button(ui, kit::Icon::Plus, OPEN_TAB, true)
+        let on_bar = theme::tokens(ui).line;
+        if kit::icon_button_on(ui, kit::Icon::Plus, OPEN_TAB, true, on_bar)
             .on_hover_text(format!("{OPEN_TAB} ({shortcut})"))
             .clicked()
         {
@@ -177,16 +178,32 @@ fn tab(
 
 /// Settings: layout, theme, accent, Show spaces, columns panel, About Rowray.
 fn settings_menu(ui: &mut egui::Ui, app: &RowrayApp, actions: &mut Vec<Action>) {
-    let w = &mut ui.visuals_mut().widgets;
-    w.inactive.bg_stroke = egui::Stroke::NONE;
-    w.inactive.weak_bg_fill = egui::Color32::TRANSPARENT;
-    egui::containers::menu::MenuButton::new(
-        egui::RichText::new(SETTINGS_LABEL).color(theme::tokens(ui).muted),
-    )
-    .config(super::settings_menu::config())
-    .ui(ui, |ui| settings_items(ui, app, actions))
-    .0
-    .on_hover_text(SETTINGS_TIP);
+    let r = bar_button(ui, SETTINGS_LABEL).on_hover_text(SETTINGS_TIP);
+    egui::Popup::menu(&r)
+        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+        .show(|ui| settings_items(ui, app, actions));
+}
+
+/// A borderless text button on the tab bar: muted text that darkens, and a fill that fades
+/// in on hover (DECISIONS 030), in a colour that shows on the bar's grey.
+fn bar_button(ui: &mut egui::Ui, text: &str) -> egui::Response {
+    let t = theme::tokens(ui);
+    let font = egui::FontId::proportional(13.0);
+    let g = ui.painter().layout_no_wrap(text.to_owned(), font, t.muted);
+    let size = egui::vec2(g.size().x + 16.0, kit::SMALL_H + 4.0);
+    let (rect, r) = ui.allocate_exact_size(size, egui::Sense::click());
+    r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, text));
+    let open = egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(&r));
+    let fill = if open {
+        t.line
+    } else {
+        super::hover::fill(ui, &r, egui::Color32::TRANSPARENT, t.line)
+    };
+    let ink = super::hover::mix(t.muted, t.text, super::hover::amount(ui, &r));
+    let p = ui.painter();
+    p.rect_filled(rect, 5.0, fill);
+    p.galley(rect.center() - g.size() / 2.0, g, ink);
+    r
 }
 
 /// Tooltip of the Settings menu.

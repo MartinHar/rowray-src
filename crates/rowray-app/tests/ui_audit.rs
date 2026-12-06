@@ -5,6 +5,8 @@
 //! `$ROWRAY_SCREENS` (default `target/ui-audit`).
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant};
 
 use eframe::egui::{self, Event, Modifiers, PointerButton};
@@ -51,13 +53,24 @@ fn harness(
     files: Vec<PathBuf>,
     layout: LayoutChoice,
 ) -> Harness<'static, RowrayApp> {
-    let config = AppConfig {
+    harness_held(dir, files, layout, None)
+}
+
+/// [`harness`] with row counting held (to see the loading state).
+fn harness_held(
+    dir: &TempDir,
+    files: Vec<PathBuf>,
+    layout: LayoutChoice,
+    hold: Option<Arc<AtomicBool>>,
+) -> Harness<'static, RowrayApp> {
+    let mut config = AppConfig {
         files,
         fonts: Some(rowray_app::fonts::system()),
         settings_path: Some(dir.0.join("config/settings.json")),
         temp_dir: Some(dir.0.join("conv")),
         ..AppConfig::default()
     };
+    config.hold_indexing = hold;
     let mut h = Harness::builder()
         .with_size(SIZE)
         .with_pixels_per_point(SCALE)
@@ -191,6 +204,27 @@ fn file_screens(layout: LayoutChoice) {
         click(&mut h, rowray_app::ui::calm::EXPORT_BUTTON);
         save(&mut h, &format!("{p}-03-export-dialog.png"));
     }
+}
+
+/// The file while its rows are still being counted.
+#[test]
+#[ignore = "renders PNGs for a design review"]
+fn desk_loading() {
+    let dir = TempDir::new("desk-loading");
+    let hold = Arc::new(AtomicBool::new(true));
+    let mut h = harness_held(
+        &dir,
+        vec![transactions(&dir)],
+        LayoutChoice::SplitDesk,
+        Some(hold),
+    );
+    wait(&mut h, "counting", |a| {
+        matches!(
+            a.active_file().map(|f| &f.state),
+            Some(FileState::Indexing { .. })
+        )
+    });
+    save(&mut h, "desk-30-loading.png");
 }
 
 #[test]

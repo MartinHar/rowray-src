@@ -7,7 +7,7 @@ use rowray_core::{CsvSource, FileChange};
 use crate::app::{Action, RowrayApp};
 use crate::open_file::{FileState, OpenFile};
 use crate::theme;
-use crate::ui::grid;
+use crate::ui::{grid, kit};
 
 /// Label of the Cancel button while a file opens.
 pub const CANCEL_LABEL: &str = "Cancel";
@@ -165,24 +165,53 @@ fn banner(ui: &mut egui::Ui, id: u64, change: FileChange, actions: &mut Vec<Acti
         });
 }
 
+/// Opening or counting rows: one line (what, the file, percent and time, Cancel) over a
+/// slim bar. No spinner here: the tab already has one (DECISIONS 032).
 fn progress(ui: &mut egui::Ui, file: &OpenFile, what: &str, actions: &mut Vec<Action>) {
+    let t = theme::tokens(ui);
     let (fraction, elapsed) = file.progress().unwrap_or((0.0, Default::default()));
+    let fraction = fraction.clamp(0.0, 1.0);
+    let width = ui.available_width().min(PROGRESS_W);
+    ui.add_space(12.0);
     ui.horizontal(|ui| {
-        ui.spinner();
-        ui.label(format!("{what} {}", file.name));
+        ui.add_space(12.0);
+        ui.vertical(|ui| {
+            ui.set_width(width);
+            ui.horizontal(|ui| {
+                ui.label(format!("{what} {}", file.name));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if kit::small_button(ui, None, CANCEL_LABEL).clicked() {
+                        actions.push(Action::Cancel(file.id));
+                    }
+                    ui.label(
+                        egui::RichText::new(format!(
+                            "{:.0} %  ·  {:.1} s",
+                            fraction * 100.0,
+                            elapsed.as_secs_f64()
+                        ))
+                        .color(t.muted),
+                    );
+                });
+            });
+            ui.add_space(6.0);
+            let (rect, r) = ui.allocate_exact_size(egui::vec2(width, 4.0), egui::Sense::hover());
+            r.widget_info(|| {
+                let mut info =
+                    egui::WidgetInfo::labeled(egui::Role::ProgressIndicator, true, "Progress");
+                info.value = Some(f64::from(fraction) * 100.0);
+                info
+            });
+            let p = ui.painter();
+            p.rect_filled(rect, 2.0, t.line);
+            let done = egui::Rect::from_min_size(rect.min, egui::vec2(width * fraction, 4.0));
+            p.rect_filled(done, 2.0, t.accent);
+        });
     });
-    ui.horizontal(|ui| {
-        ui.add(
-            egui::ProgressBar::new(fraction)
-                .desired_width(320.0)
-                .show_percentage(),
-        );
-        ui.weak(format!("{:.1} s", elapsed.as_secs_f64()));
-        if ui.button(CANCEL_LABEL).clicked() {
-            actions.push(Action::Cancel(file.id));
-        }
-    });
+    ui.add_space(12.0);
 }
+
+/// Widest the loading bar gets.
+const PROGRESS_W: f32 = 420.0;
 
 fn failed(
     ui: &mut egui::Ui,

@@ -15,6 +15,9 @@ All notable changes to Rowray. Versions follow [Semantic Versioning](https://sem
   B's at the right, rows aligned and scrolled together. Native Calm starts side by side.
 
 ### Changed
+- **Calmer loading**: the big spinner above the grid is gone; one line with percent, time
+  and Cancel over a slim progress bar. The tab's small spinner and the status bar stay
+  (DECISIONS 032). The + and Settings buttons on the tab bar now visibly highlight on hover.
 - **Numbers use comma grouping**: totals, row counts and other numbers show as `4,599.9406`
   and `10,020` (was a thin space). Cell values still show exactly as stored (DECISIONS 031).
 - **Hover animation everywhere** (DECISIONS 030): buttons, toggles, menus, lists and option rows

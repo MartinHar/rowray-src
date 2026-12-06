@@ -327,6 +327,19 @@ pub fn primary(ui: &mut egui::Ui, icon: Option<Icon>, text: &str) -> Response {
 
 /// Borderless small button with an icon only. Its accessible name is `label`.
 pub fn icon_button(ui: &mut egui::Ui, icon: Icon, label: &str, enabled: bool) -> Response {
+    let hover = theme::tokens(ui).hover;
+    icon_button_on(ui, icon, label, enabled, hover)
+}
+
+/// [`icon_button`] on a grey bar: `hover` is a fill that shows on that bar (the tab bar's
+/// own grey is almost the usual hover colour).
+pub fn icon_button_on(
+    ui: &mut egui::Ui,
+    icon: Icon,
+    label: &str,
+    enabled: bool,
+    hover: Color32,
+) -> Response {
     let t = theme::tokens(ui);
     let (rect, r) = ui.allocate_exact_size(vec2(SMALL_H, SMALL_H), Sense::click());
     let r = if enabled {
@@ -336,7 +349,7 @@ pub fn icon_button(ui: &mut egui::Ui, icon: Icon, label: &str, enabled: bool) ->
     };
     r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, label));
     if enabled {
-        let fill = hover::fill(ui, &r, Color32::TRANSPARENT, t.hover);
+        let fill = hover::fill(ui, &r, Color32::TRANSPARENT, hover);
         ui.painter().rect_filled(rect, 4.0, fill);
     }
     let ink = if enabled { t.text } else { t.line };
