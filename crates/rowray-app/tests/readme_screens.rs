@@ -227,3 +227,17 @@ fn compare_setup() {
     });
     save(&mut h, "compare-setup.png");
 }
+
+#[test]
+#[ignore = "writes the README screenshots; run on demand"]
+fn home_light() {
+    let mut h = harness(Vec::new(), egui::Theme::Light);
+    save(&mut h, "home.png");
+}
+
+#[test]
+#[ignore = "writes the README screenshots; run on demand"]
+fn home_dark() {
+    let mut h = harness(Vec::new(), egui::Theme::Dark);
+    save(&mut h, "home-dark.png");
+}

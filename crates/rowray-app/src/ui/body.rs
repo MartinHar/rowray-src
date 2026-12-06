@@ -138,8 +138,12 @@ fn failed(
 ) {
     let t = theme::tokens(ui);
     ui.heading(&file.name);
-    ui.label(egui::RichText::new(message).color(t.error));
-    ui.weak(file.path.display().to_string());
+    // Selectable: the message and the path are worth copying into a bug report.
+    ui.add(egui::Label::new(egui::RichText::new(message).color(t.error)).selectable(true));
+    ui.add(
+        egui::Label::new(egui::RichText::new(file.path.display().to_string()).weak())
+            .selectable(true),
+    );
     ui.horizontal(|ui| {
         if ui.button("Try again").clicked() {
             actions.push(Action::Reload(file.id));

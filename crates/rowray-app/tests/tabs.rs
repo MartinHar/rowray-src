@@ -73,3 +73,35 @@ fn clicking_the_close_button_closes_a_comparison_tab() {
     assert!(h.state().compares.is_empty(), "the × closed the comparison");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// Hovering a tab or a label shows the arrow, not the text cursor (Martin, 2026-12-06):
+/// labels are not selectable by default.
+#[test]
+fn hovering_tabs_and_labels_shows_the_arrow() {
+    let (config, dir) = setup("cursor");
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1200.0, 800.0))
+        .build_ui_state(
+            |ui, app: &mut RowrayApp| app.show(ui),
+            RowrayApp::new(config),
+        );
+    for _ in 0..200 {
+        h.step();
+        if h.state().files.first().is_some_and(|f| !f.state.is_busy()) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    h.run_steps(3);
+    for label in [
+        rowray_app::ui::HOME_TAB,
+        "a.csv",
+        rowray_app::ui::SETTINGS_LABEL,
+    ] {
+        h.get_by_label(label).hover();
+        h.run_steps(2);
+        let cursor = h.output().platform_output.cursor_icon;
+        assert_ne!(cursor, egui::CursorIcon::Text, "text cursor over {label}");
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}

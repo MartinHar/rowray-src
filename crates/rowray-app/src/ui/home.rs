@@ -35,6 +35,8 @@ pub const CONFIRM_DELETE: &str = "Yes, delete";
 pub const NEW_NAME: &str = "New name";
 /// Height of the drop slot.
 const SLOT_HEIGHT: f32 = 220.0;
+/// Space between the two slots (and the two lists under them).
+const SLOT_GAP: f32 = 18.0;
 /// Widest the page gets.
 const PAGE_MAX: f32 = 860.0;
 
@@ -54,8 +56,8 @@ pub(super) fn draw(ui: &mut egui::Ui, app: &RowrayApp, actions: &mut Vec<Action>
                     ui.add_space(4.0);
                     ui.label(egui::RichText::new(READ_ONLY_NOTE).color(t.muted));
                     ui.add_space(20.0);
+                    let w = (ui.available_width() - SLOT_GAP) / 2.0;
                     ui.horizontal(|ui| {
-                        let w = (ui.available_width() - 18.0) / 2.0;
                         let open = Slot {
                             icon: kit::Icon::File,
                             title: EMPTY_HINT,
@@ -67,7 +69,7 @@ pub(super) fn draw(ui: &mut egui::Ui, app: &RowrayApp, actions: &mut Vec<Action>
                         if slot(ui, &t, w, &open) {
                             actions.push(Action::OpenDialog);
                         }
-                        ui.add_space(10.0);
+                        ui.add_space(SLOT_GAP - ui.spacing().item_spacing.x);
                         let two = Slot {
                             icon: kit::Icon::Compare,
                             title: COMPARE_SLOT,
@@ -81,9 +83,17 @@ pub(super) fn draw(ui: &mut egui::Ui, app: &RowrayApp, actions: &mut Vec<Action>
                         }
                     });
                     ui.add_space(26.0);
-                    ui.columns(2, |cols| {
-                        saved(&mut cols[0], &t, app, actions);
-                        recent(&mut cols[1], &t, app, actions);
+                    // Two lists under the two slots, each as wide as the slot above it.
+                    ui.horizontal_top(|ui| {
+                        ui.vertical(|ui| {
+                            ui.set_width(w);
+                            saved(ui, &t, app, actions);
+                        });
+                        ui.add_space(SLOT_GAP - ui.spacing().item_spacing.x);
+                        ui.vertical(|ui| {
+                            ui.set_width(w);
+                            recent(ui, &t, app, actions);
+                        });
                     });
                     ui.add_space(28.0);
                 });
@@ -105,6 +115,7 @@ struct Slot {
 /// A dashed slot with an icon, a title and a link; `true` when clicked.
 fn slot(ui: &mut egui::Ui, t: &theme::Tokens, width: f32, s: &Slot) -> bool {
     let (rect, response) = ui.allocate_exact_size(vec2(width, SLOT_HEIGHT), Sense::click());
+    let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
     let hovering = ui.input(|i| !i.raw.hovered_files.is_empty());
     let color = if hovering || response.hovered() {
         t.accent
@@ -143,25 +154,37 @@ fn slot(ui: &mut egui::Ui, t: &theme::Tokens, width: f32, s: &Slot) -> bool {
         .add(
             egui::Button::new(egui::RichText::new(s.link).color(t.accent).underline()).frame(false),
         )
-        .on_hover_text(s.tip);
+        .on_hover_text(s.tip)
+        .on_hover_cursor(egui::CursorIcon::PointingHand);
     inner.label(egui::RichText::new(s.note).color(t.muted));
     link.clicked() || response.clicked()
 }
 
+/// A list heading with optional buttons at the right; one height for every list, so the
+/// two lists side by side start on the same line.
+fn section_heading(
+    ui: &mut egui::Ui,
+    t: &theme::Tokens,
+    text: &str,
+    buttons: impl FnOnce(&mut egui::Ui),
+) {
+    ui.horizontal(|ui| {
+        ui.set_min_height(ui.spacing().interact_size.y);
+        ui.label(crate::fonts::bold(text).size(11.5).color(t.muted));
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), buttons);
+    });
+}
+
 /// Recent files: open, remove (right-click), clear.
 fn recent(ui: &mut egui::Ui, t: &theme::Tokens, app: &RowrayApp, actions: &mut Vec<Action>) {
-    ui.horizontal(|ui| {
-        ui.label(crate::fonts::bold(RECENT_HEADING).size(11.5).color(t.muted));
-        if !app.settings.recent_files.is_empty() {
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui
-                    .small_button("Clear")
-                    .on_hover_text("Empty the Recent list")
-                    .clicked()
-                {
-                    actions.push(Action::ClearRecent);
-                }
-            });
+    section_heading(ui, t, RECENT_HEADING, |ui| {
+        if !app.settings.recent_files.is_empty()
+            && ui
+                .small_button("Clear")
+                .on_hover_text("Empty the Recent list")
+                .clicked()
+        {
+            actions.push(Action::ClearRecent);
         }
     });
     if app.settings.recent_files.is_empty() {
@@ -209,11 +232,7 @@ enum Editing {
 
 /// Saved comparisons: run on new files, rename, delete (asks first).
 fn saved(ui: &mut egui::Ui, t: &theme::Tokens, app: &RowrayApp, actions: &mut Vec<Action>) {
-    ui.label(
-        crate::fonts::bold(SAVED_COMPARISONS)
-            .size(11.5)
-            .color(t.muted),
-    );
+    section_heading(ui, t, SAVED_COMPARISONS, |_| {});
     let profiles = &app.settings.profiles;
     if profiles.is_empty() {
         ui.label(

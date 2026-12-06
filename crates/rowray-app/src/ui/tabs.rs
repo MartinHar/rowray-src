@@ -19,7 +19,7 @@ pub const SETTINGS_LABEL: &str = "Settings";
 /// Widest file tab, in points.
 const TAB_MAX: f32 = 220.0;
 /// Height of a tab.
-const TAB_HEIGHT: f32 = 32.0;
+const TAB_HEIGHT: f32 = 28.0;
 
 pub(super) fn draw(ui: &mut egui::Ui, app: &RowrayApp, actions: &mut Vec<Action>) {
     let t = theme::tokens(ui);

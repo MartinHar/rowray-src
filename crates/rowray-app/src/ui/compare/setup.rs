@@ -320,6 +320,7 @@ fn columns_table(ui: &mut egui::Ui, t: &Tokens, doc: &mut CompareDoc) {
                 if s.ignore_order {
                     let shown = b_name.clone().unwrap_or_else(|| "—".to_owned());
                     egui::ComboBox::from_id_salt(("compare-map", f))
+                        .icon(kit::combo_icon)
                         .selected_text(shown)
                         .width(150.0)
                         .show_ui(ui, |ui| {

@@ -42,7 +42,7 @@ pub fn draw(ui: &mut egui::Ui, app: &mut RowrayApp, actions: &mut Vec<Action>) {
                 .inner_margin(egui::Margin {
                     left: 10,
                     right: 10,
-                    top: 8,
+                    top: 4,
                     bottom: 0,
                 }),
         )

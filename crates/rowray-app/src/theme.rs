@@ -143,6 +143,10 @@ pub fn install(ctx: &egui::Context) {
             style.spacing.item_spacing = egui::vec2(8.0, 6.0);
             style.spacing.button_padding = egui::vec2(10.0, 4.0);
             style.spacing.interact_size.y = 26.0;
+            // Text is not selectable by default, as in native apps: hovering a label, a tab or
+            // a button shows the arrow, not the text cursor. Text worth copying (an error,
+            // the cell detail pane) opts in.
+            style.interaction.selectable_labels = false;
             // Type sizes of the mockup: 13 body, 12.5 controls, 11.5 small.
             use egui::{FontFamily, FontId, TextStyle};
             let sizes = [
