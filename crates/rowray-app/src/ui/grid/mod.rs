@@ -183,7 +183,7 @@ pub fn show(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
             .frame(
                 egui::Frame::new()
                     .fill(t.panel)
-                    .inner_margin(egui::Margin::symmetric(10, 8)),
+                    .inner_margin(egui::Margin::symmetric(16, 14)),
             )
             .show(ui, |ui| detail::show(ui, grid, view));
     }

@@ -228,3 +228,12 @@ Rust + egui; no index cache (re-indexing 1 GB should be fast enough); number rul
 - The menu stays open while trying a theme or accent (closes on a click outside, Escape, a layout change or About).
 - **Accent**: eight presets, not a free colour picker: Layout default (indigo in Split Desk, blue in Native Calm), Blue, Purple, Pink, Red, Orange, Green, Graphite. Each has its own light and dark values for the accent, the text on it, the selected row and the selected header, so every combination keeps the contrast test (text ≥ 7:1, buttons ≥ 4.5:1). A free picker could make buttons or selections unreadable. Saved as `"accent"` in the settings file; an unknown value falls back to Layout default.
 
+## 028 · 2026-12-06 · Step 15b · One dialog and option kit (spacing pass)
+**Request (Martin):** the Copy and export dialog's padding looks wrong; check this across the app and improve the UX.
+**Found (rendered every dialog and page of both layouts, `tests/ui_audit.rs`):** each dialog laid itself out by hand. Margins were thin (8 pt) and differed; a radio or checkbox and its hint were two separate rows, so hints sat 20–40 px below their option and were indented differently from the option text; Copy/Export and the copy formats were separate buttons, not one control; About was a grey-titled window unlike the other dialogs; the warning boxes of the compare setup justified their text (stretched word gaps).
+**Decision (Claude, design; Martin can change):**
+- `ui/dialog.rs`: every modal has the same frame (20 pt margin, 12 pt corners, white, line and shadow), header (icon, 15 pt title, × at the right edge), section captions and footer (hint left, Cancel and the main button right). Used by Copy and export, Compare report, Save as profile and About.
+- `ui/choice.rs`: an option row is one target: the mark, the title and the hint 2 pt under the title, aligned with it; the whole row toggles and has a hover fill. Used in the dialogs and the compare setup (Match rows by, Options).
+- Copy / Export rows and the copy formats are segmented controls; "With headers" is an option row. The tolerance unit (absolute / %) is a segmented control next to its field.
+- Warning boxes are full width with left-aligned text. The cell details pane has 16 pt padding and the value in a bordered box. The inspector's actions share one width.
+

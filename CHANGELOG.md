@@ -15,6 +15,11 @@ All notable changes to Rowray. Versions follow [Semantic Versioning](https://sem
   B's at the right, rows aligned and scrolled together. Native Calm starts side by side.
 
 ### Changed
+- **Dialogs and options tidied** (DECISIONS 028): every dialog has the same margins, title
+  row and footer; options show their explanation right under them, and the whole row can be
+  clicked. Copy / Export and the copy formats are segmented controls. About matches the other
+  dialogs. Compare setup warnings no longer stretch their words; the cell details pane and the
+  inspector buttons line up.
 - **Settings menu redesigned**: Layout and Theme are segmented controls, the accent is a row of
   swatches, Show spaces and the panels are switches. The menu stays open while you try a theme
   or accent.

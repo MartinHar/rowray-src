@@ -17,8 +17,13 @@ pub const DETAIL_MAX_BYTES: usize = 256 << 10;
 
 pub(super) fn show(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
     let t = theme::tokens(ui);
-    ui.label(egui::RichText::new(super::DETAILS_LABEL).strong());
-    ui.add_space(4.0);
+    ui.spacing_mut().item_spacing.y = 4.0;
+    ui.label(
+        crate::fonts::bold(super::DETAILS_LABEL)
+            .size(14.0)
+            .color(t.text),
+    );
+    ui.add_space(6.0);
     let Some((row, pos)) = grid.cursor else {
         ui.weak(DETAIL_EMPTY);
         return;
@@ -31,7 +36,7 @@ pub(super) fn show(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
         .columns()
         .map(|c| c.name(id).to_owned())
         .unwrap_or_default();
-    ui.label(egui::RichText::new(&name).monospace());
+    ui.label(crate::fonts::bold(&name).color(t.text));
     // The cursor is on a grid row; the file's row number is shown.
     let file_row = grid.file_row(row);
     let mut place = format!(
@@ -115,17 +120,23 @@ pub(super) fn show(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
             .color(t.warn),
         );
     }
-    ui.add_space(6.0);
-    egui::ScrollArea::both()
-        .id_salt(("detail-value", view.file_id))
-        .auto_shrink([false, false])
+    ui.add_space(8.0);
+    egui::Frame::new()
+        .fill(t.bg)
+        .stroke(egui::Stroke::new(1.0, t.line))
+        .corner_radius(theme::ROUNDING)
         .show(ui, |ui| {
-            let mut shown: &str = &text;
-            ui.add(
-                egui::TextEdit::multiline(&mut shown)
-                    .font(egui::TextStyle::Monospace)
-                    .desired_width(f32::INFINITY)
-                    .frame(egui::Frame::new().fill(t.bg).inner_margin(6)),
-            );
+            egui::ScrollArea::both()
+                .id_salt(("detail-value", view.file_id))
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    let mut shown: &str = &text;
+                    ui.add(
+                        egui::TextEdit::multiline(&mut shown)
+                            .font(egui::TextStyle::Monospace)
+                            .desired_width(f32::INFINITY)
+                            .frame(egui::Frame::new().inner_margin(egui::Margin::symmetric(10, 8))),
+                    );
+                });
         });
 }

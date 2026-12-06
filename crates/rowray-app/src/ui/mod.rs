@@ -6,9 +6,11 @@
 pub mod about;
 mod body;
 pub mod calm;
+pub(crate) mod choice;
 mod columns;
 pub mod compare;
 pub mod debug_overlay;
+pub(crate) mod dialog;
 pub mod grid;
 mod home;
 pub(crate) mod kit;

@@ -9,6 +9,7 @@ use crate::compare::{CompareDoc, KeyState, Which};
 use crate::open_file::FileState;
 use crate::profiles::Profile;
 use crate::theme::{self, Tokens};
+use crate::ui::choice;
 use crate::ui::{format_bytes, format_count, kit};
 
 /// Heading of the setup screen.
@@ -97,7 +98,7 @@ pub(super) fn draw(ui: &mut egui::Ui, doc: &mut CompareDoc, profiles: &[Profile]
 
 /// A small grey section heading.
 pub(super) fn section(ui: &mut egui::Ui, t: &Tokens, text: &str) {
-    ui.add_space(8.0);
+    ui.add_space(14.0);
     ui.label(crate::fonts::bold(text).size(11.5).color(t.muted));
     ui.add_space(2.0);
 }
@@ -206,11 +207,19 @@ fn matching(ui: &mut egui::Ui, t: &Tokens, doc: &mut CompareDoc) {
     section(ui, t, "Match rows by");
     let plan = doc.setup.plan();
     let s = &mut doc.setup;
-    ui.radio_value(&mut s.by_row, false, BY_KEY)
-        .on_hover_text("Rows with the same key are compared.");
+    if choice::radio(
+        ui,
+        !s.by_row,
+        BY_KEY,
+        "Rows with the same key are compared.",
+    )
+    .clicked()
+    {
+        s.by_row = false;
+    }
     if !s.by_row {
         ui.horizontal_wrapped(|ui| {
-            ui.add_space(24.0);
+            ui.add_space(choice::MARK_W);
             let mut remove = None;
             for (k, &f) in s.keys.iter().enumerate() {
                 let name = s.names_a.get(f).cloned().unwrap_or_default();
@@ -239,13 +248,15 @@ fn matching(ui: &mut egui::Ui, t: &Tokens, doc: &mut CompareDoc) {
             });
         });
         ui.horizontal_wrapped(|ui| {
-            ui.add_space(24.0);
+            ui.add_space(choice::MARK_W);
             key_line(ui, t, doc);
         });
+        ui.add_space(4.0);
     }
     let s = &mut doc.setup;
-    ui.radio_value(&mut s.by_row, true, BY_ROW)
-        .on_hover_text("Row 1 with row 1, row 2 with row 2.");
+    if choice::radio(ui, s.by_row, BY_ROW, "Row 1 with row 1, row 2 with row 2.").clicked() {
+        s.by_row = true;
+    }
     section(ui, t, "Columns");
     columns_table(ui, t, doc);
 }

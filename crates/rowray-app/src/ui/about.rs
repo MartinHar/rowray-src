@@ -7,6 +7,7 @@ use std::sync::OnceLock;
 use eframe::egui::{self, RichText};
 
 use crate::theme;
+use crate::ui::{dialog, kit};
 
 /// Window title and menu entry.
 pub const TITLE: &str = "About Rowray";
@@ -67,55 +68,49 @@ impl About {
                 ctx.load_texture("about_icon", image, egui::TextureOptions::LINEAR)
             })
             .clone();
-        let mut open = self.open;
+        let mut close = false;
         let mut show_licenses = self.show_licenses;
-        egui::Window::new(TITLE)
-            .open(&mut open)
-            .collapsible(false)
-            .resizable(false)
-            .default_width(460.0)
-            .pivot(egui::Align2::CENTER_CENTER)
-            .default_pos(ctx.content_rect().center())
-            .show(ctx, |ui| {
-                let t = theme::tokens(ui);
-                ui.vertical_centered(|ui| {
-                    ui.add_space(4.0);
-                    ui.add(egui::Image::new(&icon).fit_to_exact_size(egui::vec2(88.0, 88.0)));
-                    ui.add_space(6.0);
-                    ui.heading(RichText::new("Rowray").strong());
-                    ui.label(
-                        RichText::new(format!("Version {}", env!("CARGO_PKG_VERSION")))
-                            .color(t.muted),
-                    );
-                    ui.add_space(6.0);
-                    ui.label(RichText::new(TAGLINE).color(t.accent));
-                    ui.label("A read-only viewer and comparer for CSV files.");
-                    ui.add_space(8.0);
-                    ui.label("Freeware · © 2026 Martin Harutyunyan");
-                    ui.hyperlink_to("github.com/MartinHar/rowray", REPO_URL);
-                    ui.add_space(4.0);
-                    ui.label(
-                        RichText::new(
-                            "Rowray never changes your files and never sends your data anywhere.",
-                        )
-                        .small()
-                        .color(t.muted),
-                    );
-                    ui.add_space(8.0);
-                    if ui
-                        .add(egui::Button::selectable(show_licenses, LICENSES))
-                        .clicked()
-                    {
-                        show_licenses = !show_licenses;
-                    }
-                });
-                if show_licenses {
-                    ui.add_space(6.0);
-                    licenses(ui);
+        let width = if show_licenses { 560.0 } else { 400.0 };
+        let modal = dialog::show(ctx, egui::Id::unique("about-rowray"), width, |ui| {
+            let t = theme::tokens(ui);
+            dialog::header(ui, None, TITLE, &mut close);
+            ui.vertical_centered(|ui| {
+                ui.add(egui::Image::new(&icon).fit_to_exact_size(egui::vec2(80.0, 80.0)));
+                ui.add_space(8.0);
+                ui.label(crate::fonts::bold("Rowray").size(20.0).color(t.text));
+                ui.label(
+                    RichText::new(format!("Version {}", env!("CARGO_PKG_VERSION"))).color(t.muted),
+                );
+                ui.add_space(10.0);
+                ui.label(RichText::new(TAGLINE).color(t.text));
+                ui.label(
+                    RichText::new("A read-only viewer and comparer for CSV files.").color(t.muted),
+                );
+                ui.add_space(12.0);
+                ui.label("Freeware · © 2026 Martin Harutyunyan");
+                ui.hyperlink_to("github.com/MartinHar/rowray", REPO_URL);
+                ui.add_space(8.0);
+                ui.label(
+                    RichText::new(
+                        "Rowray never changes your files and never sends your data anywhere.",
+                    )
+                    .size(11.5)
+                    .color(t.muted),
+                );
+                ui.add_space(12.0);
+                if kit::button(ui, None, LICENSES, None, show_licenses).clicked() {
+                    show_licenses = !show_licenses;
                 }
             });
-        self.open = open;
-        self.show_licenses = show_licenses && open;
+            if show_licenses {
+                ui.add_space(10.0);
+                licenses(ui);
+            }
+        });
+        if close || modal.should_close() {
+            self.open = false;
+        }
+        self.show_licenses = show_licenses && self.open;
     }
 }
 
@@ -124,23 +119,29 @@ fn licenses(ui: &mut egui::Ui) {
     let lines = license_lines();
     let font = egui::TextStyle::Monospace.resolve(ui.style());
     let row_height = ui.fonts_mut(|f| f.row_height(&font));
-    let response = egui::Frame::group(ui.style()).show(ui, |ui| {
-        ui.set_width(ui.available_width());
-        egui::ScrollArea::both()
-            .id_salt("third_party_licenses")
-            .min_scrolled_height(320.0)
-            .max_height(320.0)
-            .auto_shrink([false, false])
-            .show_rows(ui, row_height, lines.len(), |ui, rows| {
-                for line in &lines[rows] {
-                    // One row per line (no wrapping) keeps the virtual rows exact.
-                    ui.add(
-                        egui::Label::new(RichText::new(*line).monospace())
-                            .wrap_mode(egui::TextWrapMode::Extend),
-                    );
-                }
-            });
-    });
+    let t = theme::tokens(ui);
+    let response = egui::Frame::new()
+        .fill(t.panel)
+        .stroke(egui::Stroke::new(1.0, t.line))
+        .corner_radius(theme::ROUNDING)
+        .inner_margin(8)
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            egui::ScrollArea::both()
+                .id_salt("third_party_licenses")
+                .min_scrolled_height(320.0)
+                .max_height(320.0)
+                .auto_shrink([false, false])
+                .show_rows(ui, row_height, lines.len(), |ui, rows| {
+                    for line in &lines[rows] {
+                        // One row per line (no wrapping) keeps the virtual rows exact.
+                        ui.add(
+                            egui::Label::new(RichText::new(*line).monospace())
+                                .wrap_mode(egui::TextWrapMode::Extend),
+                        );
+                    }
+                });
+        });
     response
         .response
         .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Document, true, LICENSES_LIST));

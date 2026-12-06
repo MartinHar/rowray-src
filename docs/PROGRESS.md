@@ -30,6 +30,15 @@
 results. When Martin reports, record the result in the step section and the session log,
 then move the test out of this list. -->
 
+**Dialogs and options spacing pass (2026-12-06, DECISIONS 028)**: run from source (`cargo run --release -p rowray-app`), open `fixtures-data/compare/small/a.csv` (or any CSV).
+1. Select a column → Copy. Expected: a white dialog with even 20 pt margins; "Copy selection | Export rows" as one segmented control; the formats as one segmented control; "With headers" with "The column names come first." right under it; preview; footer hint at the left, Cancel and Copy as … at the right.
+2. Switch to Export rows. Expected: Rows / Columns / Options captions evenly spaced; each option's explanation sits right under its title, aligned with it (no big gap). Click the explanation text of "Protect against spreadsheet formulas": it toggles.
+3. Compare two files → setup. Expected: "Key columns" and "Row number" with their explanations right under them; Options rows evenly spaced; the tolerance field and absolute | % sit right after "Numeric tolerance"; the yellow warnings are full width with normal word spacing.
+4. Run the compare → Report…. Expected: same dialog look; choosing CSV shows an Options section with the formula protection row. Save as profile: same look, "Profile name" caption, Save at the right.
+5. Settings → About Rowray. Expected: the same white dialog with × at the top right (no grey title bar); Third-party licenses is a button and opens the list inside; Escape or a click outside closes it.
+6. Cell details (Split Desk): padded pane, bold column name, the value in a bordered box. Native Calm: select a column; the inspector's Sort / Filter / Hide buttons are one width.
+7. Try a dark theme and another accent: the dialogs, marks and segments follow.
+
 **Settings menu and accent colour (2026-12-06, DECISIONS 027)**: run from source (`cargo run --release -p rowray-app`).
 1. Split Desk: click Settings (top right). Expected: captions Layout / Theme / Accent; Layout and Theme as segmented controls with the current one filled; eight round swatches, the current one ringed (Layout default has a small dot); a line; Show spaces `⌘.` and Columns with switches at the right; a line; About Rowray. No radio buttons or checkboxes.
 2. Click Green, then Orange, then Layout default. Expected: the menu stays open; the Settings segments, the switches, the main buttons and the selected rows/header change colour at once; Layout default brings back indigo.
@@ -506,6 +515,11 @@ Martin (2026-12-06): "can we please have the 1st Native Calm option as well?" �
 
 ## Session log
 
+### 2026-12-06 · Dialogs and options spacing pass
+- Martin: the Copy and export dialog's padding looks wrong; check this across the app and improve the UX. Added `tests/ui_audit.rs` (ignored; renders 24 dialogs and pages of both layouts) and reviewed every image. Common cause: hand-made layouts. Built `ui/dialog.rs` and `ui/choice.rs` and moved Copy and export, Compare report, Save as profile, About, the compare setup options, the warning boxes, cell details and the inspector actions onto them (DECISIONS 028).
+- Tests: `out.rs` finds the formats and the Copy tab as tabs (they are segmented controls now). All gates pass (fmt, clippy, tests, deny).
+- Not changed (noted for later): in Split Desk at about 1280 pt wide the file toolbar wraps onto a second row.
+- Next: Martin's hand test (Manual tests: Dialogs and options spacing pass).
 ### 2026-12-06 · Settings menu redesign and accent colour
 - Martin: didn't like the Settings menu; asked for an accent colour picker. Rebuilt the menu (segmented Layout/Theme, accent swatches, switch rows) and added eight preset accents tuned for light and dark, saved in settings (DECISIONS 027). New `accent.rs`, `ui/settings_menu.rs`.
 - Tests: `tests/settings_menu.rs` (accent + theme change and save, Show spaces switch; an ignored render of the open menu), settings round-trip and bad-value fallback cover `accent`, the contrast test now runs over every accent in both layouts and themes. All gates pass (fmt, clippy, tests, deny).

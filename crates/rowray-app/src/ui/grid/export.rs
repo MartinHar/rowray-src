@@ -11,7 +11,8 @@ use super::View;
 use crate::grid::GridState;
 use crate::grid::out::{CopyAsk, CopySource, ExportColumns, NOTE_FOR, Tab};
 use crate::theme;
-use crate::ui::{format_count, kit};
+use crate::ui::segments::{Segment, segments as seg_control};
+use crate::ui::{choice, dialog, format_count, kit};
 
 /// Title of the dialog.
 pub const OUT_TITLE: &str = "Copy and export";
@@ -175,67 +176,56 @@ pub(super) fn dialog(ctx: &egui::Context, grid: &mut GridState, view: &View<'_>)
         return;
     };
     let mut close = false;
-    let modal = egui::Modal::new(egui::Id::unique(("out-dialog", view.file_id))).show(ctx, |ui| {
-        let t = theme::tokens(ui);
-        ui.set_width(520.0);
-        ui.horizontal(|ui| {
-            kit::icon(ui, kit::Icon::Export, t.text);
-            ui.label(RichText::new(OUT_TITLE).strong().size(14.0));
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if kit::icon_button(ui, kit::Icon::Close, "Close", true).clicked() {
-                    close = true;
-                }
-            });
+    let id = egui::Id::unique(("out-dialog", view.file_id));
+    let modal = dialog::show(ctx, id, 520.0, |ui| {
+        dialog::header(ui, Some(kit::Icon::Export), OUT_TITLE, &mut close);
+        let tabs = [(Tab::Copy, COPY_TAB), (Tab::Export, EXPORT_TAB)].map(|(k, label)| Segment {
+            label,
+            on: tab == k,
+            tip: match k {
+                Tab::Copy => "Copy the selected cells to the clipboard",
+                Tab::Export => "Write the rows to a new file",
+            },
+            count: None,
+            enabled: true,
         });
-        ui.add_space(8.0);
-        ui.horizontal(|ui| {
-            for (k, name) in [(Tab::Copy, COPY_TAB), (Tab::Export, EXPORT_TAB)] {
-                if kit::button(ui, None, name, None, tab == k).clicked() {
-                    grid.out.dialog = Some(k);
-                }
-            }
-        });
-        ui.add_space(10.0);
+        if let Some(k) = seg_control(ui, &tabs) {
+            grid.out.dialog = Some([Tab::Copy, Tab::Export][k]);
+        }
+        ui.add_space(dialog::GAP - 6.0);
         let go = match tab {
-            Tab::Copy => copy_tab(ui, grid, view, &t),
-            Tab::Export => export_tab(ui, grid, view, &t),
+            Tab::Copy => copy_tab(ui, grid, view),
+            Tab::Export => export_tab(ui, grid, view),
         };
-        ui.add_space(10.0);
-        ui.separator();
-        ui.horizontal(|ui| {
-            let hint = match tab {
-                Tab::Copy => "Copies up to 50 MB; export larger selections to a file.".to_owned(),
-                Tab::Export if view.shared.is_none() => {
-                    "Export is ready once the rows are counted.".to_owned()
-                }
-                Tab::Export => "Writes a new file. The source file is never changed.".to_owned(),
+        let hint = match tab {
+            Tab::Copy => "Copies up to 50 MB; export larger selections to a file.",
+            Tab::Export if view.shared.is_none() => "Export is ready once the rows are counted.",
+            Tab::Export => "Writes a new file. The source file is never changed.",
+        };
+        dialog::footer(ui, hint, |ui| {
+            let (label, icon) = match tab {
+                Tab::Copy => (
+                    format!("Copy as {}", grid.out.format.name()),
+                    kit::Icon::Copy,
+                ),
+                Tab::Export => (EXPORT_GO.to_owned(), kit::Icon::Export),
             };
-            ui.label(RichText::new(hint).size(11.5).color(t.muted));
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let (label, icon) = match tab {
-                    Tab::Copy => (
-                        format!("Copy as {}", grid.out.format.name()),
-                        kit::Icon::Copy,
-                    ),
-                    Tab::Export => (EXPORT_GO.to_owned(), kit::Icon::Export),
-                };
-                let primary = ui.add_enabled_ui(go, |ui| kit::primary(ui, Some(icon), &label));
-                if primary.inner.clicked() {
-                    match tab {
-                        Tab::Copy => {
-                            grid.out.ask_copy = Some(CopyAsk {
-                                format: grid.out.format,
-                                headers: grid.out.headers,
-                            });
-                        }
-                        Tab::Export => grid.out.ask_export = true,
+            let primary = ui.add_enabled_ui(go, |ui| kit::primary(ui, Some(icon), &label));
+            if primary.inner.clicked() {
+                match tab {
+                    Tab::Copy => {
+                        grid.out.ask_copy = Some(CopyAsk {
+                            format: grid.out.format,
+                            headers: grid.out.headers,
+                        });
                     }
-                    close = true;
+                    Tab::Export => grid.out.ask_export = true,
                 }
-                if kit::button(ui, None, "Cancel", None, false).clicked() {
-                    close = true;
-                }
-            });
+                close = true;
+            }
+            if kit::button(ui, None, "Cancel", None, false).clicked() {
+                close = true;
+            }
         });
     });
     if close || modal.should_close() {
@@ -244,7 +234,8 @@ pub(super) fn dialog(ctx: &egui::Context, grid: &mut GridState, view: &View<'_>)
 }
 
 /// The Copy tab; `true` if there is something to copy.
-fn copy_tab(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>, t: &theme::Tokens) -> bool {
+fn copy_tab(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) -> bool {
+    let t = &theme::tokens(ui);
     let b = blocks(grid, view);
     let rows = grid.row_total(view.index);
     let segs = segments(&b, rows);
@@ -256,9 +247,8 @@ fn copy_tab(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>, t: &theme:
         ui.label("Select cells in the grid first: click, drag, or click a row number or a header.");
         return false;
     }
-    section(
+    dialog::section(
         ui,
-        t,
         &format!(
             "Selection: {} {} × {} {}",
             format_count(n_rows),
@@ -270,19 +260,26 @@ fn copy_tab(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>, t: &theme:
                 "columns"
             },
         ),
+        true,
     );
-    ui.horizontal(|ui| {
-        for f in CopyFormat::ALL {
-            if kit::button(ui, None, format_label(f), None, grid.out.format == f).clicked() {
-                grid.out.format = f;
-            }
-        }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.label(WITH_HEADERS);
-            kit::check(ui, &mut grid.out.headers, WITH_HEADERS);
-        });
+    let formats = CopyFormat::ALL.map(|f| Segment {
+        label: format_label(f),
+        on: grid.out.format == f,
+        tip: "Format of the copied text",
+        count: None,
+        enabled: true,
     });
-    section(ui, t, "Preview");
+    if let Some(k) = seg_control(ui, &formats) {
+        grid.out.format = CopyFormat::ALL[k];
+    }
+    ui.add_space(2.0);
+    choice::check(
+        ui,
+        &mut grid.out.headers,
+        WITH_HEADERS,
+        "The column names come first.",
+    );
+    dialog::section(ui, "Preview", false);
     let preview = preview(grid, view, &b, &segs);
     egui::Frame::new()
         .fill(t.panel)
@@ -367,9 +364,10 @@ fn preview(
 }
 
 /// The Export tab; `true` if it can export now.
-fn export_tab(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>, t: &theme::Tokens) -> bool {
+fn export_tab(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) -> bool {
+    let t = theme::tokens(ui);
     let shown = grid.row_total(view.index);
-    section(ui, t, "Rows");
+    dialog::section(ui, "Rows", true);
     let (rows, how) = match grid.view.current() {
         Some(v) if v.is_filtered() || v.is_sorted() => (
             format!("The {} rows shown, in this order", format_count(shown)),
@@ -380,8 +378,10 @@ fn export_tab(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>, t: &them
             "No filter or sort is in force.",
         ),
     };
-    option_text(ui, t, &rows, how);
-    section(ui, t, "Columns");
+    ui.label(RichText::new(rows).color(t.text));
+    ui.add_space(-4.0);
+    dialog::note(ui, how);
+    dialog::section(ui, "Columns", false);
     let total = grid.columns().map_or(0, |c| c.len());
     let visible = grid.layout.visible().len();
     let moved = grid
@@ -391,64 +391,37 @@ fn export_tab(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>, t: &them
         .enumerate()
         .any(|(k, &id)| k != id);
     let mut columns = grid.out.columns;
-    radio(
-        ui,
-        &mut columns,
-        ExportColumns::All,
-        EVERY_COLUMN,
-        &format!("{total} columns, each row as it is."),
-    );
-    if visible != total || moved {
-        radio(
-            ui,
-            &mut columns,
-            ExportColumns::Shown,
-            SHOWN_COLUMNS,
-            &format!("{visible} columns, as the grid shows them."),
-        );
-    } else {
+    if !(visible != total || moved) {
         columns = ExportColumns::All;
     }
-    grid.out.columns = columns;
-    section(ui, t, "Options");
-    ui.horizontal(|ui| {
-        kit::check(ui, &mut grid.out.protect, PROTECT);
-        option_text(
-            ui,
-            t,
-            PROTECT,
-            "Adds ' before values that start with = + - @ (or a tab). Plain numbers are never changed. Changed values are counted.",
-        );
-    });
-    view.shared.is_some() && grid.out.running().is_none()
-}
-
-fn section(ui: &mut egui::Ui, t: &theme::Tokens, text: &str) {
-    ui.add_space(4.0);
-    ui.label(RichText::new(text).size(11.5).strong().color(t.muted));
-    ui.add_space(2.0);
-}
-
-fn option_text(ui: &mut egui::Ui, t: &theme::Tokens, title: &str, small: &str) {
-    ui.vertical(|ui| {
-        ui.label(title);
-        ui.label(RichText::new(small).size(11.5).color(t.muted));
-    });
-}
-
-fn radio(
-    ui: &mut egui::Ui,
-    value: &mut ExportColumns,
-    this: ExportColumns,
-    title: &str,
-    small: &str,
-) {
-    let t = theme::tokens(ui);
-    if ui.radio(*value == this, title).clicked() {
-        *value = this;
+    if choice::radio(
+        ui,
+        columns == ExportColumns::All,
+        EVERY_COLUMN,
+        &format!("{total} columns, each row as it is."),
+    )
+    .clicked()
+    {
+        columns = ExportColumns::All;
     }
-    ui.horizontal(|ui| {
-        ui.add_space(24.0);
-        ui.label(RichText::new(small).size(11.5).color(t.muted));
-    });
+    if (visible != total || moved)
+        && choice::radio(
+            ui,
+            columns == ExportColumns::Shown,
+            SHOWN_COLUMNS,
+            &format!("{visible} columns, as the grid shows them."),
+        )
+        .clicked()
+    {
+        columns = ExportColumns::Shown;
+    }
+    grid.out.columns = columns;
+    dialog::section(ui, "Options", false);
+    choice::check(
+        ui,
+        &mut grid.out.protect,
+        PROTECT,
+        "Adds ' before values that start with = + - @ (or a tab). Plain numbers are never changed. Changed values are counted.",
+    );
+    view.shared.is_some() && grid.out.running().is_none()
 }

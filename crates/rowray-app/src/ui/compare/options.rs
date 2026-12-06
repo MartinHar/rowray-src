@@ -1,11 +1,13 @@
 //! The setup screen's right column: the options (tolerance, numbers by value, case,
 //! spaces, column order) and the warnings found before the run.
 
-use eframe::egui::{self, Sense};
+use eframe::egui;
 
 use super::setup::section;
 use crate::compare::{CompareDoc, KeyState};
 use crate::theme::{self, Tokens};
+use crate::ui::choice::{self, Mark};
+use crate::ui::segments::{Segment, segments};
 use crate::ui::{format_count, kit};
 
 pub const TOLERANCE: &str = "Numeric tolerance";
@@ -16,44 +18,51 @@ pub const IGNORE_ORDER: &str = "Ignore column order";
 /// Heading of the warnings.
 pub const BEFORE_YOU_START: &str = "Before you start";
 
-/// An accent checkbox with its label (clicking the label toggles it too).
-fn option(ui: &mut egui::Ui, t: &Tokens, on: &mut bool, label: &str, note: &str) {
-    ui.horizontal(|ui| {
-        kit::check(ui, on, label);
-        if ui
-            .add(egui::Label::new(label).sense(Sense::click()))
-            .clicked()
-        {
-            *on = !*on;
-        }
-    });
-    if !note.is_empty() {
-        ui.horizontal(|ui| {
-            ui.add_space(24.0);
-            ui.label(egui::RichText::new(note).color(t.muted).size(12.0));
-        });
-    }
-}
-
 pub(super) fn options(ui: &mut egui::Ui, t: &Tokens, doc: &mut CompareDoc) {
     section(ui, t, "Options");
     let s = &mut doc.setup;
     ui.horizontal(|ui| {
-        kit::check(ui, &mut s.tolerance_on, TOLERANCE);
-        if ui
-            .add(egui::Label::new(TOLERANCE).sense(Sense::click()))
-            .clicked()
-        {
-            s.tolerance_on = !s.tolerance_on;
-        }
+        ui.spacing_mut().item_spacing.x = 0.0;
+        // The row is as wide as its title, so the field and unit follow it.
+        let title_w = ui
+            .painter()
+            .layout_no_wrap(
+                TOLERANCE.to_owned(),
+                egui::FontId::proportional(13.0),
+                t.text,
+            )
+            .size()
+            .x;
+        let room = title_w + choice::MARK_W + 4.0;
+        ui.allocate_ui(egui::vec2(room, kit::CONTROL_H), |ui| {
+            let hint = None;
+            let r = choice::row(ui, Mark::Check, s.tolerance_on, TOLERANCE, hint);
+            if r.clicked() {
+                s.tolerance_on = !s.tolerance_on;
+            }
+        });
+        ui.add_space(8.0);
         ui.add_enabled(
             s.tolerance_on,
             egui::TextEdit::singleline(&mut s.tolerance).desired_width(64.0),
         )
         .on_hover_text("The largest difference that still counts as the same");
+        ui.add_space(8.0);
         ui.add_enabled_ui(s.tolerance_on, |ui| {
-            ui.radio_value(&mut s.tolerance_percent, false, "absolute");
-            ui.radio_value(&mut s.tolerance_percent, true, "%");
+            let units = [(false, "absolute"), (true, "%")].map(|(pct, label)| Segment {
+                label,
+                on: s.tolerance_percent == pct,
+                tip: if pct {
+                    "Relative to the value in A"
+                } else {
+                    "The same unit as the values"
+                },
+                count: None,
+                enabled: s.tolerance_on,
+            });
+            if let Some(k) = segments(ui, &units) {
+                s.tolerance_percent = k == 1;
+            }
         });
     });
     let note = match s.tolerance() {
@@ -66,27 +75,22 @@ pub(super) fn options(ui: &mut egui::Ui, t: &Tokens, doc: &mut CompareDoc) {
             s.tolerance.trim()
         ),
     };
-    ui.horizontal(|ui| {
-        ui.add_space(24.0);
-        let color = if s.tolerance().is_err() {
-            t.error
-        } else {
-            t.muted
-        };
-        ui.label(egui::RichText::new(note).color(color).size(12.0));
-    });
-    option(
+    let color = if s.tolerance().is_err() {
+        t.error
+    } else {
+        t.muted
+    };
+    choice::hint_below(ui, &note, color);
+    choice::check(
         ui,
-        t,
         &mut s.numbers,
         NUMBERS_BY_VALUE,
         "1.50 and 1.5 count as the same; IDs like 007 stay text.",
     );
-    option(ui, t, &mut s.ignore_case, IGNORE_CASE, "");
-    option(ui, t, &mut s.trim, IGNORE_SPACES, "");
-    option(
+    choice::check(ui, &mut s.ignore_case, IGNORE_CASE, "");
+    choice::check(ui, &mut s.trim, IGNORE_SPACES, "");
+    choice::check(
         ui,
-        t,
         &mut s.ignore_order,
         IGNORE_ORDER,
         "Columns are matched by name. Off: by position.",
@@ -188,7 +192,11 @@ pub(super) fn warnings(ui: &mut egui::Ui, t: &Tokens, doc: &CompareDoc) {
             .corner_radius(theme::ROUNDING)
             .inner_margin(egui::Margin::symmetric(10, 6))
             .show(ui, |ui| {
-                ui.label(egui::RichText::new(line).color(t.warn));
+                ui.set_width(ui.available_width());
+                // Left-aligned: a justified layout would stretch the words of wrapped lines.
+                ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
+                    ui.label(egui::RichText::new(line).color(t.warn));
+                });
             });
         ui.add_space(4.0);
     }

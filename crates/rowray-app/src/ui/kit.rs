@@ -250,6 +250,8 @@ pub fn small_button(ui: &mut egui::Ui, icon: Option<Icon>, text: &str) -> Respon
     if icon.is_some() {
         w += 13.0 + 6.0;
     }
+    // A list of buttons can share one width by raising `interact_size.x`.
+    let w = w.max(ui.spacing().interact_size.x);
     let (rect, r) = ui.allocate_exact_size(vec2(w, SMALL_H), Sense::click());
     let enabled = ui.is_enabled();
     r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, text));
@@ -422,28 +424,7 @@ pub fn check(ui: &mut egui::Ui, on: &mut bool, label: &str) -> Response {
     }
     let state = *on;
     r.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, state, label));
-    let b = Rect::from_center_size(rect.center(), vec2(14.0, 14.0));
-    let p = ui.painter();
-    if state {
-        p.rect_filled(b, 3.0, t.accent);
-        let s = Stroke::new(1.8, t.on_accent);
-        p.line_segment(
-            [
-                b.left_center() + vec2(3.0, 0.5),
-                pos2(b.center().x - 1.0, b.bottom() - 4.0),
-            ],
-            s,
-        );
-        p.line_segment(
-            [
-                pos2(b.center().x - 1.0, b.bottom() - 4.0),
-                b.right_top() + vec2(-3.0, 3.5),
-            ],
-            s,
-        );
-    } else {
-        p.rect_stroke(b, 3.0, Stroke::new(1.0, t.muted), egui::StrokeKind::Inside);
-    }
+    super::choice::paint_check(ui.painter(), rect, state, &t);
     r
 }
 

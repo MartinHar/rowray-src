@@ -231,7 +231,7 @@ fn dialog_copies_in_the_chosen_format() {
     h.get_by_label_contains("Selection: 2 rows × 2 columns");
     // The preview shows the TSV with headers (tabs drawn as ⇥).
     h.get_by_label_contains("id  ⇥ name");
-    h.get_by_role_and_label(egui::Role::Button, "JSON").click();
+    h.get_by_role_and_label(egui::Role::Tab, "JSON").click();
     h.run_steps(2);
     h.get_by_role_and_label(egui::Role::Button, "Copy as JSON")
         .click();
@@ -244,7 +244,7 @@ fn dialog_copies_in_the_chosen_format() {
     h.get_by_role_and_label(egui::Role::Button, COPY_BUTTON)
         .click();
     h.run_steps(2);
-    h.get_by_role_and_label(egui::Role::Button, "CSV").click();
+    h.get_by_role_and_label(egui::Role::Tab, "CSV").click();
     h.get_by_role_and_label(egui::Role::CheckBox, WITH_HEADERS)
         .click();
     h.run_steps(2);
@@ -263,7 +263,7 @@ fn dialog_copies_in_the_chosen_format() {
             .accesskit_node()
             .is_disabled()
     );
-    h.get_by_role_and_label(egui::Role::Button, COPY_TAB);
+    h.get_by_role_and_label(egui::Role::Tab, COPY_TAB);
 }
 
 #[test]

@@ -316,6 +316,8 @@ fn format(ui: &mut egui::Ui, t: &Tokens, grid: &mut GridState, id: usize) {
 
 /// Sort, filter and hide.
 fn actions(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>, id: usize) {
+    // One width for the whole list, so the buttons line up.
+    ui.spacing_mut().interact_size.x = ui.available_width().min(240.0);
     let can_sort = view.shared.is_some();
     ui.add_enabled_ui(can_sort, |ui| {
         if kit::small_button(ui, Some(kit::Icon::Sort), SORT_LARGEST)

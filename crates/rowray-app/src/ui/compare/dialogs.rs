@@ -9,7 +9,7 @@ use crate::compare::{CompareDoc, ReportKind};
 use crate::grid::out::NOTE_FOR;
 use crate::profiles::{Profile, ProfileEdit, valid_name};
 use crate::theme::{self, Tokens};
-use crate::ui::{format_count, kit};
+use crate::ui::{choice, dialog, format_count, kit};
 use rowray_core::compare::report::REPORT_ROWS;
 
 /// Results button: opens the Report dialog.
@@ -47,11 +47,10 @@ pub(super) fn report_dialog(ctx: &egui::Context, doc: &mut CompareDoc) {
     let c = done.comparison.counts;
     let total = c.changed + c.added + c.removed;
     let (mut close, mut go) = (false, false);
-    let modal = egui::Modal::new(egui::Id::unique(("report-dialog", doc.id))).show(ctx, |ui| {
-        let t = theme::tokens(ui);
-        ui.set_width(500.0);
-        title(ui, &t, kit::Icon::Export, REPORT_TITLE, &mut close);
-        ui.add_space(10.0);
+    let id = egui::Id::unique(("report-dialog", doc.id));
+    let modal = dialog::show(ctx, id, 540.0, |ui| {
+        dialog::header(ui, Some(kit::Icon::Export), REPORT_TITLE, &mut close);
+        dialog::section(ui, "Save as", true);
         let listed = if total > REPORT_ROWS as u64 {
             format!(
                 "the first {} differences ({} in total)",
@@ -59,48 +58,47 @@ pub(super) fn report_dialog(ctx: &egui::Context, doc: &mut CompareDoc) {
                 format_count(total)
             )
         } else {
-            let word = if total == 1 { "difference" } else { "differences" };
+            let word = if total == 1 {
+                "difference"
+            } else {
+                "differences"
+            };
             format!("all {} {word}", format_count(total))
         };
         let r = &mut doc.report;
-        choice(
-            ui,
-            &t,
-            &mut r.kind,
-            ReportKind::Html,
-            HTML_REPORT,
-            &format!(
-                "One file that opens offline in any browser: files, options, summary, warnings and {listed}."
-            ),
+        let html = format!(
+            "One file that opens offline in any browser: files, options, summary, warnings and {listed}."
         );
-        choice(
+        if choice::radio(ui, r.kind == ReportKind::Html, HTML_REPORT, &html).clicked() {
+            r.kind = ReportKind::Html;
+        }
+        if choice::radio(
             ui,
-            &t,
-            &mut r.kind,
-            ReportKind::Csv,
+            r.kind == ReportKind::Csv,
             CSV_DIFFERENCES,
             "Every difference: one line per changed cell, added or removed row. Values as stored.",
-        );
-        if r.kind == ReportKind::Csv {
-            ui.horizontal(|ui| {
-                ui.add_space(26.0);
-                kit::check(ui, &mut r.protect, PROTECT);
-                ui.label(PROTECT);
-            });
+        )
+        .clicked()
+        {
+            r.kind = ReportKind::Csv;
         }
-        ui.add_space(10.0);
-        ui.separator();
-        ui.horizontal(|ui| {
-            ui.label(
-                RichText::new("Writes a new file. The compared files are never changed.")
-                    .size(11.5)
-                    .color(t.muted),
+        if r.kind == ReportKind::Csv {
+            dialog::section(ui, "Options", false);
+            choice::check(
+                ui,
+                &mut r.protect,
+                PROTECT,
+                "Adds ' before values that start with = + - @ (or a tab).",
             );
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        }
+        dialog::footer(
+            ui,
+            "Writes a new file. The compared files are never changed.",
+            |ui| {
                 go = kit::primary(ui, Some(kit::Icon::Export), SAVE_REPORT).clicked();
                 close |= kit::button(ui, None, "Cancel", None, false).clicked();
-            });
-        });
+            },
+        );
     });
     if go && let Some(done) = doc.done.as_ref() {
         doc.report.ask(ctx, done);
@@ -125,19 +123,18 @@ pub(super) fn save_dialog(
     let taken = checked
         .as_ref()
         .is_ok_and(|n| profiles.iter().any(|p| &p.name == n));
-    let modal = egui::Modal::new(egui::Id::unique(("save-profile", doc.id))).show(ctx, |ui| {
+    let id = egui::Id::unique(("save-profile", doc.id));
+    let modal = dialog::show(ctx, id, 420.0, |ui| {
         let t = theme::tokens(ui);
-        ui.set_width(420.0);
-        title(ui, &t, kit::Icon::File, SAVE_PROFILE, &mut close);
-        ui.add_space(8.0);
+        dialog::header(ui, Some(kit::Icon::File), SAVE_PROFILE, &mut close);
         ui.label(
             RichText::new(
                 "Keeps the key, column mapping, ignored columns and options, to run again on new files. No file contents are saved.",
             )
             .color(t.muted),
         );
-        ui.add_space(8.0);
-        let label = ui.label(PROFILE_NAME);
+        ui.add_space(dialog::GAP - 6.0);
+        let label = ui.label(crate::fonts::bold(PROFILE_NAME).size(11.5).color(t.muted));
         let field = ui
             .add(
                 egui::TextEdit::singleline(name)
@@ -163,17 +160,14 @@ pub(super) fn save_dialog(
             }
             _ => {}
         }
-        ui.add_space(8.0);
-        ui.horizontal(|ui| {
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let label = if taken { REPLACE } else { SAVE };
-                let ok = checked.is_ok();
-                save |= ui
-                    .add_enabled_ui(ok, |ui| kit::primary(ui, None, label))
-                    .inner
-                    .clicked();
-                close |= kit::button(ui, None, "Cancel", None, false).clicked();
-            });
+        dialog::footer(ui, "", |ui| {
+            let label = if taken { REPLACE } else { SAVE };
+            let ok = checked.is_ok();
+            save |= ui
+                .add_enabled_ui(ok, |ui| kit::primary(ui, None, label))
+                .inner
+                .clicked();
+            close |= kit::button(ui, None, "Cancel", None, false).clicked();
         });
     });
     if save && let Ok(n) = checked {
@@ -251,36 +245,4 @@ pub(super) fn report_note(ui: &mut egui::Ui, t: &Tokens, doc: &mut CompareDoc) {
             doc.report.note = None;
         }
     });
-}
-
-/// A dialog's title row with a close button.
-fn title(ui: &mut egui::Ui, t: &Tokens, icon: kit::Icon, text: &str, close: &mut bool) {
-    ui.horizontal(|ui| {
-        kit::icon(ui, icon, t.text);
-        ui.label(RichText::new(text).strong().size(14.0));
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if kit::icon_button(ui, kit::Icon::Close, "Close", true).clicked() {
-                *close = true;
-            }
-        });
-    });
-}
-
-/// One choice of the Report dialog: a radio with its name, and a line about it.
-fn choice(
-    ui: &mut egui::Ui,
-    t: &Tokens,
-    on: &mut ReportKind,
-    me: ReportKind,
-    name: &str,
-    note: &str,
-) {
-    if ui.radio(*on == me, RichText::new(name).strong()).clicked() {
-        *on = me;
-    }
-    ui.horizontal(|ui| {
-        ui.add_space(24.0);
-        ui.label(RichText::new(note).size(11.5).color(t.muted));
-    });
-    ui.add_space(6.0);
 }
