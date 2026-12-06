@@ -1,15 +1,18 @@
-//! Drawing (Split Desk layout, DECISIONS 018): the tab bar, the status bar, the columns
-//! panel and the centre (Home or a file). Widgets push [`Action`]s; the app applies them
-//! after the frame.
+//! Drawing. Two layouts share every screen and differ in the frame around them: Split
+//! Desk (DECISIONS 018: the tab bar, the columns panel, Home) and Native Calm (DECISIONS
+//! 025, [`calm`]: a toolbar, a sidebar, a start screen). Widgets push [`Action`]s; the app
+//! applies them after the frame.
 
 pub mod about;
 mod body;
+pub mod calm;
 mod columns;
 pub mod compare;
 pub mod debug_overlay;
 pub mod grid;
 mod home;
 pub(crate) mod kit;
+mod segments;
 mod status;
 mod tabs;
 mod totals_bar;
@@ -17,7 +20,7 @@ mod totals_bar;
 use eframe::egui;
 
 use crate::app::{Action, RowrayApp};
-use crate::settings::COLUMNS_WIDTH;
+use crate::settings::{COLUMNS_WIDTH, LayoutChoice};
 use crate::theme;
 
 pub use body::{CANCEL_LABEL, RELOAD_LABEL};
@@ -34,6 +37,50 @@ pub use tabs::{HOME_TAB, OPEN_TAB, SETTINGS_LABEL};
 
 /// Draws the whole window.
 pub fn draw(ui: &mut egui::Ui, app: &mut RowrayApp, actions: &mut Vec<Action>) {
+    match app.settings.window_layout {
+        LayoutChoice::SplitDesk => split_desk(ui, app, actions),
+        LayoutChoice::NativeCalm => calm::draw(ui, app, actions),
+    }
+    app.about.show(ui.ctx());
+    drop_overlay(ui);
+}
+
+/// The status bar at the bottom (both layouts).
+fn status_panel(ui: &mut egui::Ui, app: &mut RowrayApp, actions: &mut Vec<Action>) {
+    let t = theme::tokens(ui);
+    egui::Panel::bottom("status")
+        .frame(
+            egui::Frame::new()
+                .fill(t.panel)
+                .stroke(egui::Stroke::new(1.0, t.line))
+                .inner_margin(egui::Margin::symmetric(12, 2)),
+        )
+        .show(ui, |ui| status::draw(ui, app, actions));
+}
+
+/// The file, comparison or nothing shown, in the centre (both layouts).
+fn centre(
+    ui: &mut egui::Ui,
+    app: &mut RowrayApp,
+    actions: &mut Vec<Action>,
+    empty: fn(&mut egui::Ui, &RowrayApp, &mut Vec<Action>),
+) {
+    let t = theme::tokens(ui);
+    egui::CentralPanel::default()
+        .frame(egui::Frame::new().fill(t.bg))
+        .show(ui, |ui| {
+            if app.active_compare().is_some() {
+                compare::draw(ui, app, actions);
+            } else if app.active.is_some() {
+                body::draw(ui, app, actions);
+            } else {
+                empty(ui, app, actions);
+            }
+        });
+}
+
+/// Split Desk: tabs, the columns panel, Home.
+fn split_desk(ui: &mut egui::Ui, app: &mut RowrayApp, actions: &mut Vec<Action>) {
     let t = theme::tokens(ui);
     egui::Panel::top("tabs")
         .frame(
@@ -47,14 +94,7 @@ pub fn draw(ui: &mut egui::Ui, app: &mut RowrayApp, actions: &mut Vec<Action>) {
                 }),
         )
         .show(ui, |ui| tabs::draw(ui, app, actions));
-    egui::Panel::bottom("status")
-        .frame(
-            egui::Frame::new()
-                .fill(t.panel)
-                .stroke(egui::Stroke::new(1.0, t.line))
-                .inner_margin(egui::Margin::symmetric(12, 2)),
-        )
-        .show(ui, |ui| status::draw(ui, app, actions));
+    status_panel(ui, app, actions);
     let show_panel = app.settings.columns_visible
         && app
             .active_file()
@@ -84,20 +124,7 @@ pub fn draw(ui: &mut egui::Ui, app: &mut RowrayApp, actions: &mut Vec<Action>) {
             app.store().save(&app.settings);
         }
     }
-    let margin = 0;
-    egui::CentralPanel::default()
-        .frame(egui::Frame::new().fill(t.bg).inner_margin(margin))
-        .show(ui, |ui| {
-            if app.active_compare().is_some() {
-                compare::draw(ui, app, actions);
-            } else if app.active.is_some() {
-                body::draw(ui, app, actions);
-            } else {
-                home::draw(ui, app, actions);
-            }
-        });
-    app.about.show(ui.ctx());
-    drop_overlay(ui);
+    centre(ui, app, actions, home::draw);
 }
 
 /// Dims the window while files are dragged over it.

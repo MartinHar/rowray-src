@@ -3,12 +3,12 @@
 
 use eframe::egui::{self, Color32, CornerRadius, Stroke, Theme, ThemePreference, Visuals};
 
-use crate::settings::ThemeChoice;
+use crate::settings::{LayoutChoice, ThemeChoice};
 
 /// Corner radius of controls.
 pub const ROUNDING: u8 = 5;
 
-/// Colours of one theme (Split Desk, DECISIONS 018).
+/// Colours of one theme (Split Desk, DECISIONS 018; Native Calm, DECISIONS 025).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Tokens {
     /// Dark theme.
@@ -66,7 +66,79 @@ pub struct Tokens {
 }
 
 impl Tokens {
-    /// The tokens of the light or dark theme.
+    /// The tokens of a layout's light or dark theme.
+    pub fn of(layout: LayoutChoice, dark: bool) -> Tokens {
+        match layout {
+            LayoutChoice::SplitDesk => Tokens::new(dark),
+            LayoutChoice::NativeCalm => Tokens::calm(dark),
+        }
+    }
+
+    /// Native Calm: macOS greys and the system blue (DECISIONS 025).
+    pub fn calm(dark: bool) -> Tokens {
+        let c = Color32::from_rgb;
+        if dark {
+            Tokens {
+                dark,
+                bg: c(0x1e, 0x1e, 0x1f),
+                panel: c(0x27, 0x27, 0x29),
+                chrome: c(0x2c, 0x2c, 0x2e),
+                hover: c(0x36, 0x36, 0x39),
+                line: c(0x3d, 0x3d, 0x41),
+                gline: c(0x2d, 0x2d, 0x30),
+                head: c(0x25, 0x25, 0x27),
+                selected_head: c(0x1f, 0x3d, 0x63),
+                match_ring: c(0xf2, 0xc1, 0x4e),
+                text: c(0xec, 0xec, 0xee),
+                muted: c(0xa1, 0xa1, 0xa8),
+                accent: c(0x4d, 0xa3, 0xff),
+                on_accent: c(0x0a, 0x18, 0x2b),
+                selected: c(0x1c, 0x37, 0x58),
+                warn_bg: c(0x3d, 0x33, 0x1a),
+                warn: c(0xf2, 0xc1, 0x4e),
+                error: c(0xff, 0x8a, 0x80),
+                match_bg: c(0x3a, 0x36, 0x18),
+                match_current: c(0x59, 0x42, 0x06),
+                added_bg: c(0x17, 0x30, 0x22),
+                added: c(0x5f, 0xd3, 0x8d),
+                removed_bg: c(0x3a, 0x1c, 0x1e),
+                removed: c(0xff, 0x8a, 0x80),
+                changed_bg: c(0x35, 0x2c, 0x14),
+                changed: c(0xf0, 0xc4, 0x5a),
+            }
+        } else {
+            Tokens {
+                dark,
+                bg: c(0xff, 0xff, 0xff),
+                panel: c(0xf5, 0xf5, 0xf7),
+                chrome: c(0xec, 0xec, 0xef),
+                hover: c(0xeb, 0xeb, 0xef),
+                line: c(0xdc, 0xdc, 0xe0),
+                gline: c(0xec, 0xec, 0xef),
+                head: c(0xf7, 0xf7, 0xf9),
+                selected_head: c(0xc4, 0xda, 0xf7),
+                match_ring: c(0xb7, 0x7f, 0x00),
+                text: c(0x1d, 0x1d, 0x1f),
+                muted: c(0x63, 0x63, 0x68),
+                accent: c(0x00, 0x6a, 0xe0),
+                on_accent: c(0xff, 0xff, 0xff),
+                selected: c(0xd6, 0xe6, 0xfb),
+                warn_bg: c(0xfd, 0xf0, 0xd5),
+                warn: c(0x7f, 0x52, 0x00),
+                error: c(0xc4, 0x2b, 0x1c),
+                match_bg: c(0xff, 0xf1, 0xa8),
+                match_current: c(0xff, 0xc8, 0x4a),
+                added_bg: c(0xe3, 0xf6, 0xe8),
+                added: c(0x15, 0x6b, 0x2e),
+                removed_bg: c(0xfd, 0xe8, 0xe8),
+                removed: c(0xb0, 0x26, 0x18),
+                changed_bg: c(0xff, 0xf4, 0xd6),
+                changed: c(0x85, 0x55, 0x00),
+            }
+        }
+    }
+
+    /// The Split Desk tokens of the light or dark theme.
     pub fn new(dark: bool) -> Tokens {
         let c = Color32::from_rgb;
         if dark {
@@ -131,13 +203,24 @@ impl Tokens {
     }
 }
 
-/// The tokens for `ui`'s theme.
+/// The tokens for `ui`'s layout and theme.
 pub fn tokens(ui: &egui::Ui) -> Tokens {
-    Tokens::new(ui.visuals().dark_mode)
+    Tokens::of(layout(ui.ctx()), ui.visuals().dark_mode)
 }
 
-/// Sets spacing and both themes' visuals (once, at startup).
-pub fn install(ctx: &egui::Context) {
+fn layout_id() -> egui::Id {
+    egui::Id::unique("rowray-window-layout")
+}
+
+/// The layout whose palette is in use.
+pub fn layout(ctx: &egui::Context) -> LayoutChoice {
+    ctx.data(|d| d.get_temp(layout_id())).unwrap_or_default()
+}
+
+/// Sets spacing and both themes' visuals for `layout` (at startup and when the layout
+/// changes).
+pub fn install(ctx: &egui::Context, layout: LayoutChoice) {
+    ctx.data_mut(|d| d.insert_temp(layout_id(), layout));
     for theme in [Theme::Dark, Theme::Light] {
         ctx.style_mut_of(theme, |style| {
             style.spacing.item_spacing = egui::vec2(8.0, 6.0);
@@ -170,7 +253,7 @@ pub fn install(ctx: &egui::Context) {
             ];
             style.text_styles.extend(sizes);
         });
-        ctx.set_visuals_of(theme, visuals(&Tokens::new(theme == Theme::Dark)));
+        ctx.set_visuals_of(theme, visuals(&Tokens::of(layout, theme == Theme::Dark)));
     }
 }
 
@@ -249,8 +332,13 @@ mod tests {
 
     #[test]
     fn text_is_readable_in_both_themes() {
-        for dark in [false, true] {
-            let t = Tokens::new(dark);
+        for (layout, dark) in [
+            (LayoutChoice::SplitDesk, false),
+            (LayoutChoice::SplitDesk, true),
+            (LayoutChoice::NativeCalm, false),
+            (LayoutChoice::NativeCalm, true),
+        ] {
+            let t = Tokens::of(layout, dark);
             for bg in [
                 t.bg,
                 t.panel,

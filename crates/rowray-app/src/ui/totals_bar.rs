@@ -89,23 +89,26 @@ fn items(ui: &egui::Ui, status: TotalsStatus) -> Vec<Item> {
     }
 }
 
-fn done(tk: &theme::Tokens, t: &Totals) -> Vec<Item> {
+/// One total: `label value`; a click copies `plain` (the exact value, ungrouped).
+pub(crate) struct Value {
+    pub label: &'static str,
+    pub shown: String,
+    pub plain: String,
+    pub tip: String,
+}
+
+/// The totals as values, in reading order: Sum (unless too large or nothing numeric),
+/// Count, Numeric, then Average, Min and Max when there are numbers. The status bar and
+/// the Native Calm inspector show the same list.
+pub(crate) fn values(t: &Totals) -> Vec<Value> {
     let mut out = Vec::new();
-    let value = |label: &str, shown: String, plain: String, tip: &str| Item::Value {
-        label: label.to_owned(),
+    let value = |label: &'static str, shown: String, plain: String, tip: &str| Value {
+        label,
         shown,
         plain,
         tip: tip.to_owned(),
     };
-    if t.overflow {
-        out.push(Item::Text(
-            RichText::new("Sum too large to add exactly").color(tk.warn),
-            Some(
-                "The sum needs more than 28 digits; no total is shown rather than a rounded one."
-                    .to_owned(),
-            ),
-        ));
-    } else if t.numeric > 0 {
+    if !t.overflow && t.numeric > 0 {
         let mut tip = String::from("Exact decimal sum of the numeric cells.");
         if t.percent > 0 {
             tip.push_str(&format!(
@@ -159,6 +162,28 @@ fn done(tk: &theme::Tokens, t: &Totals) -> Vec<Item> {
             ));
         }
     }
+    out
+}
+
+/// The warning shown instead of a sum that needs more than 28 digits.
+pub(crate) const OVERFLOW_TEXT: &str = "Sum too large to add exactly";
+pub(crate) const OVERFLOW_TIP: &str =
+    "The sum needs more than 28 digits; no total is shown rather than a rounded one.";
+
+fn done(tk: &theme::Tokens, t: &Totals) -> Vec<Item> {
+    let mut out = Vec::new();
+    if t.overflow {
+        out.push(Item::Text(
+            RichText::new(OVERFLOW_TEXT).color(tk.warn),
+            Some(OVERFLOW_TIP.to_owned()),
+        ));
+    }
+    out.extend(values(t).into_iter().map(|v| Item::Value {
+        label: v.label.to_owned(),
+        shown: v.shown,
+        plain: v.plain,
+        tip: v.tip,
+    }));
     out.push(Item::Skipped(t.skipped));
     if t.missing > 0 {
         out.push(Item::Text(

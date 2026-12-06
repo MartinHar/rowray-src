@@ -176,7 +176,12 @@ fn section_heading(
 }
 
 /// Recent files: open, remove (right-click), clear.
-fn recent(ui: &mut egui::Ui, t: &theme::Tokens, app: &RowrayApp, actions: &mut Vec<Action>) {
+pub(super) fn recent(
+    ui: &mut egui::Ui,
+    t: &theme::Tokens,
+    app: &RowrayApp,
+    actions: &mut Vec<Action>,
+) {
     section_heading(ui, t, RECENT_HEADING, |ui| {
         if !app.settings.recent_files.is_empty()
             && ui
@@ -231,7 +236,12 @@ enum Editing {
 }
 
 /// Saved comparisons: run on new files, rename, delete (asks first).
-fn saved(ui: &mut egui::Ui, t: &theme::Tokens, app: &RowrayApp, actions: &mut Vec<Action>) {
+pub(super) fn saved(
+    ui: &mut egui::Ui,
+    t: &theme::Tokens,
+    app: &RowrayApp,
+    actions: &mut Vec<Action>,
+) {
     section_heading(ui, t, SAVED_COMPARISONS, |_| {});
     let profiles = &app.settings.profiles;
     if profiles.is_empty() {

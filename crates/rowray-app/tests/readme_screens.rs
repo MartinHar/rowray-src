@@ -241,3 +241,101 @@ fn home_dark() {
     let mut h = harness(Vec::new(), egui::Theme::Dark);
     save(&mut h, "home-dark.png");
 }
+
+/// Switches the harness's app to the Native Calm layout (DECISIONS 025).
+fn native_calm(h: &mut Harness<'_, RowrayApp>) {
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(
+        &ctx,
+        Action::SetLayout(rowray_app::settings::LayoutChoice::NativeCalm),
+    );
+    h.run_steps(3);
+}
+
+#[test]
+#[ignore = "writes the README screenshots; run on demand"]
+fn calm_start() {
+    let mut h = harness(Vec::new(), egui::Theme::Light);
+    native_calm(&mut h);
+    save(&mut h, "calm-start.png");
+}
+
+/// Native Calm: the grid with a column selected, its totals in the inspector.
+fn calm_grid(theme: egui::Theme, name: &str) {
+    let dir = TempDir::new(name);
+    let mut h = harness(vec![transactions(&dir)], theme);
+    native_calm(&mut h);
+    wait(&mut h, "file ready", ready);
+    for c in ["txn_ref", "settle_time", "trade_date", "account"] {
+        h.get_by_label(&format!("Hide {c}")).click();
+        h.run_steps(2);
+    }
+    let header = h
+        .get_by_role_and_label(egui::Role::ColumnHeader, "amount")
+        .rect()
+        .center();
+    click_at(&mut h, header);
+    wait(&mut h, "totals", |a| {
+        matches!(a.files[0].grid.totals.status(), TotalsStatus::Done(..))
+    });
+    save(&mut h, name);
+}
+
+#[test]
+#[ignore = "writes the README screenshots; run on demand"]
+fn calm_grid_light() {
+    calm_grid(egui::Theme::Light, "calm-grid.png");
+}
+
+#[test]
+#[ignore = "writes the README screenshots; run on demand"]
+fn calm_grid_dark() {
+    calm_grid(egui::Theme::Dark, "calm-grid-dark.png");
+}
+
+/// Native Calm: the results of a comparison, side by side.
+#[test]
+#[ignore = "writes the README screenshots; run on demand"]
+fn calm_compare() {
+    let dir = TempDir::new("calm-compare");
+    let rows = 20_000;
+    let opts = gen_fixtures::compare::Opts {
+        rows,
+        changes: rows / 100,
+        seed: gen_fixtures::DEFAULT_SEED,
+    };
+    gen_fixtures::compare::generate(&dir.0, opts).unwrap();
+    let mut h = harness(Vec::new(), egui::Theme::Light);
+    native_calm(&mut h);
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(
+        &ctx,
+        Action::NewCompare(Some(dir.0.join("a.csv")), Some(dir.0.join("b.csv"))),
+    );
+    wait(&mut h, "key check", |a| {
+        matches!(a.compares[0].key, Some((_, KeyState::Done(_))))
+    });
+    h.get_by_role_and_label(egui::Role::Button, rowray_app::ui::compare::COMPARE_BUTTON)
+        .click();
+    wait(&mut h, "compared", |a| a.compares[0].done.is_some());
+    save(&mut h, "calm-compare.png");
+}
+
+/// Native Calm: the Checks mode (the Health page).
+#[test]
+#[ignore = "writes the README screenshots; run on demand"]
+fn calm_checks() {
+    let dir = TempDir::new("calm-checks");
+    gen_fixtures::variants::generate(&dir.0, gen_fixtures::DEFAULT_SEED).unwrap();
+    let mut h = harness(vec![dir.0.join("health.csv")], egui::Theme::Light);
+    native_calm(&mut h);
+    wait(&mut h, "file ready", ready);
+    let r = h
+        .get_by_role_and_label(egui::Role::Tab, rowray_app::ui::calm::CHECKS_MODE)
+        .rect();
+    click_at(&mut h, r.center());
+    wait(&mut h, "check done", |a| {
+        matches!(a.files[0].grid.health.status(), HealthStatus::Done(..))
+    });
+    save(&mut h, "calm-checks.png");
+}

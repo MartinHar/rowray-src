@@ -21,6 +21,9 @@ pub const CHANGED_IN: &str = "Changed in";
 /// Difference navigation.
 pub const NEXT_DIFFERENCE: &str = "Next difference";
 pub const PREVIOUS_DIFFERENCE: &str = "Previous difference";
+/// The arrangement switch of the table (DECISIONS 025).
+pub const SIDE_BY_SIDE: &str = "Side by side";
+pub const ONE_TABLE: &str = "One table";
 /// Smallest share of the proportion bar a non-empty group gets.
 const MIN_SHARE: f32 = 0.01;
 /// The Alt key's name on this system.
@@ -48,6 +51,9 @@ pub(super) fn draw(ui: &mut egui::Ui, doc: &mut CompareDoc) {
             )
             .show(ui, |ui| super::dialogs::report_note(ui, &t, doc));
     }
+    let mut side = doc
+        .side_by_side
+        .unwrap_or(theme::layout(ui.ctx()) == crate::settings::LayoutChoice::NativeCalm);
     let Some(done) = doc.done.as_mut() else {
         return;
     };
@@ -59,7 +65,7 @@ pub(super) fn draw(ui: &mut egui::Ui, doc: &mut CompareDoc) {
             bottom: 8,
         })
         .show(ui, |ui| {
-            (back, ask) = headline(ui, &t, done);
+            (back, ask) = headline(ui, &t, done, &mut side);
             ui.add_space(8.0);
             counts(ui, &t, done);
             ui.add_space(6.0);
@@ -76,7 +82,12 @@ pub(super) fn draw(ui: &mut egui::Ui, doc: &mut CompareDoc) {
         .show(ui, |ui| filters(ui, &t, done));
     ui.painter()
         .hline(ui.max_rect().x_range(), ui.cursor().top(), (1.0, t.line));
-    table::draw(ui, &t, done, id);
+    table::draw(ui, &t, done, id, side);
+    if doc.side_by_side.is_some()
+        || side != (theme::layout(ui.ctx()) == crate::settings::LayoutChoice::NativeCalm)
+    {
+        doc.side_by_side = Some(side);
+    }
     if back {
         doc.show_results = false;
     }
@@ -97,7 +108,7 @@ struct Ask {
 
 /// `N differences`, what was compared, Change setup, Save as profile and Report…;
 /// `true` when Change setup was clicked.
-fn headline(ui: &mut egui::Ui, t: &Tokens, done: &Done) -> (bool, Ask) {
+fn headline(ui: &mut egui::Ui, t: &Tokens, done: &Done, side: &mut bool) -> (bool, Ask) {
     let mut ask = Ask::default();
     let c = &done.comparison.counts;
     let diffs = c.changed + c.added + c.removed;
@@ -130,6 +141,25 @@ fn headline(ui: &mut egui::Ui, t: &Tokens, done: &Done) -> (bool, Ask) {
             back = kit::button(ui, None, CHANGE_SETUP, None, false)
                 .on_hover_text("Back to the setup: files, key, columns and options")
                 .clicked();
+            ui.add_space(8.0);
+            let items = [
+                kit::Segment {
+                    label: SIDE_BY_SIDE,
+                    on: *side,
+                    tip: "A's values at the left, B's at the right, rows aligned",
+                    count: None,
+                },
+                kit::Segment {
+                    label: ONE_TABLE,
+                    on: !*side,
+                    tip: "One table: a changed cell shows the old value struck through, then the new one",
+                    count: None,
+                },
+            ];
+            if let Some(k) = kit::segments(ui, &items) {
+                *side = k == 0;
+            }
+
         });
     });
     (back, ask)
@@ -171,7 +201,12 @@ fn counts(ui: &mut egui::Ui, t: &Tokens, done: &mut Done) {
                     .corner_radius(theme::ROUNDING)
                     .inner_margin(egui::Margin::symmetric(9, 3))
                     .show(ui, |ui| {
-                        ui.label(egui::RichText::new(warnings.join(" · ")).color(t.warn));
+                        // Cut to the room left, so it never covers the counts.
+                        let text = warnings.join(" · ");
+                        ui.add(
+                            egui::Label::new(egui::RichText::new(&text).color(t.warn)).truncate(),
+                        )
+                        .on_hover_text(text);
                     });
             });
         }

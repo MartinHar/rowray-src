@@ -83,6 +83,8 @@ pub struct CompareDoc {
     pub done: Option<Done>,
     /// Show the results (else the setup).
     pub show_results: bool,
+    /// Results side by side (`None`: the layout's default; DECISIONS 025).
+    pub side_by_side: Option<bool>,
     /// The last run's error (not cell values).
     pub error: Option<String>,
     /// The profile loaded, applied whenever the files' columns are read.
@@ -109,6 +111,7 @@ impl CompareDoc {
             run: None,
             done: None,
             show_results: false,
+            side_by_side: None,
             error: None,
             profile: None,
             save_name: None,

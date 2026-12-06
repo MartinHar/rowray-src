@@ -8,6 +8,7 @@ mod options;
 mod results;
 mod setup;
 mod table;
+mod table_parts;
 
 use eframe::egui::{self, Color32};
 use rowray_core::compare::Status;
@@ -24,8 +25,8 @@ pub use options::{
     BEFORE_YOU_START, IGNORE_CASE, IGNORE_ORDER, IGNORE_SPACES, NUMBERS_BY_VALUE, TOLERANCE,
 };
 pub use results::{
-    ALL_ROWS, CHANGE_SETUP, CHANGED_IN, DIFFERENCES_ONLY, NEXT_DIFFERENCE, PREVIOUS_DIFFERENCE,
-    SHOW_WARNINGS,
+    ALL_ROWS, CHANGE_SETUP, CHANGED_IN, DIFFERENCES_ONLY, NEXT_DIFFERENCE, ONE_TABLE,
+    PREVIOUS_DIFFERENCE, SHOW_WARNINGS, SIDE_BY_SIDE,
 };
 pub use setup::{
     ADD_KEY, BY_KEY, BY_ROW, CHOOSE_FILE, COMPARE_BUTTON, SETUP_HEADING, SHOW_RESULTS,

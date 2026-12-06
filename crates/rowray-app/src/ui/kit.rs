@@ -32,6 +32,12 @@ pub enum Icon {
     Export,
     /// Two pages side by side.
     Compare,
+    /// A window with a panel at the left (the sidebar toggle).
+    Sidebar,
+    /// A window with a panel at the right (the inspector toggle).
+    Inspector,
+    /// A gear (Settings).
+    Gear,
 }
 
 /// Paints `icon` centred in `rect`.
@@ -110,6 +116,21 @@ pub fn paint_icon(painter: &egui::Painter, icon: Icon, rect: Rect, color: Color3
                 let page = Rect::from_min_max(p(x, -0.75), p(x + 0.6, 0.75));
                 painter.rect_stroke(page, 1.0, s, egui::StrokeKind::Middle);
             }
+        }
+        Icon::Sidebar | Icon::Inspector => {
+            let frame = Rect::from_min_max(p(-0.85, -0.7), p(0.85, 0.7));
+            painter.rect_stroke(frame, 1.5, s, egui::StrokeKind::Middle);
+            let x = if icon == Icon::Sidebar { -0.3 } else { 0.3 };
+            painter.line_segment([p(x, -0.7), p(x, 0.7)], s);
+        }
+        Icon::Gear => {
+            painter.circle_stroke(c, r * 0.32, s);
+            for k in 0..8 {
+                let a = k as f32 * std::f32::consts::FRAC_PI_4;
+                let (sin, cos) = a.sin_cos();
+                painter.line_segment([p(cos * 0.5, sin * 0.5), p(cos * 0.85, sin * 0.85)], s);
+            }
+            painter.circle_stroke(c, r * 0.58, s);
         }
         Icon::Clock => {
             painter.circle_stroke(c, r * 0.8, s);
@@ -421,3 +442,5 @@ pub fn remember_width(ui: &egui::Ui, id: egui::Id, used: f32) {
         ui.ctx().request_repaint();
     }
 }
+
+pub use super::segments::{Segment, segments};

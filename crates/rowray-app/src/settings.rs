@@ -50,6 +50,30 @@ impl ThemeChoice {
     }
 }
 
+/// The window's layout (DECISIONS 018 and 025).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LayoutChoice {
+    /// Tabs, a compare-first Home, the columns panel at the left.
+    #[default]
+    SplitDesk,
+    /// A sidebar of files, a mode switch (View, Compare, Checks) and a column inspector.
+    NativeCalm,
+}
+
+impl LayoutChoice {
+    /// All choices, in menu order.
+    pub const ALL: [LayoutChoice; 2] = [LayoutChoice::SplitDesk, LayoutChoice::NativeCalm];
+
+    /// Label in the UI.
+    pub fn label(self) -> &'static str {
+        match self {
+            LayoutChoice::SplitDesk => "Split Desk",
+            LayoutChoice::NativeCalm => "Native Calm",
+        }
+    }
+}
+
 /// The column layout of one file: order, widths, hidden and frozen columns. Used again
 /// only on a file at the same path whose header has the same hash and column count; no
 /// header names are stored (DECISIONS 018).
@@ -95,6 +119,13 @@ impl SavedLayout {
 pub struct Settings {
     /// Colour theme.
     pub theme: ThemeChoice,
+    /// Window layout (`layout` in the file).
+    #[serde(rename = "layout")]
+    pub window_layout: LayoutChoice,
+    /// Native Calm: the sidebar is shown.
+    pub sidebar_visible: bool,
+    /// Native Calm: the column inspector is shown.
+    pub inspector_visible: bool,
     /// Recently opened files, newest first.
     pub recent_files: Vec<PathBuf>,
     /// The columns panel is shown.
@@ -113,6 +144,9 @@ impl Default for Settings {
     fn default() -> Self {
         Settings {
             theme: ThemeChoice::System,
+            window_layout: LayoutChoice::SplitDesk,
+            sidebar_visible: true,
+            inspector_visible: true,
             recent_files: Vec::new(),
             columns_visible: true,
             columns_width: 210.0,
@@ -172,6 +206,15 @@ impl Settings {
         };
         if let Some(theme) = field::<ThemeChoice>(&map, "theme") {
             s.theme = theme;
+        }
+        if let Some(layout) = field::<LayoutChoice>(&map, "layout") {
+            s.window_layout = layout;
+        }
+        if let Some(v) = field::<bool>(&map, "sidebar_visible") {
+            s.sidebar_visible = v;
+        }
+        if let Some(v) = field::<bool>(&map, "inspector_visible") {
+            s.inspector_visible = v;
         }
         if let Some(Value::Array(items)) = map.get("recent_files") {
             for item in items {
@@ -349,154 +392,5 @@ fn write_atomic(path: &Path, text: &str) -> std::io::Result<()> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn round_trip() {
-        let mut s = Settings {
-            theme: ThemeChoice::Dark,
-            columns_visible: false,
-            columns_width: 300.0,
-            show_spaces: true,
-            ..Settings::default()
-        };
-        s.add_recent(Path::new("/a.csv"));
-        assert!(s.put_layout(layout("/a.csv", 3)));
-        assert_eq!(Settings::from_json(&s.to_json()), s);
-    }
-
-    #[test]
-    fn old_search_history_is_removed_from_the_file() {
-        let dir = std::env::temp_dir().join(format!(
-            "rowray-settings-history-{}-{:?}",
-            std::process::id(),
-            std::thread::current().id()
-        ));
-        let path = dir.join("settings.json");
-        std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(
-            &path,
-            r#"{"theme":"dark","search_history":["ACC-0001234","needle"]}"#,
-        )
-        .unwrap();
-        let store = SettingsStore::new(Some(path.clone()));
-        let s = store.load();
-        assert_eq!(s.theme, ThemeChoice::Dark);
-        store.flush();
-        let text = std::fs::read_to_string(&path).unwrap();
-        assert!(!text.contains("search_history") && !text.contains("ACC-0001234"));
-        assert!(text.contains("dark"));
-        let _ = std::fs::remove_dir_all(dir);
-    }
-
-    #[test]
-    fn bad_fields_fall_back_one_by_one() {
-        let s = Settings::from_json(
-            r#"{"theme":"purple","recent_files":["/a.csv",3,"","rel/x.csv","/a.csv","/b.csv"],
-                "columns_visible":"yes","columns_width":99999,"show_spaces":1}"#,
-        );
-        assert_eq!(s.theme, ThemeChoice::System);
-        assert_eq!(
-            s.recent_files,
-            vec![PathBuf::from("/a.csv"), PathBuf::from("/b.csv")]
-        );
-        assert!(s.columns_visible && !s.show_spaces);
-        assert_eq!(s.columns_width, *COLUMNS_WIDTH.end());
-        assert_eq!(Settings::from_json("not json"), Settings::default());
-        assert_eq!(Settings::from_json(""), Settings::default());
-    }
-
-    fn layout(path: &str, n: usize) -> SavedLayout {
-        SavedLayout {
-            path: PathBuf::from(path),
-            header: 42,
-            order: (0..n).rev().collect(),
-            hidden: vec![0],
-            frozen: 1,
-            widths: vec![80.0; n],
-        }
-    }
-
-    #[test]
-    fn layouts_are_checked_matched_and_capped() {
-        let mut s = Settings::default();
-        assert!(s.put_layout(layout("/a.csv", 3)));
-        assert!(s.layout(Path::new("/a.csv"), 42, 3).is_some());
-        // Another header hash or column count, or another file: no layout.
-        assert!(s.layout(Path::new("/a.csv"), 43, 3).is_none());
-        assert!(s.layout(Path::new("/a.csv"), 42, 4).is_none());
-        assert!(s.layout(Path::new("/b.csv"), 42, 3).is_none());
-        // Bad layouts are refused.
-        let mut bad = layout("/a.csv", 3);
-        bad.order = vec![0, 0, 1];
-        assert!(!s.put_layout(bad));
-        let mut bad = layout("/a.csv", 3);
-        bad.hidden = vec![0, 1, 2];
-        assert!(!s.put_layout(bad));
-        assert!(!s.put_layout(layout("rel.csv", 3)));
-        assert!(!s.put_layout(layout("/wide.csv", MAX_LAYOUT_COLUMNS + 1)));
-        // Newest first, one per file, capped.
-        for i in 0..(MAX_LAYOUTS + 5) {
-            assert!(s.put_layout(layout(&format!("/f{i}.csv"), 2)));
-        }
-        assert!(s.put_layout(layout("/f3.csv", 4)));
-        assert_eq!(s.layouts.len(), MAX_LAYOUTS);
-        assert_eq!(s.layouts[0].path, PathBuf::from("/f3.csv"));
-        assert_eq!(
-            s.layouts
-                .iter()
-                .filter(|l| l.path.ends_with("f3.csv"))
-                .count(),
-            1
-        );
-        // Loading drops broken entries one by one.
-        let json = r#"{"layouts":[{"path":"/x.csv","header":1,"order":[1,0],"hidden":[],"frozen":0,"widths":[50,60]},
-            {"path":"/y.csv","header":1,"order":[0,5],"hidden":[],"frozen":0,"widths":[50,60]},
-            {"nonsense":true}]}"#;
-        let s = Settings::from_json(json);
-        assert_eq!(s.layouts.len(), 1);
-        assert_eq!(s.layouts[0].order, vec![1, 0]);
-    }
-
-    #[test]
-    fn recent_is_newest_first_unique_and_capped() {
-        let mut s = Settings::default();
-        for i in 0..20 {
-            s.add_recent(Path::new(&format!("/f{i}.csv")));
-        }
-        s.add_recent(Path::new("/f10.csv"));
-        assert_eq!(s.recent_files.len(), MAX_RECENT);
-        assert_eq!(s.recent_files[0], PathBuf::from("/f10.csv"));
-        assert_eq!(s.recent_files[1], PathBuf::from("/f19.csv"));
-        assert_eq!(
-            s.recent_files
-                .iter()
-                .filter(|p| p.ends_with("f10.csv"))
-                .count(),
-            1
-        );
-        s.remove_recent(Path::new("/f10.csv"));
-        assert_eq!(s.recent_files[0], PathBuf::from("/f19.csv"));
-    }
-
-    #[test]
-    fn store_saves_and_loads() {
-        let dir = std::env::temp_dir().join(format!(
-            "rowray-settings-{}-{:?}",
-            std::process::id(),
-            std::thread::current().id()
-        ));
-        let path = dir.join("nested/settings.json");
-        let store = SettingsStore::new(Some(path.clone()));
-        assert_eq!(store.load(), Settings::default());
-        let s = Settings {
-            theme: ThemeChoice::Light,
-            ..Settings::default()
-        };
-        store.save(&s);
-        store.flush();
-        assert_eq!(SettingsStore::new(Some(path)).load(), s);
-        let _ = std::fs::remove_dir_all(dir);
-    }
-}
+#[path = "settings_tests.rs"]
+mod tests;

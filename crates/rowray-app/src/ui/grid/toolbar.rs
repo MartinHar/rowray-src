@@ -43,8 +43,10 @@ pub(super) fn show(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
             let mut inline = true;
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 8.0;
-                page_switch(ui, &t, grid);
-                ui.add_space(2.0);
+                if !view.calm {
+                    page_switch(ui, &t, grid);
+                    ui.add_space(2.0);
+                }
                 search::controls(ui, grid, view, &mut bar);
                 ui.add_space(2.0);
                 left_buttons(ui, grid);
@@ -192,9 +194,10 @@ fn right(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>, width_id: egu
             egui::Modifiers::COMMAND,
             egui::Key::C,
         ));
-        if kit::primary(ui, Some(kit::Icon::Compare), COMPARE_WITH)
-            .on_hover_text("Compare this file with another one")
-            .clicked()
+        if !view.calm
+            && kit::primary(ui, Some(kit::Icon::Compare), COMPARE_WITH)
+                .on_hover_text("Compare this file with another one")
+                .clicked()
         {
             grid.requests.compare_with = true;
         }

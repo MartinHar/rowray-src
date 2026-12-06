@@ -19,6 +19,8 @@ pub(super) fn draw(ui: &mut egui::Ui, app: &mut RowrayApp, actions: &mut Vec<Act
         return;
     };
     let show_spaces = app.settings.show_spaces;
+    let calm = app.settings.window_layout == crate::settings::LayoutChoice::NativeCalm;
+    let inspector = calm && app.settings.inspector_visible;
     let columns_panel = app.settings.columns_visible;
     let recent = app
         .active_file()
@@ -69,6 +71,8 @@ pub(super) fn draw(ui: &mut egui::Ui, app: &mut RowrayApp, actions: &mut Vec<Act
         show_spaces,
         columns_panel,
         open_paths: &open_paths,
+        calm,
+        inspector,
     };
     grid::show(ui, grid, &view);
 }

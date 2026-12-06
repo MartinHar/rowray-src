@@ -10,6 +10,7 @@ mod filter;
 mod fit;
 mod header;
 mod health;
+mod inspector;
 mod keys;
 mod profile;
 mod results;
@@ -50,6 +51,10 @@ pub use header::{
 pub use health::{
     CHECK_AGAIN, COLUMNS_HEADING, HEALTH_VIEW, PROBLEMS, ROWS_CHIP, SHOW_ROWS, STOP_CHECK,
     finding_text, summary,
+};
+pub use inspector::{
+    FILTER_THIS, FORMAT_DETECT, HIDE_THIS, INSPECTOR_LABEL, PICK_A_COLUMN, SORT_LARGEST,
+    SORT_SMALLEST,
 };
 pub use profile::{distinct_text, empty_link_label, type_text};
 pub use results::RESULTS_LIST;
@@ -103,6 +108,11 @@ pub struct View<'a> {
     pub columns_panel: bool,
     /// Paths of every open file (an export never writes over one).
     pub open_paths: &'a [std::path::PathBuf],
+    /// Native Calm (DECISIONS 025): the window's mode switch shows Data / Health and
+    /// Compare, so the file toolbar leaves them out.
+    pub calm: bool,
+    /// Native Calm: the column inspector is shown at the right.
+    pub inspector: bool,
 }
 
 /// A visible column on screen.
@@ -141,6 +151,9 @@ pub fn show(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
     strip::show(ui, grid, view);
     filter::note_lines(ui, grid);
     results::panel(ui, grid, view);
+    if view.inspector {
+        inspector::panel(ui, grid, view);
+    }
     if grid.detail_open {
         let t = theme::tokens(ui);
         egui::Panel::right(egui::Id::unique(("cell-detail", view.file_id)))
