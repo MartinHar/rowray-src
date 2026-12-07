@@ -40,7 +40,7 @@ pub(super) fn draw(ui: &mut egui::Ui, app: &mut RowrayApp, actions: &mut Vec<Act
                 .default_open(false)
                 .show(ui, |ui| {
                     ui.spacing_mut().item_spacing.y = 6.0;
-                    crate::ui::columns::draw(ui, &mut file.grid, id);
+                    crate::ui::columns::draw(ui, &mut file.grid, id, false);
                 });
             }
         });

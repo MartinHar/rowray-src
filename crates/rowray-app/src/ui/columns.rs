@@ -32,7 +32,9 @@ struct PanelState {
     dragging: Option<usize>,
 }
 
-pub(super) fn draw(ui: &mut egui::Ui, grid: &mut GridState, file_id: u64) {
+/// `heading`: show the word "Columns" before the count (off where a section header
+/// already says it, as in the Native Calm sidebar).
+pub(super) fn draw(ui: &mut egui::Ui, grid: &mut GridState, file_id: u64, heading: bool) {
     let Some(columns) = grid.columns().cloned() else {
         return;
     };
@@ -43,11 +45,13 @@ pub(super) fn draw(ui: &mut egui::Ui, grid: &mut GridState, file_id: u64) {
     let total = grid.layout.len();
     let shown = grid.layout.visible().len();
     ui.horizontal(|ui| {
-        ui.label(
-            crate::fonts::bold(COLUMNS_HEADING)
-                .size(11.5)
-                .color(t.muted),
-        );
+        if heading {
+            ui.label(
+                crate::fonts::bold(COLUMNS_HEADING)
+                    .size(11.5)
+                    .color(t.muted),
+            );
+        }
         ui.label(
             egui::RichText::new(format!(
                 "{} of {}",

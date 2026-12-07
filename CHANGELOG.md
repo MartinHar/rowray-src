@@ -11,6 +11,8 @@ All notable changes to Rowray. Versions follow [Semantic Versioning](https://sem
 - Columns list: a long column name no longer runs under its type tag.
 - Native Calm sidebar: with Columns open, the sidebar no longer scrolls by a few points,
   which covered the right edge with a scroll bar and cut the hint under the list.
+- Native Calm sidebar: the open Columns section shows just “3 of 3”, not a second
+  “Columns” heading.
 
 ### Security
 - serde_json 1.0.157 (RUSTSEC-2026-0649; Rowray doesn't use the affected `RawValue`).

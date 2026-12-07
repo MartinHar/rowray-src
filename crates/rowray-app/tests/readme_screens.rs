@@ -274,10 +274,7 @@ fn calm_grid(theme: egui::Theme, name: &str) {
         h.get_by_label(&format!("Hide {c}")).click();
         h.run_steps(2);
     }
-    // The section's header comes first (the open list has a "Columns" heading too).
-    h.get_all_by_label(rowray_app::ui::calm::COLUMNS_SECTION)
-        .next()
-        .unwrap()
+    h.get_by_label(rowray_app::ui::calm::COLUMNS_SECTION)
         .click();
     h.run_steps(2);
     let header = h

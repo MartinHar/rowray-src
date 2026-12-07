@@ -119,7 +119,7 @@ fn split_desk(ui: &mut egui::Ui, app: &mut RowrayApp, actions: &mut Vec<Action>)
                 if let Some(id) = app.active
                     && let Some(file) = app.files.iter_mut().find(|f| f.id == id)
                 {
-                    columns::draw(ui, &mut file.grid, id);
+                    columns::draw(ui, &mut file.grid, id, true);
                 }
             });
         let width = panel.response.rect.width().round();
