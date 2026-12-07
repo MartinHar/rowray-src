@@ -4,6 +4,10 @@ All notable changes to Rowray. Versions follow [Semantic Versioning](https://sem
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-07
+Bug fixes: long names no longer overlap buttons, and compare results columns can be
+resized.
+
 ### Fixed
 - Compare results: drag a column header's right edge to resize the column, double-click
   it to fit. Columns now start wide enough for a changed value's old and new text, so

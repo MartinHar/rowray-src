@@ -12,7 +12,7 @@ The release workflow (`.github/workflows/release.yml`) runs on a tag `v*` and bu
 `SHA256SUMS.txt` as a release of the private repo. Then:
 
 ```
-scripts/publish-release.sh v1.1.0   # copy the release to the public repo
+scripts/publish-release.sh v1.1.1   # copy the release to the public repo
 scripts/sync-public-repo.sh         # update the public README and docs
 ```
 
