@@ -13,7 +13,7 @@ use eframe::egui::{self, Align2, FontId, Rect, Role, Sense, Stroke, pos2, text::
 use rowray_core::Record;
 use rowray_core::compare::{Comparison, DiffRow, Status};
 
-use super::table_parts::{cell_font, input, ruler, widths};
+use super::table_parts::{cell_font, fit_widths, grips, input, ruler};
 use super::{read_row, status_colors, status_label};
 use crate::compare::Done;
 use crate::grid::cell::{detail_text, grid_text};
@@ -42,7 +42,7 @@ const TOOLTIP_BYTES: usize = 2000;
 
 /// Which file a pane shows (side by side), or both (one table).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Side {
+pub(super) enum Side {
     Both,
     A,
     B,
@@ -56,14 +56,14 @@ pub(super) struct Geo {
     /// Left edge of the compared columns.
     view_left: f32,
     /// The panes: (left edge, width, side).
-    panes: Vec<(f32, f32, Side)>,
+    pub(super) panes: Vec<(f32, f32, Side)>,
     /// Width of all compared columns (one pane's content).
     content_w: f32,
     pub(super) full_rows: u64,
 }
 
 /// Room at the start of a side-by-side pane for its A or B tag.
-fn gutter(side: Side) -> f32 {
+pub(super) fn gutter(side: Side) -> f32 {
     if side == Side::Both { 0.0 } else { PANE_TAG_W }
 }
 
@@ -85,7 +85,7 @@ pub(super) fn draw(ui: &mut egui::Ui, t: &Tokens, done: &mut Done, id: u64, side
     let char_w = ui.fonts_mut(|f| f.glyph_width(&font, '0')).max(1.0);
     let num_char_w = ui.fonts_mut(|f| f.glyph_width(&num_font, '0')).max(1.0);
     if done.widths.is_empty() {
-        done.widths = widths(done, char_w);
+        done.widths = fit_widths(done, char_w, 0);
     }
     let (rect, response) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
     response.widget_info(|| egui::WidgetInfo::labeled(Role::Table, true, TABLE_LABEL));
@@ -93,6 +93,7 @@ pub(super) fn draw(ui: &mut egui::Ui, t: &Tokens, done: &mut Done, id: u64, side
     let total = done.view.len();
     let geo = geometry(rect, done, num_char_w, side_by_side);
 
+    grips(ui, done, &geo, char_w, id);
     input(ui, done, &response, &geo, total);
     let max_scroll = total.saturating_sub(geo.full_rows) as f64;
     let vtrack = Rect::from_min_max(

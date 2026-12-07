@@ -11,8 +11,8 @@
 | **Current step** | 15b — Native Calm layout (second layout) |
 | **Status** | ✅ Done (Martin ✓ 2026-12-06); released in v1.1.0 |
 | **Current sub-task** | — |
-| **Next action** | I-003 or step 16 (Martin to choose) |
-| **Last updated** | 2026-12-06 |
+| **Next action** | Martin's hand test (Manual tests: Bug pass 2026-12-07); then step 16 |
+| **Last updated** | 2026-12-07 |
 | **Latest version** | v1.1.0 (2026-12-06) · https://github.com/MartinHar/rowray/releases/tag/v1.1.0 |
 | **CI on `main`** | ✅ green 2026-12-03 (run 47149808346); manual-only from now on (DECISIONS 005) |
 
@@ -30,7 +30,14 @@
 results. When Martin reports, record the result in the step section and the session log,
 then move the test out of this list. -->
 
-_None waiting._ (The 2026-12-06 list — UX fixes after 1.0.0, 15b Native Calm, Settings and accent, dialogs spacing, one-line toolbar, hover fade and comma grouping — passed: Martin "all is good", 2026-12-06. Steps are in git history, commit `c06bf7f`.)
+### Bug pass 2026-12-07 (commits `46d09dc`…)
+1. **Compare setup, long name:** Compare → choose a file with a long name as File A. The name ends in "…" before "size · rows" and Choose…; hover shows the full path. Make the window narrower: still no overlap.
+2. **Home, saved comparison with a long name:** save a profile with a long name (or rename one). On Home the name and key summary are cut with "…" before Run on new files… / Rename / Delete.
+3. **Columns list, long column name:** open a file with a long column name, in both layouts. The name ends in "…" before its type tag (123 / Aa / 1.0).
+4. **Native Calm sidebar:** Calm layout, open a file, open Columns. No scroll bar at the right edge; Find column's right border shows; the hint "Drag to reorder. Right-click to pin." is whole; the section shows "3 of 3" (no second "Columns").
+5. **I-003, compare column widths:** compare `a.csv` / `b.csv` (gen-fixtures pair), One table. A changed date shows the struck old value and the new one in full (e.g. "2021-02-25 2019-12-31"). Hover a header's right edge: the cursor becomes ↔; drag it wider and narrower. Double-click the edge: the column fits its values again. Switch to Side by side: the widths carry over, nothing cut.
+
+_Earlier:_ (The 2026-12-06 list — UX fixes after 1.0.0, 15b Native Calm, Settings and accent, dialogs spacing, one-line toolbar, hover fade and comma grouping — passed: Martin "all is good", 2026-12-06. Steps are in git history, commit `c06bf7f`.)
 
 ## Phase overview
 | # | Step | Phase | Status | Started | Finished | Commit / Martin tested |
@@ -473,6 +480,13 @@ Martin (2026-12-06): "can we please have the 1st Native Calm option as well?" �
 
 ## Session log
 
+### 2026-12-07 · Bug pass
+- Martin's screenshot: a long file name in the compare setup ran under the size and Choose…. Fixed (`46d09dc`); the same layout bug fixed in Home's saved comparisons and the columns list. Native Calm sidebar with Columns open overflowed by a few points (a negative top space, a guessed hint height): fixed; the section shows "3 of 3" without a second heading (Martin's choice).
+- `cargo deny` failed on RUSTSEC-2026-0649 (serde_json `RawValue`, not used by Rowray): serde_json 1.0.154 → 1.0.157 (`0f1f634`).
+- I-003: compare table columns resize by dragging the header edge, double-click fits; first widths fit A and B and old + new of changed cells (DECISIONS 033). New `tests/compare_columns.rs` (fit, drag, double-click). I-001 marked resolved (done in step 15).
+- Checked with renders of long names (both layouts) and the compare results; all gates pass. Benchmarks not run: no change in `rowray-core`.
+- Next: Martin's hand test (Manual tests: Bug pass 2026-12-07).
+
 ### 2026-12-06 · Release v1.1.0
 - Martin: "all is good! please bump a version and release it". All hand tests in the list passed (moved out of "Manual tests for Martin"); step 15b ✅.
 - Version 1.0.0 → 1.1.0 (new features, nothing breaking). CHANGELOG `[1.1.0]` rewritten for users (no internal DECISIONS numbers). Bug report template placeholder 1.1.0. Gates pass locally.
@@ -684,6 +698,6 @@ Specs and step files written. No code yet.
 ## Known issues backlog
 | ID | Found | Step | Issue | Planned in | Resolved |
 |---|---|---|---|---|---|
-| I-001 | 2026-12-04 | 05 | `.app` `Info.plist` must declare CSV/TSV/TXT document types (`CFBundleDocumentTypes`, rank Alternate) or Finder won't offer Rowray in Open With | 15 | |
+| I-001 | 2026-12-04 | 05 | `.app` `Info.plist` must declare CSV/TSV/TXT document types (`CFBundleDocumentTypes`, rank Alternate) or Finder won't offer Rowray in Open With | 15 | ✅ step 15 (`packaging/macos/Info.plist`, DECISIONS 024) |
 | I-002 | 2026-12-04 | 05 | App's Windows build not checked (mimalloc can't cross-compile here); needs a manual CI run | 15 | |
 | I-003 | 2026-12-05 | 12 | Martin: compare results columns can't be resized; a changed cell (old struck + new) is cut off, e.g. `2023-02-20 2019-12-…`, `REJECTED rejec…`. Needs drag-to-resize / double-click auto-fit as in the grid, and widths that fit old + new | after step 15 build | |

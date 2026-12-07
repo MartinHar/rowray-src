@@ -1,13 +1,17 @@
 //! Parts of the difference table ([`super::table`]): keys, wheel and clicks, the
-//! difference ruler, column widths and the cell font.
+//! difference ruler, column widths (fit and resize grips) and the cell font.
 
 use eframe::egui::{self, FontId, Rect, Role, Sense, pos2, vec2};
 use rowray_core::Record;
+use rowray_core::compare::Status;
 
 use super::read_row;
-use super::table::{Geo, PAD, ROW_H, RULER_W, SIZE_SAMPLE};
+use super::table::{Geo, PAD, ROW_H, RULER_W, SIZE_SAMPLE, gutter};
 use crate::compare::{Done, Mark};
 use crate::theme::Tokens;
+
+/// Accessible name of a column's resize grip (followed by the column's number).
+pub const RESIZE_COLUMN: &str = "Resize column";
 
 /// Wheel, clicks and keys: arrows, Page Up / Down, Home / End, F7 / Shift+F7.
 pub(super) fn input(
@@ -160,24 +164,104 @@ pub(super) fn cell_font(
     }
 }
 
-/// Column widths from the header names and the first rows of A.
-pub(super) fn widths(done: &Done, char_w: f32) -> Vec<f32> {
+/// Narrowest and widest a column can be dragged to.
+const MIN_W: f32 = 40.0;
+const MAX_W: f32 = 2000.0;
+/// Width of the resize grip at a header's right edge.
+const GRIP: f32 = 6.0;
+/// Room between the old and the new value of a changed cell (one table), in characters.
+const OLD_NEW_GAP: usize = 2;
+
+/// Column widths that fit the header names and the rows of the view from `first` on
+/// (at most [`SIZE_SAMPLE`]), A's and B's values both. A changed cell fits its old and new
+/// values side by side, as One table shows it, so nothing is cut in either arrangement.
+pub(super) fn fit_widths(done: &Done, char_w: f32, first: u64) -> Vec<f32> {
     let pairs = &done.options.columns.pairs;
+    let c = &done.comparison;
     let mut chars: Vec<usize> = (0..pairs.len())
         .map(|k| super::results::pair_name(done, k).chars().count() + 4)
         .collect();
-    let mut rec = Record::default();
-    for row in 0..done.a.1.row_count().min(SIZE_SAMPLE) {
-        read_row(&done.a.0, &done.a.1, row, &mut rec);
+    let mut changed_chars = vec![0usize; pairs.len()];
+    let (mut ra, mut rb) = (Record::default(), Record::default());
+    let len = |v: Option<&[u8]>| v.map_or(0, |v| String::from_utf8_lossy(v).chars().count());
+    let last = done.view.len().min(first.saturating_add(SIZE_SAMPLE));
+    for pos in first..last {
+        let Some(row) = done.view.row(c, pos) else {
+            break;
+        };
+        match row.a() {
+            Some(r) => read_row(&done.a.0, &done.a.1, r, &mut ra),
+            None => ra = Record::default(),
+        }
+        match row.b() {
+            Some(r) => read_row(&done.b.0, &done.b.1, r, &mut rb),
+            None => rb = Record::default(),
+        }
         for (k, p) in pairs.iter().enumerate() {
-            let n = rec
-                .get(p.a)
-                .map_or(0, |v| String::from_utf8_lossy(v).chars().count());
-            chars[k] = chars[k].max(n);
+            let (a, b) = (len(ra.get(p.a)), len(rb.get(p.b)));
+            chars[k] = chars[k].max(a).max(b);
+            if row.status() == Status::Changed && c.is_changed(row, k) {
+                changed_chars[k] = changed_chars[k].max(a + OLD_NEW_GAP + b);
+            }
         }
     }
+    let px = |n: usize| n as f32 * 1.15 * char_w + 2.0 * PAD;
     chars
         .iter()
-        .map(|&n| (n as f32 * 1.15 * char_w + 2.0 * PAD).clamp(70.0, 320.0))
+        .zip(&changed_chars)
+        .map(|(&n, &both)| px(n).clamp(70.0, 320.0).max(px(both).min(480.0)))
         .collect()
+}
+
+/// The resize grips at the right edge of each column header: drag to resize, double-click
+/// to fit the column to the rows shown.
+pub(super) fn grips(ui: &egui::Ui, done: &mut Done, geo: &Geo, char_w: f32, id: u64) {
+    let mut change: Option<(usize, f32)> = None;
+    for (n, &(left, w, side)) in geo.panes.iter().enumerate() {
+        let names_left = left + gutter(side);
+        let pane = Rect::from_min_max(
+            pos2(names_left, geo.header.top()),
+            pos2(left + w, geo.header.bottom()),
+        );
+        let mut x = names_left - done.view.scroll_x;
+        for k in 0..done.widths.len() {
+            x += done.widths[k];
+            if x < pane.left() || x > pane.right() + GRIP {
+                continue;
+            }
+            let grip = Rect::from_min_max(
+                pos2(x - GRIP, geo.header.top()),
+                pos2(x + 2.0, geo.header.bottom()),
+            )
+            .intersect(pane);
+            if grip.width() <= 0.0 {
+                continue;
+            }
+            let r = ui.interact(
+                grip,
+                egui::Id::unique(("diff-grip", id, n, k)),
+                Sense::click_and_drag(),
+            );
+            r.widget_info(|| {
+                egui::WidgetInfo::labeled(Role::Button, true, format!("{RESIZE_COLUMN} {}", k + 1))
+            });
+            if r.hovered() || r.dragged() {
+                ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
+            }
+            if r.double_clicked() {
+                let first = done.view.scroll.floor() as u64;
+                let fit = fit_widths(done, char_w, first);
+                if let Some(&w) = fit.get(k) {
+                    change = Some((k, w));
+                }
+            } else if r.dragged() {
+                change = Some((k, done.widths[k] + r.drag_delta().x));
+            }
+        }
+    }
+    if let Some((k, w)) = change
+        && let Some(slot) = done.widths.get_mut(k)
+    {
+        *slot = w.clamp(MIN_W, MAX_W);
+    }
 }

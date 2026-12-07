@@ -35,6 +35,7 @@ pub use setup::{
     STOP_COMPARE, SWAP,
 };
 pub use table::{HEADER_H, ROW_H, TABLE_LABEL};
+pub use table_parts::RESIZE_COLUMN;
 
 /// Draws the comparison shown.
 pub fn draw(ui: &mut egui::Ui, app: &mut RowrayApp, actions: &mut Vec<Action>) {

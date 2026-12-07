@@ -5,6 +5,9 @@ All notable changes to Rowray. Versions follow [Semantic Versioning](https://sem
 ## [Unreleased]
 
 ### Fixed
+- Compare results: drag a column header's right edge to resize the column, double-click
+  it to fit. Columns now start wide enough for a changed value's old and new text, so
+  “2021-02-25 2019-12-31” is no longer cut off.
 - Compare setup: a long file name no longer runs under the file size and the Choose…
   button; it is shortened with “…” (the full path shows on hover).
 - Home, Saved comparisons: a long profile name no longer runs under Run, Rename and Delete.
