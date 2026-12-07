@@ -146,17 +146,9 @@ fn file_field(ui: &mut egui::Ui, t: &Tokens, doc: &CompareDoc, side: Which) -> b
         .corner_radius(theme::ROUNDING)
         .inner_margin(egui::Margin::symmetric(10, 6))
         .show(ui, |ui| {
+            // Right side first (Choose…, size or progress), so the name gets only the
+            // width that is left and truncates instead of running under them.
             ui.horizontal(|ui| {
-                kit::icon(ui, kit::Icon::File, t.muted);
-                match file {
-                    Some(f) => {
-                        ui.add(egui::Label::new(&f.name).truncate())
-                            .on_hover_text(f.path.display().to_string());
-                    }
-                    None => {
-                        ui.label(egui::RichText::new("No file chosen").color(t.muted));
-                    }
-                }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     clicked = ui
                         .small_button(CHOOSE_FILE)
@@ -190,6 +182,18 @@ fn file_field(ui: &mut egui::Ui, t: &Tokens, doc: &CompareDoc, side: Which) -> b
                             }
                         }
                     }
+                    ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                        kit::icon(ui, kit::Icon::File, t.muted);
+                        match file {
+                            Some(f) => {
+                                ui.add(egui::Label::new(&f.name).truncate())
+                                    .on_hover_text(f.path.display().to_string());
+                            }
+                            None => {
+                                ui.label(egui::RichText::new("No file chosen").color(t.muted));
+                            }
+                        }
+                    });
                 });
             });
         });

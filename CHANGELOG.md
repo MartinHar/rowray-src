@@ -4,6 +4,10 @@ All notable changes to Rowray. Versions follow [Semantic Versioning](https://sem
 
 ## [Unreleased]
 
+### Fixed
+- Compare setup: a long file name no longer runs under the file size and the Choose…
+  button; it is shortened with “…” (the full path shows on hover).
+
 ## [1.1.0] - 2026-12-06
 A second look for Rowray, accent colours, and a calmer, steadier interface. Files are still
 only read, never changed.
