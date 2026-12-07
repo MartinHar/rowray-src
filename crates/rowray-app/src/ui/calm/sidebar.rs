@@ -48,8 +48,9 @@ pub(super) fn draw(ui: &mut egui::Ui, app: &mut RowrayApp, actions: &mut Vec<Act
 
 fn lists(ui: &mut egui::Ui, t: &Tokens, app: &RowrayApp, actions: &mut Vec<Action>) {
     ui.spacing_mut().item_spacing.y = 0.0;
-    ui.add_space(-12.0);
-    section(ui, t, super::OPEN_SECTION);
+    // Little space above the first heading. Not a negative space: that made the content
+    // taller than the room it measured, and the sidebar scrolled by a few points.
+    super::section_at(ui, t, super::OPEN_SECTION, 2.0);
     if app.files.is_empty() && app.compares.is_empty() {
         ui.label(egui::RichText::new("Nothing open").color(t.muted));
     }

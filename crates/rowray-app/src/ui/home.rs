@@ -354,17 +354,8 @@ pub(super) fn saved(
                     }
                 }
                 _ => {
-                    kit::icon(ui, kit::Icon::Compare, t.muted);
-                    let name = ui
-                        .add(
-                            egui::Button::new(crate::fonts::bold(&p.name))
-                                .frame(false)
-                                .truncate(),
-                        )
-                        .on_hover_text(format!("{} · {}", p.summary(), RUN_PROFILE));
-                    if name.clicked() {
-                        actions.push(Action::RunProfile(p.name.clone()));
-                    }
+                    // Buttons first (right to left), so a long name or summary is cut to
+                    // the room left instead of running under them.
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if kit::small_button(ui, None, DELETE_PROFILE)
                             .on_hover_text(format!("Delete the profile {}", p.name))
@@ -389,10 +380,29 @@ pub(super) fn saved(
                         {
                             actions.push(Action::RunProfile(p.name.clone()));
                         }
-                        ui.add(
-                            egui::Label::new(egui::RichText::new(p.summary()).color(t.muted))
-                                .truncate(),
-                        );
+                        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                            kit::icon(ui, kit::Icon::Compare, t.muted);
+                            // The name gets up to 60 % of the room; the summary the rest.
+                            let max = ui.available_width() * 0.6;
+                            let name = ui
+                                .scope(|ui| {
+                                    ui.set_max_width(max);
+                                    ui.add(
+                                        egui::Button::new(crate::fonts::bold(&p.name))
+                                            .frame(false)
+                                            .truncate(),
+                                    )
+                                })
+                                .inner
+                                .on_hover_text(format!("{} · {}", p.summary(), RUN_PROFILE));
+                            if name.clicked() {
+                                actions.push(Action::RunProfile(p.name.clone()));
+                            }
+                            ui.add(
+                                egui::Label::new(egui::RichText::new(p.summary()).color(t.muted))
+                                    .truncate(),
+                            );
+                        });
                     });
                 }
             }

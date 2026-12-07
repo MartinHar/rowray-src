@@ -19,6 +19,8 @@ pub const PIN_HERE: &str = "Pin up to here";
 pub const UNPIN: &str = "Unpin columns";
 /// Button that shows every column.
 pub const SHOW_ALL: &str = "Show all";
+/// The hint under the list.
+const HINT: &str = "Drag to reorder. Right-click to pin.";
 /// Height of one row of the list.
 const ROW: f32 = 26.0;
 
@@ -89,9 +91,22 @@ pub(super) fn draw(ui: &mut egui::Ui, grid: &mut GridState, file_id: u64) {
     let mut drop_at: Option<Option<usize>> = None;
     let mut change: Option<Change> = None;
 
+    // Room for the hint under the list, measured: in a narrow sidebar it wraps, and a
+    // guess made the content overflow (a scroll bar over the right edge, the hint cut).
+    let hint = egui::RichText::new(HINT).size(11.5).color(t.muted);
+    let hint_h = egui::WidgetText::from(hint.clone())
+        .into_galley(
+            ui,
+            Some(egui::TextWrapMode::Wrap),
+            ui.available_width(),
+            egui::TextStyle::Body,
+        )
+        .size()
+        .y;
+    let below = 6.0 + hint_h + 2.0 * ui.spacing().item_spacing.y;
     egui::ScrollArea::vertical()
         .auto_shrink([false, false])
-        .max_height((ui.available_height() - 34.0).max(ROW))
+        .max_height((ui.available_height() - below).floor().max(ROW))
         .show_rows(ui, ROW, order.len(), |ui, range| {
             for k in range {
                 let c = order[k];
@@ -127,12 +142,16 @@ pub(super) fn draw(ui: &mut egui::Ui, grid: &mut GridState, file_id: u64) {
                     change = Some(Change::Hidden(c, !on));
                 }
                 let color = if visible { t.text } else { t.muted };
-                child.add(egui::Label::new(egui::RichText::new(name).color(color)).truncate());
+                // Kind and "pinned" first (right to left), so a long name is cut to the
+                // room left instead of running under them.
                 child.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     kit::tag(ui, &t, grid.kind(c).badge());
                     if frozen_ids.contains(&c) {
                         ui.label(egui::RichText::new("pinned").small().color(t.accent));
                     }
+                    ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                        ui.add(egui::Label::new(egui::RichText::new(name).color(color)).truncate());
+                    });
                 });
                 let tip = format!("{name}: {}", grid.kind(c).describe());
                 let row = row.on_hover_text(tip);
@@ -180,11 +199,7 @@ pub(super) fn draw(ui: &mut egui::Ui, grid: &mut GridState, file_id: u64) {
         });
 
     ui.add_space(6.0);
-    ui.label(
-        egui::RichText::new("Drag to reorder. Right-click to pin.")
-            .size(11.5)
-            .color(t.muted),
-    );
+    ui.label(hint);
     if let (Some(d), Some(before)) = (st.dragging, drop_at) {
         change = Some(Change::Move(d, before));
     }

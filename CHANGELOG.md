@@ -7,6 +7,13 @@ All notable changes to Rowray. Versions follow [Semantic Versioning](https://sem
 ### Fixed
 - Compare setup: a long file name no longer runs under the file size and the Choose…
   button; it is shortened with “…” (the full path shows on hover).
+- Home, Saved comparisons: a long profile name no longer runs under Run, Rename and Delete.
+- Columns list: a long column name no longer runs under its type tag.
+- Native Calm sidebar: with Columns open, the sidebar no longer scrolls by a few points,
+  which covered the right edge with a scroll bar and cut the hint under the list.
+
+### Security
+- serde_json 1.0.157 (RUSTSEC-2026-0649; Rowray doesn't use the affected `RawValue`).
 
 ## [1.1.0] - 2026-12-06
 A second look for Rowray, accent colours, and a calmer, steadier interface. Files are still

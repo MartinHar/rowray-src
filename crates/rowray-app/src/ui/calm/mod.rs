@@ -64,7 +64,12 @@ pub fn draw(ui: &mut egui::Ui, app: &mut RowrayApp, actions: &mut Vec<Action>) {
 /// A small grey section heading (`Open`, `Recent`…; the mockup's `.sect`: 14 px above,
 /// 6 below).
 fn section(ui: &mut egui::Ui, t: &theme::Tokens, text: &str) {
-    ui.add_space(14.0);
+    section_at(ui, t, text, 14.0);
+}
+
+/// [`section`] with `top` points of space above it.
+fn section_at(ui: &mut egui::Ui, t: &theme::Tokens, text: &str, top: f32) {
+    ui.add_space(top);
     ui.label(crate::fonts::bold(text).size(11.5).color(t.muted));
     ui.add_space(6.0);
 }
