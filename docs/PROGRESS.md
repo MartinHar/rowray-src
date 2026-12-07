@@ -11,7 +11,7 @@
 | **Current step** | 15b — Native Calm layout (second layout) |
 | **Status** | ✅ Done (Martin ✓ 2026-12-06); released in v1.1.0 |
 | **Current sub-task** | — |
-| **Next action** | Martin's hand test (Manual tests: Bug pass 2026-12-07); then step 16 |
+| **Next action** | Martin: OK to publish v1.1.1 to the public repo? Then hand test (Manual tests: Bug pass 2026-12-07); then step 16 |
 | **Last updated** | 2026-12-07 |
 | **Latest version** | v1.1.0 (2026-12-06) · https://github.com/MartinHar/rowray/releases/tag/v1.1.0 |
 | **CI on `main`** | ✅ green 2026-12-03 (run 47149808346); manual-only from now on (DECISIONS 005) |
@@ -480,6 +480,9 @@ Martin (2026-12-06): "can we please have the 1st Native Calm option as well?" �
 
 ## Session log
 
+### 2026-12-07 · v1.1.1 built (private)
+- Martin: "bump a version (bugfix) and release it to CI". Version 1.1.0 → 1.1.1, CHANGELOG `[1.1.1]`, bug report placeholder 1.1.1; gates pass locally. `main` and tag `v1.1.1` pushed (`2533911`); Release run 47851440465 green (macOS universal dmg 12.9 MB, Windows x64 zip 6.7 MB, SHA256SUMS) at https://github.com/MartinHar/rowray-src/releases/tag/v1.1.1.
+- Not yet published to the public repo (`scripts/publish-release.sh v1.1.1`, `scripts/sync-public-repo.sh`): waiting for Martin's OK.
 ### 2026-12-07 · Bug pass
 - Martin's screenshot: a long file name in the compare setup ran under the size and Choose…. Fixed (`46d09dc`); the same layout bug fixed in Home's saved comparisons and the columns list. Native Calm sidebar with Columns open overflowed by a few points (a negative top space, a guessed hint height): fixed; the section shows "3 of 3" without a second heading (Martin's choice).
 - `cargo deny` failed on RUSTSEC-2026-0649 (serde_json `RawValue`, not used by Rowray): serde_json 1.0.154 → 1.0.157 (`0f1f634`).
