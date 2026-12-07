@@ -113,7 +113,9 @@ fn save(h: &mut Harness<'_, RowrayApp>, name: &str) {
 
 fn click_at(h: &mut Harness<'_, RowrayApp>, pos: egui::Pos2) {
     h.event(Event::PointerMoved(pos));
-    h.run();
+    // Fixed steps: a background check (file changed on disk) may ask for a repaint at
+    // any moment, and `run` fails if the UI hasn't settled within its few steps.
+    h.run_steps(2);
     for pressed in [true, false] {
         h.event(Event::PointerButton {
             pos,
