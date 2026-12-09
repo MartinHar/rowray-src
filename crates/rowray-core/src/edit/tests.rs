@@ -207,11 +207,11 @@ fn trim(mut v: Vec<String>) -> Vec<String> {
 }
 
 proptest::proptest! {
-    /// Random cell edits, row inserts, duplicates and deletes, undos and redos against a
-    /// `Vec<Vec<String>>` model.
+    /// Random cell edits, row inserts, duplicates and deletes, block sets (paste, fill),
+    /// replace-all, undos and redos against a `Vec<Vec<String>>` model.
     #[test]
     fn edits_undo_and_redo_match_the_model(
-        ops in proptest::collection::vec((0u8..7, 0u64..6, 0usize..4, VALUE), 0..50)
+        ops in proptest::collection::vec((0u8..9, 0u64..6, 0usize..4, VALUE), 0..50)
     ) {
         let text = b"h1,h2,h3\n1,\"a,b\",x\n2,,\"q\"\"\"\n3,\"l\nm\",z\n4\n";
         let idx = index(text);
@@ -265,6 +265,55 @@ proptest::proptest! {
                     let ch = e.delete_rows(n, &del);
                     for &d in del.iter().rev() { model.remove(d as usize); }
                     Some((Step { rows: Some(ch), cells: Vec::new() }, was))
+                }
+                7 if row < len => {
+                    // A block: the same value in up to 3 rows of one column (paste, fill).
+                    let was = model.clone();
+                    let end = (row + 3).min(len);
+                    let cells: Vec<CellSet> = (row..end)
+                        .map(|r| (r, field, value.as_bytes().into()))
+                        .collect();
+                    let changes = e
+                        .set_cells(&file, &cells, &CancelToken::new(), &Progress::default())
+                        .unwrap();
+                    for r in &mut model[row as usize..end as usize] {
+                        if field >= r.len() && !value.is_empty() {
+                            r.resize(field + 1, String::new());
+                        }
+                        if field < r.len() {
+                            r[field].clone_from(&value);
+                        }
+                    }
+                    (!changes.is_empty()).then(|| (Step::cells(changes), was))
+                }
+                8 => {
+                    // Replace every "a" by the value, all columns, as the app does.
+                    let was = model.clone();
+                    let m = crate::search::Matcher::new(&crate::search::SearchQuery {
+                        text: "a".into(),
+                        mode: crate::search::SearchMode::Plain,
+                        match_case: true,
+                        whole_word: false,
+                        column: None,
+                    })
+                    .unwrap();
+                    let hay = crate::search::Haystack::of_rows(file.with_edits(&e));
+                    let plan = plan_replace(
+                        &hay, &m, value.as_bytes(), false, usize::MAX,
+                        &CancelToken::new(), &Progress::default(),
+                    )
+                    .unwrap();
+                    let cells: Vec<CellSet> =
+                        plan.cells.into_iter().map(|c| (c.row, c.field, c.after)).collect();
+                    let changes = e
+                        .set_cells(&file, &cells, &CancelToken::new(), &Progress::default())
+                        .unwrap();
+                    for r in &mut model {
+                        for f in r.iter_mut() {
+                            *f = f.replace('a', &value);
+                        }
+                    }
+                    (!changes.is_empty()).then(|| (Step::cells(changes), was))
                 }
                 5 => {
                     if let Some(st) = h.undo() {

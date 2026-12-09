@@ -255,7 +255,10 @@ fn poll_plan(ctx: &egui::Context, grid: &mut GridState) {
     let r = &mut grid.edit.replace;
     match polled {
         Polled::Running => {}
-        Polled::Stopped => r.job = None,
+        Polled::Stopped => {
+            r.job = None;
+            r.error = Some("Stopped. Nothing was changed.".into());
+        }
         Polled::Failed(e) => {
             r.job = None;
             r.error = Some(e);
