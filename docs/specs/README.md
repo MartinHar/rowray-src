@@ -15,6 +15,8 @@
 | `steps/` | Build steps, in order |
 
 ## Build order
+Editing (20–22) is built before V2 (16–18), at Martin's request (DECISIONS 035).
+
 | # | Step | Phase |
 |---|---|---|
 | 01 | Project setup & CI | V1 |
@@ -33,6 +35,9 @@
 | 13 | Compare reports & saved profiles | V1 |
 | 14 | QA checks & column profile | V1 |
 | 15 | Hardening & release v1.0.0 | V1 |
+| 20 | Cell editing, undo & save | Edit |
+| 21 | Rows, paste & find and replace | Edit |
+| 22 | Columns, review changes & crash recovery | Edit |
 | 16 | Validation rules | V2 |
 | 17 | Group by with totals | V2 |
 | 18 | Masking in exported reports | V2 |

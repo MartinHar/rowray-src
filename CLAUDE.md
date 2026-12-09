@@ -1,6 +1,6 @@
 # CLAUDE.md — Rowray project rules
 
-You are building **Rowray**, a view-and-compare desktop app for CSV files up to 1 GB, for Windows and macOS, aimed at QA work. The owner is Martin, a QA Lead.
+You are building **Rowray**, a view, compare and edit desktop app for CSV files up to 1 GB, for Windows and macOS, aimed at QA work. The owner is Martin, a QA Lead.
 Specs live in `docs/specs/`. Always read `docs/specs/overview.md` and `docs/specs/architecture.md` before working on a step.
 
 ## Stack (fixed — do not change without asking)
@@ -17,8 +17,8 @@ Specs live in `docs/specs/`. Always read `docs/specs/overview.md` and `docs/spec
 - Ask before creating a GitHub repo, pushing, tagging or publishing a release.
 
 ## Product rules
-- **Read-only.** Never modify a source file. V1 has no editing.
-- **Values are shown exactly as stored.** No reformatting of dates, long IDs or leading zeros.
+- **Read-only unless the user saves.** Files open read-only; edits live in the edit layer (architecture §9) until Save. The mapped file is never written. Save writes a temp file and renames it over the original only after a warning, keeping `name.bak`; Save As writes a new file. Unchanged rows are saved byte for byte, in the file's own encoding.
+- **Values are shown exactly as stored** and saved exactly as typed. No reformatting of dates, long IDs or leading zeros.
 - **Money-safe maths.** Totals and numeric comparison use decimals, never `f32`/`f64`.
 - **No silent skipping.** Any cell or row left out of a total or comparison is counted and shown.
 - **No telemetry, no network calls.** Files may contain sensitive data: don't log cell values.

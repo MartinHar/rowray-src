@@ -8,10 +8,10 @@
 ## Current status
 | Field | Value |
 |---|---|
-| **Current step** | 15b — Native Calm layout (second layout) |
-| **Status** | ✅ Done (Martin ✓ 2026-12-06); released in v1.1.0 |
+| **Current step** | 20 — Cell editing, undo & save (planned) |
+| **Status** | ⬜ Planned 2026-12-09 (steps 20–22, DECISIONS 035) |
 | **Current sub-task** | — |
-| **Next action** | Martin's hand test (Manual tests: Bug pass 2026-12-07, Padding pass and Layout pass 2026-12-09); then step 16 |
+| **Next action** | Martin's hand test (Manual tests: Bug pass 2026-12-07, Padding pass and Layout pass 2026-12-09); then start step 20 (editing comes before V2 16–18) |
 | **Last updated** | 2026-12-09 |
 | **Latest version** | v1.1.1 (2026-12-07) · https://github.com/MartinHar/rowray/releases/tag/v1.1.1 |
 | **CI on `main`** | ✅ green 2026-12-03 (run 47149808346); manual-only from now on (DECISIONS 005) |
@@ -74,6 +74,9 @@ _Earlier:_ (The 2026-12-06 list — UX fixes after 1.0.0, 15b Native Calm, Setti
 | 14 | QA checks & column profile | V1 | ✅ | 2026-12-05 | 2026-12-05 | `f576a4f` / Martin ✓ 2026-12-05 |
 | 15 | Hardening & release v1.0.0 | V1 | ✅ | 2026-12-05 | 2026-12-06 | `9b7e97f` / Martin ✓ 2026-12-06 |
 | 15b | Native Calm layout (DECISIONS 025) | V1+ | ✅ | 2026-12-06 | 2026-12-06 | v1.1.0 / Martin ✓ 2026-12-06 |
+| 20 | Cell editing, undo & save | Edit | ⬜ | | | |
+| 21 | Rows, paste & find and replace | Edit | ⬜ | | | |
+| 22 | Columns, review changes & crash recovery | Edit | ⬜ | | | |
 | 16 | Validation rules | V2 | ⬜ | | | |
 | 17 | Group by with totals | V2 | ⬜ | | | |
 | 18 | Masking in reports | V2 | ⬜ | | | |
@@ -494,6 +497,12 @@ Martin (2026-12-06): "can we please have the 1st Native Calm option as well?" �
 **Known limitations:** no saved compare profiles and no report export yet (step 13). The key check and results read cell text from the files only for visible rows and the warning examples.
 
 ## Session log
+
+### 2026-12-09 · Editing planned (steps 20–22)
+- Martin asked for editing. Researched how large-file editors do it (piece table / edit layer over the original; EmEditor and SmoothCSV keep edits in memory until save; Modern CSV is read-only over 100 MB).
+- Martin decided: read-only by default with an Edit switch; Save over the file with a warning + `.bak`, and Save As; original encoding; plan all steps now.
+- Wrote step files 20 (cells, undo, save), 21 (rows, paste, find & replace), 22 (columns, review changes, crash recovery); `architecture.md` §9; overview Editing section and a save target; CLAUDE.md product rule changed from read-only; DECISIONS 035.
+- Docs only, no code. Next: start step 20 after the pending hand tests.
 
 ### 2026-12-09 · Layout pass (overlaps)
 - Martin: fix the Go to row overlap "and all similar bugs". New audit screens at 1000 and 820 pt (`ui_audit` `desk_narrow_views` / `calm_narrow_views`: Go to row with an error, two filter conditions, compare setup and results) found: Go to row over Filter/Sort; filter chips and Apply off the right edge; compare results headline and filters overlapping (desk) and cut off (Calm); compare setup columns table into Options; file box name squeezed under "size · rows"; Calm search box over the mode switch.
