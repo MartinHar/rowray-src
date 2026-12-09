@@ -11,7 +11,7 @@
 | **Current step** | 15b — Native Calm layout (second layout) |
 | **Status** | ✅ Done (Martin ✓ 2026-12-06); released in v1.1.0 |
 | **Current sub-task** | — |
-| **Next action** | Martin's hand test (Manual tests: Bug pass 2026-12-07, Padding pass 2026-12-09); then step 16 |
+| **Next action** | Martin's hand test (Manual tests: Bug pass 2026-12-07, Padding pass and Layout pass 2026-12-09); then step 16 |
 | **Last updated** | 2026-12-09 |
 | **Latest version** | v1.1.1 (2026-12-07) · https://github.com/MartinHar/rowray/releases/tag/v1.1.1 |
 | **CI on `main`** | ✅ green 2026-12-03 (run 47149808346); manual-only from now on (DECISIONS 005) |
@@ -42,6 +42,15 @@ then move the test out of this list. -->
 7. **Small buttons:** Compare two files → the setup page. "Choose…" in both file boxes has room on both sides of its text. Run the compare: "Show them" / "Hide them" next to the warnings has the same padding. Desk layout, Columns panel with a hidden column: "Show all" the same. Select a numeric column so totals run: "Stop adding up" / "Add up again" at the bottom the same.
 8. **Compare setup, Columns table:** the column names in A (and "—" for columns only in B) start a little in from the grey stripe's left edge; the stripe ends a little after the "key" tag and the check boxes.
 9. **Close buttons:** Go to row… (desk toolbar) and the search results list (Search → ≡) close with an × icon button that has a hover fill and matches the dialogs' close button.
+
+### Layout pass 2026-12-09 (nothing overlaps in a narrow window)
+Make the window about 820 pt wide (and try about 1000) for each test, in both layouts where it applies.
+10. **Go to row (Split Desk):** open a file, select a column so Cell details is open, press ⌘G. The field appears in the toolbar and nothing is drawn over Filter, Sort or the search box: the right side moves to a second line if needed. Type `99999999` + Enter: the red "Rows go from 1 to …" message also fits without overlap.
+11. **Filter (Split Desk):** Filter → + Add condition twice. Each condition chip stays whole; one that doesn't fit starts a new line. "+ Add condition", "rows pass all", Aa and Apply filter wrap to the next line rather than run off the right edge; "rows pass" stays on one line.
+12. **Compare results (both layouts):** compare `a.csv` / `b.csv`. Split Desk: "N differences · in … rows · key id" is never covered by Side by side / Change setup / Report (they move under it); the pills wrap and "N rows shown ⌃ Next difference" never covers "Changed in". Native Calm: the pills and the warnings line wrap; Change setup / Save as profile / Report… go on their own line when needed.
+13. **Compare setup (both layouts):** in a narrow window the Columns table and Options are one below the other (Compare never runs into "Before you start"); each file box shows the file name in full with "size · rows" on a line under it.
+14. **Native Calm toolbar:** the search box gets narrower with the window and never covers the View / Compare / Checks / Group / Rules switch.
+15. **Wide window (1280 pt and more):** everything looks as before, except Native Calm compare results, where the warnings line is now on its own line under the pills, shown in full.
 
 _Earlier:_ (The 2026-12-06 list — UX fixes after 1.0.0, 15b Native Calm, Settings and accent, dialogs spacing, one-line toolbar, hover fade and comma grouping — passed: Martin "all is good", 2026-12-06. Steps are in git history, commit `c06bf7f`.)
 
@@ -485,6 +494,11 @@ Martin (2026-12-06): "can we please have the 1st Native Calm option as well?" �
 **Known limitations:** no saved compare profiles and no report export yet (step 13). The key check and results read cell text from the files only for visible rows and the warning examples.
 
 ## Session log
+
+### 2026-12-09 · Layout pass (overlaps)
+- Martin: fix the Go to row overlap "and all similar bugs". New audit screens at 1000 and 820 pt (`ui_audit` `desk_narrow_views` / `calm_narrow_views`: Go to row with an error, two filter conditions, compare setup and results) found: Go to row over Filter/Sort; filter chips and Apply off the right edge; compare results headline and filters overlapping (desk) and cut off (Calm); compare setup columns table into Options; file box name squeezed under "size · rows"; Calm search box over the mode switch.
+- Fixed with one rule (DECISIONS 034): `kit::split_row` + `kit::line_room` (egui's `available_width` is the whole line in a wrapping layout); toolbar fit measured apart with Go to row open; chips wrap whole; compare setup stacks; file box status under the name; Calm search box narrows. More egui `.small()` buttons (Apply filter, Clear, Next broken row, Unfreeze, Stop) → `kit::small_button`; sort menu × → icon button. File boxes moved to `ui/compare/setup_files.rs`, `split_row` to `ui/split_row.rs` (files under 500 lines).
+- Gates pass. Hand tests 10–15 added.
 
 ### 2026-12-09 · Padding pass
 - Martin: the filter value field has no left padding; check other places too. Cause: egui 0.38 ignores `TextEdit::margin()` when a custom frame is set, so the 8 pt margin was never applied. Fixed by putting the padding on the frame (10 pt, the button padding of the pickers beside it).

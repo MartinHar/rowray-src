@@ -5,12 +5,11 @@
 use eframe::egui;
 
 use super::options;
-use crate::compare::{CompareDoc, KeyState, Which};
-use crate::open_file::FileState;
+use crate::compare::{CompareDoc, KeyState};
 use crate::profiles::Profile;
 use crate::theme::{self, Tokens};
 use crate::ui::choice;
-use crate::ui::{format_bytes, format_count, kit};
+use crate::ui::{format_count, kit};
 
 /// Heading of the setup screen.
 pub const SETUP_HEADING: &str = "Compare two files";
@@ -74,9 +73,13 @@ pub(super) fn draw(ui: &mut egui::Ui, doc: &mut CompareDoc, profiles: &[Profile]
                         .color(t.muted),
                     );
                     ui.add_space(14.0);
-                    files(ui, &t, doc);
+                    super::setup_files::files(ui, &t, doc);
                     ui.add_space(14.0);
-                    if doc.ready().is_some() {
+                    // Two halves side by side while the columns table fits in one;
+                    // one below the other in a narrow window.
+                    let half = (width - ui.spacing().item_spacing.x) / 2.0;
+                    let table = kit::stored_width(ui, table_width_id(doc.id), 0.0);
+                    if doc.ready().is_some() && half >= table {
                         ui.columns(2, |cols| {
                             // Options and warnings first: they are short and come before the
                             // long columns table when read top-down.
@@ -84,6 +87,10 @@ pub(super) fn draw(ui: &mut egui::Ui, doc: &mut CompareDoc, profiles: &[Profile]
                             options::options(&mut cols[1], &t, doc);
                             options::warnings(&mut cols[1], &t, doc);
                         });
+                    } else if doc.ready().is_some() {
+                        matching(ui, &t, doc);
+                        options::options(ui, &t, doc);
+                        options::warnings(ui, &t, doc);
                     } else {
                         ui.label(
                             egui::RichText::new("Choose both files to set up the comparison.")
@@ -101,107 +108,6 @@ pub(super) fn section(ui: &mut egui::Ui, t: &Tokens, text: &str) {
     ui.add_space(14.0);
     ui.label(crate::fonts::bold(text).size(11.5).color(t.muted));
     ui.add_space(2.0);
-}
-
-/// File A and File B, each with Choose…, and Swap between them.
-fn files(ui: &mut egui::Ui, t: &Tokens, doc: &mut CompareDoc) {
-    let mut choose = None;
-    let mut swap = false;
-    ui.horizontal(|ui| {
-        let w = (ui.available_width() - 40.0) / 2.0;
-        for (side, title) in [(Which::A, "File A (before)"), (Which::B, "File B (after)")] {
-            ui.vertical(|ui| {
-                ui.set_width(w);
-                section(ui, t, title);
-                if file_field(ui, t, doc, side) {
-                    choose = Some(side);
-                }
-            });
-            if side == Which::A {
-                ui.vertical(|ui| {
-                    ui.add_space(30.0);
-                    let r = ui
-                        .add(egui::Button::new(egui::RichText::new("⇄").monospace()).frame(false))
-                        .on_hover_text(SWAP);
-                    r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, SWAP));
-                    swap = r.clicked();
-                });
-            }
-        }
-    });
-    if let Some(side) = choose {
-        doc.choose(side, ui.ctx());
-    }
-    if swap {
-        doc.swap();
-    }
-}
-
-/// One file's field: name, size or progress, Choose…; `true` when Choose… was clicked.
-fn file_field(ui: &mut egui::Ui, t: &Tokens, doc: &CompareDoc, side: Which) -> bool {
-    let file = doc.file(side);
-    let mut clicked = false;
-    egui::Frame::new()
-        .stroke(egui::Stroke::new(1.0, t.line))
-        .corner_radius(theme::ROUNDING)
-        .inner_margin(egui::Margin::symmetric(10, 6))
-        .show(ui, |ui| {
-            // Right side first (Choose…, size or progress), so the name gets only the
-            // width that is left and truncates instead of running under them.
-            ui.horizontal(|ui| {
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    clicked = kit::small_button(ui, None, CHOOSE_FILE)
-                        .on_hover_text(format!("Choose file {side:?}"))
-                        .clicked();
-                    if let Some(f) = file {
-                        match &f.state {
-                            FileState::Ready { source, index, .. } => {
-                                ui.label(
-                                    egui::RichText::new(format!(
-                                        "{} · {} rows",
-                                        format_bytes(source.file_len()),
-                                        format_count(index.row_count())
-                                    ))
-                                    .color(t.muted),
-                                );
-                            }
-                            FileState::Opening | FileState::Indexing { .. } => {
-                                let pct = f.progress().map_or(0.0, |(p, _)| p * 100.0);
-                                ui.label(
-                                    egui::RichText::new(format!("counting rows… {pct:.0} %"))
-                                        .color(t.muted),
-                                );
-                                ui.spinner();
-                            }
-                            FileState::Failed { .. } => {
-                                ui.label(egui::RichText::new("can't be read").color(t.error));
-                            }
-                            FileState::Cancelled => {
-                                ui.label(egui::RichText::new("cancelled").color(t.muted));
-                            }
-                        }
-                    }
-                    ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                        kit::icon(ui, kit::Icon::File, t.muted);
-                        match file {
-                            Some(f) => {
-                                ui.add(egui::Label::new(&f.name).truncate())
-                                    .on_hover_text(f.path.display().to_string());
-                            }
-                            None => {
-                                ui.label(egui::RichText::new("No file chosen").color(t.muted));
-                            }
-                        }
-                    });
-                });
-            });
-        });
-    if let Some(f) = file
-        && let FileState::Failed { message } = &f.state
-    {
-        ui.label(egui::RichText::new(message).color(t.error));
-    }
-    clicked
 }
 
 /// Match rows by key columns (chips, Add column, the uniqueness line) or row number, and
@@ -309,7 +215,7 @@ fn columns_table(ui: &mut egui::Ui, t: &Tokens, doc: &mut CompareDoc) {
     let plan = doc.setup.plan();
     let s = &mut doc.setup;
     let mut rename: Option<(usize, String)> = None;
-    egui::Grid::new(("compare-columns", doc.id))
+    let shown = egui::Grid::new(("compare-columns", doc.id))
         .striped(true)
         .num_columns(4)
         .spacing([10.0, 4.0])
@@ -388,9 +294,15 @@ fn columns_table(ui: &mut egui::Ui, t: &Tokens, doc: &mut CompareDoc) {
                 ui.end_row();
             }
         });
+    kit::remember_width(ui, table_width_id(doc.id), shown.response.rect.width());
     if let Some((f, b)) = rename {
         s.set_rename(f, Some(&b));
     }
+}
+
+/// Where the columns table's width is kept, to choose between one and two halves.
+fn table_width_id(doc: u64) -> egui::Id {
+    egui::Id::unique(("compare-columns-width", doc))
 }
 
 /// Space between a striped row's left edge and its first cell.

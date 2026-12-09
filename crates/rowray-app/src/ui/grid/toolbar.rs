@@ -42,7 +42,9 @@ pub(super) fn show(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
             // One line: the fullest arrangement whose width (measured when it was last
             // drawn) fits the bar. Only a window too narrow even for icons gets a second line.
             let room = ui.available_width();
-            let need = |f: Fit| kit::stored_width(ui, f.id(view.file_id), f.guess());
+            // Measured apart with Go to row open: its field is wider than its button.
+            let goto_open = grid.goto.is_some();
+            let need = |f: Fit| kit::stored_width(ui, f.id(view.file_id, goto_open), f.guess());
             let fit = Fit::ALL
                 .into_iter()
                 .find(|&f| room >= need(f))
@@ -71,16 +73,13 @@ pub(super) fn show(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
                     right_w = right(ui, grid, view, fit);
                 });
             }
-            // The Go to row field is wider than its button: measure without it.
-            if grid.goto.is_none() {
-                let used = left + right_w + 24.0;
-                let id = fit.id(view.file_id);
-                ui.data_mut(|d| d.insert_temp(id, used));
-                // Draw again at once only when this arrangement doesn't fit (a smaller
-                // change waits for the next frame, so typing doesn't cost extra frames).
-                if used > room + 1.0 && fit != Fit::Tight {
-                    ui.ctx().request_repaint();
-                }
+            let used = left + right_w + 24.0;
+            let id = fit.id(view.file_id, goto_open);
+            ui.data_mut(|d| d.insert_temp(id, used));
+            // Draw again at once only when this arrangement doesn't fit (a smaller
+            // change waits for the next frame, so typing doesn't cost extra frames).
+            if used > room + 1.0 && fit != Fit::Tight {
+                ui.ctx().request_repaint();
             }
         });
     let rect = r.response.rect;
@@ -232,8 +231,8 @@ enum Fit {
 impl Fit {
     const ALL: [Fit; 4] = [Fit::Full, Fit::Compact, Fit::Narrow, Fit::Tight];
 
-    fn id(self, file: u64) -> egui::Id {
-        egui::Id::unique(("toolbar-right", file, self as u8))
+    fn id(self, file: u64, goto_open: bool) -> egui::Id {
+        egui::Id::unique(("toolbar-right", file, self as u8, goto_open))
     }
 
     /// Width of the whole bar before it was measured once.
@@ -447,8 +446,8 @@ fn sort_menu(button: &egui::Response, keys: &[(usize, String)], asked: &mut Aske
             ui.horizontal(|ui| {
                 let lead = if k == 0 { "By" } else { "then" };
                 ui.label(format!("{lead} {words}"));
-                if ui
-                    .small_button("×")
+                let out = format!("Take {words} out of the sort");
+                if kit::icon_button(ui, kit::Icon::Close, &out, true)
                     .on_hover_text("Take this column out of the sort")
                     .clicked()
                 {

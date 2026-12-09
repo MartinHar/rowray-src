@@ -8,6 +8,7 @@ mod options;
 mod results;
 mod results_calm;
 mod setup;
+mod setup_files;
 mod table;
 mod table_parts;
 

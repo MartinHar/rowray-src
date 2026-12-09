@@ -495,3 +495,4 @@ pub fn remember_width(ui: &egui::Ui, id: egui::Id, used: f32) {
 }
 
 pub use super::segments::{Segment, segments};
+pub use super::split_row::{line_room, split_row};

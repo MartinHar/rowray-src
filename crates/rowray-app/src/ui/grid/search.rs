@@ -294,7 +294,7 @@ pub(super) fn status(
             "Starting…"
         };
         ui.weak(what);
-        if ui.small_button(STOP_SEARCH).clicked() {
+        if kit::small_button(ui, None, STOP_SEARCH).clicked() {
             s.cancel();
         }
         return;
@@ -306,8 +306,7 @@ pub(super) fn status(
     match phase {
         Phase::Running(f) => {
             ui.add(egui::ProgressBar::new(f).desired_width(80.0));
-            if ui
-                .small_button(STOP_SEARCH)
+            if kit::small_button(ui, None, STOP_SEARCH)
                 .on_hover_text("Stop searching (the matches found so far stay)")
                 .clicked()
             {

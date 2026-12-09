@@ -10,6 +10,14 @@ All notable changes to Rowray. Versions follow [Semantic Versioning](https://sem
   around their text; the close buttons of Go to row and the search results list match the
   other close buttons.
 - Compare setup, Columns table: names no longer touch the edge of their row's stripe.
+- Narrow windows: nothing is drawn over anything else any more. Go to row moves the
+  toolbar's right side to a second line instead of covering Filter and Sort; filter
+  conditions, compare result buttons and filters wrap to more lines; the compare setup
+  puts the columns table and options one below the other, and shows a file's size and
+  rows under its name; the Native Calm search box narrows instead of covering the mode
+  switch.
+- Apply filter, Clear, Next broken row, Unfreeze and Stop have the same padding as the
+  other small buttons.
 
 ## [1.1.1] - 2026-12-07
 Bug fixes: long names no longer overlap buttons, and compare results columns can be

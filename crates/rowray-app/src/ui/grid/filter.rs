@@ -167,7 +167,7 @@ pub(super) fn strip_part(
                     .desired_width(120.0)
                     .text("Sorting and filtering…"),
             );
-            if ui.add(egui::Button::new(STOP_VIEW).small()).clicked() {
+            if kit::small_button(ui, None, STOP_VIEW).clicked() {
                 grid.view.stop();
             }
         }
@@ -238,7 +238,14 @@ pub(super) fn chips(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) ->
     }
     for (k, c) in v.draft.conditions.iter_mut().enumerate() {
         let focus = v.focus_value == Some(k);
+        // A chip isn't cut in two: it starts a new line when it doesn't fit (its width is
+        // the one it had the frame before).
+        let width_id = egui::Id::unique(("filter-chip", view.file_id, k));
+        if kit::line_room(ui) < kit::stored_width(ui, width_id, 0.0) {
+            ui.end_row();
+        }
         let out = condition_chip(ui, &t, &columns, c, (view.file_id, k), focus);
+        kit::remember_width(ui, width_id, out.width);
         if focus {
             v.focus_value = None;
         }
@@ -260,7 +267,11 @@ pub(super) fn chips(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) ->
         v.add_condition(column);
     }
     if v.draft.conditions.len() > 1 {
-        ui.weak("rows pass");
+        // Whole, on one line: a label in a wrapping row would break between the words.
+        ui.add(
+            egui::Label::new(egui::RichText::new("rows pass").weak())
+                .wrap_mode(egui::TextWrapMode::Extend),
+        );
         egui::ComboBox::from_id_salt(("filter-combine", view.file_id))
             .width(44.0)
             .icon(kit::combo_icon)
@@ -284,8 +295,13 @@ pub(super) fn chips(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) ->
     .on_hover_text("Match case: upper and lower case differ in text conditions");
     let changed = v.draft != *v.applied();
     if changed {
+        // In its own scope (to grey it out) it can't wrap by itself: break the line first.
+        if kit::line_room(ui) < text_w(ui, APPLY_FILTER) + 16.0 {
+            ui.end_row();
+        }
         let b = ui
-            .add_enabled(ready, egui::Button::new(APPLY_FILTER).small())
+            .add_enabled_ui(ready, |ui| kit::small_button(ui, None, APPLY_FILTER))
+            .inner
             .on_hover_text("Show only the rows that pass (Enter in a value)");
         let b = if ready {
             b
@@ -339,6 +355,8 @@ fn rows_chip(ui: &mut egui::Ui, t: &theme::Tokens, label: &str, rows: u64) -> bo
 struct ChipOut {
     enter: bool,
     remove: bool,
+    /// Width the chip took.
+    width: f32,
 }
 
 /// One condition: `[column ▾ | test ▾ | value | ×]` in one bordered chip.
@@ -353,13 +371,14 @@ fn condition_chip(
     let mut out = ChipOut {
         enter: false,
         remove: false,
+        width: 0.0,
     };
     let frame = egui::Frame::new()
         .fill(t.bg)
         .stroke(egui::Stroke::new(1.0, t.line))
         .corner_radius(theme::ROUNDING)
         .inner_margin(egui::Margin::symmetric(2, 0));
-    frame.show(ui, |ui| {
+    let shown = frame.show(ui, |ui| {
         ui.set_height(kit::CONTROL_H - 2.0);
         ui.horizontal_centered(|ui| {
             ui.spacing_mut().item_spacing.x = 0.0;
@@ -420,6 +439,7 @@ fn condition_chip(
                 .clicked();
         });
     });
+    out.width = shown.response.rect.width();
     out
 }
 

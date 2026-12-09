@@ -63,6 +63,17 @@ fn harness_held(
     layout: LayoutChoice,
     hold: Option<Arc<AtomicBool>>,
 ) -> Harness<'static, RowrayApp> {
+    harness_sized(dir, files, layout, hold, SIZE)
+}
+
+/// [`harness_held`] in a window of `size`.
+fn harness_sized(
+    dir: &TempDir,
+    files: Vec<PathBuf>,
+    layout: LayoutChoice,
+    hold: Option<Arc<AtomicBool>>,
+    size: egui::Vec2,
+) -> Harness<'static, RowrayApp> {
     let mut config = AppConfig {
         files,
         fonts: Some(rowray_app::fonts::system()),
@@ -72,7 +83,7 @@ fn harness_held(
     };
     config.hold_indexing = hold;
     let mut h = Harness::builder()
-        .with_size(SIZE)
+        .with_size(size)
         .with_pixels_per_point(SCALE)
         .with_theme(egui::Theme::Light)
         .with_os(egui::os::OperatingSystem::Mac)
@@ -150,10 +161,12 @@ fn transactions(dir: &TempDir) -> PathBuf {
 }
 
 fn select_amount(h: &mut Harness<'_, RowrayApp>) {
+    // The fourth column, or the last one shown in a narrow window.
     let header = h
         .get_all_by_role(egui::Role::ColumnHeader)
-        .nth(3)
-        .expect("a fourth column")
+        .take(4)
+        .last()
+        .expect("a column")
         .rect()
         .center();
     click_at(h, header);
@@ -405,4 +418,67 @@ fn desk_narrow() {
             save(&mut h, &format!("desk-21-more-{width}.png"));
         }
     }
+}
+
+/// Both layouts at narrow widths with the widest states open: Go to row with an error,
+/// a filter condition with two values, compare setup and results. Nothing may overlap.
+fn narrow(layout: LayoutChoice) {
+    let p = prefix(layout);
+    for width in [1000.0, 820.0] {
+        let size = egui::vec2(width, 640.0);
+        let dir = TempDir::new(&format!("{p}-narrow-views-{width}"));
+        let mut h = harness_sized(&dir, vec![transactions(&dir)], layout, None, size);
+        wait(&mut h, "file ready", ready);
+        select_amount(&mut h);
+        h.key_press_modifiers(Modifiers::COMMAND, egui::Key::G);
+        h.run_steps(3);
+        if let Some(field) = h.query_by_label(grid::GOTO_HINT) {
+            field.type_text("99999999");
+            h.run_steps(2);
+            h.key_press(egui::Key::Enter);
+            h.run_steps(4);
+        }
+        save(&mut h, &format!("{p}-40-goto-{width}.png"));
+        h.key_press(egui::Key::Escape);
+        h.run_steps(3);
+        if h.query_by_label(grid::FILTER_LABEL).is_some() {
+            click(&mut h, grid::FILTER_LABEL);
+            click(&mut h, grid::ADD_CONDITION);
+            click(&mut h, grid::ADD_CONDITION);
+            save(&mut h, &format!("{p}-41-filter-{width}.png"));
+        }
+
+        let opts = gen_fixtures::compare::Opts {
+            rows: 2_000,
+            changes: 20,
+            seed: gen_fixtures::DEFAULT_SEED,
+        };
+        gen_fixtures::compare::generate(&dir.0, opts).unwrap();
+        let mut h = harness_sized(&dir, Vec::new(), layout, None, size);
+        let ctx = h.ctx.clone();
+        h.state_mut().apply(
+            &ctx,
+            Action::NewCompare(Some(dir.0.join("a.csv")), Some(dir.0.join("b.csv"))),
+        );
+        wait(&mut h, "key check", |a| {
+            matches!(a.compares[0].key, Some((_, KeyState::Done(_))))
+        });
+        save(&mut h, &format!("{p}-42-compare-setup-{width}.png"));
+        h.get_by_role_and_label(egui::Role::Button, cmp::COMPARE_BUTTON)
+            .click();
+        wait(&mut h, "compared", |a| a.compares[0].done.is_some());
+        save(&mut h, &format!("{p}-43-compare-results-{width}.png"));
+    }
+}
+
+#[test]
+#[ignore = "renders PNGs for a design review"]
+fn desk_narrow_views() {
+    narrow(LayoutChoice::SplitDesk);
+}
+
+#[test]
+#[ignore = "renders PNGs for a design review"]
+fn calm_narrow_views() {
+    narrow(LayoutChoice::NativeCalm);
 }

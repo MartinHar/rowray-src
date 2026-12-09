@@ -114,7 +114,9 @@ fn headline(ui: &mut egui::Ui, t: &Tokens, done: &Done, side: &mut bool) -> (boo
     let diffs = c.changed + c.added + c.removed;
     let rows = c.changed + c.added + c.removed + c.unchanged;
     let mut back = false;
-    ui.horizontal(|ui| {
+    let row = egui::Id::unique(("compare-headline", ui.scope_id()));
+    let mut state = (&mut back, &mut ask, side);
+    let left = |ui: &mut egui::Ui, _: &mut (&mut bool, &mut Ask, &mut bool)| {
         let word = if diffs == 1 {
             "difference"
         } else {
@@ -131,39 +133,39 @@ fn headline(ui: &mut egui::Ui, t: &Tokens, done: &Done, side: &mut bool) -> (boo
             ))
             .color(t.muted),
         );
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ask.report = kit::primary(ui, Some(kit::Icon::Export), super::REPORT_BUTTON)
-                .on_hover_text("Save an HTML report or a CSV of the differences")
-                .clicked();
-            ask.profile = kit::button(ui, None, super::SAVE_PROFILE, None, false)
-                .on_hover_text("Keep these choices to run again on new files")
-                .clicked();
-            back = kit::button(ui, None, CHANGE_SETUP, None, false)
-                .on_hover_text("Back to the setup: files, key, columns and options")
-                .clicked();
-            ui.add_space(8.0);
-            let items = [
-                kit::Segment {
-                    label: SIDE_BY_SIDE,
-                    on: *side,
-                    tip: "A's values at the left, B's at the right, rows aligned",
-                    count: None,
-            enabled: true,
-                },
-                kit::Segment {
-                    label: ONE_TABLE,
-                    on: !*side,
-                    tip: "One table: a changed cell shows the old value struck through, then the new one",
-                    count: None,
-            enabled: true,
-                },
-            ];
-            if let Some(k) = kit::segments(ui, &items) {
-                *side = k == 0;
-            }
-
-        });
-    });
+    };
+    let right = |ui: &mut egui::Ui, (back, ask, side): &mut (&mut bool, &mut Ask, &mut bool)| {
+        ask.report = kit::primary(ui, Some(kit::Icon::Export), super::REPORT_BUTTON)
+            .on_hover_text("Save an HTML report or a CSV of the differences")
+            .clicked();
+        ask.profile = kit::button(ui, None, super::SAVE_PROFILE, None, false)
+            .on_hover_text("Keep these choices to run again on new files")
+            .clicked();
+        **back = kit::button(ui, None, CHANGE_SETUP, None, false)
+            .on_hover_text("Back to the setup: files, key, columns and options")
+            .clicked();
+        ui.add_space(8.0);
+        let items = [
+            kit::Segment {
+                label: SIDE_BY_SIDE,
+                on: **side,
+                tip: "A's values at the left, B's at the right, rows aligned",
+                count: None,
+                enabled: true,
+            },
+            kit::Segment {
+                label: ONE_TABLE,
+                on: !**side,
+                tip: "One table: a changed cell shows the old value struck through, then the new one",
+                count: None,
+                enabled: true,
+            },
+        ];
+        if let Some(k) = kit::segments(ui, &items) {
+            **side = k == 0;
+        }
+    };
+    kit::split_row(ui, row, &mut state, left, right);
     (back, ask)
 }
 
@@ -393,8 +395,17 @@ fn filters(ui: &mut egui::Ui, t: &Tokens, done: &mut Done) {
     let mut show = done.view.show;
     let mut columns = done.view.columns.clone();
     let mut go: Option<bool> = None;
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 6.0;
+    let shown = done.view.len();
+    let row = egui::Id::unique(("compare-filters", ui.scope_id()));
+    let mut state = (&mut show, &mut columns, &mut go, &*done);
+    type State<'a> = (
+        &'a mut Show,
+        &'a mut Vec<usize>,
+        &'a mut Option<bool>,
+        &'a Done,
+    );
+    let left = |ui: &mut egui::Ui, (show, columns, _, done): &mut State<'_>| {
+        ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
         let pills = [
             (Show::Differences, DIFFERENCES_ONLY.to_owned(), None),
             (Show::All, ALL_ROWS.to_owned(), None),
@@ -421,30 +432,33 @@ fn filters(ui: &mut egui::Ui, t: &Tokens, done: &mut Done) {
         ];
         for (s, label, n) in pills {
             let n = n.map(|n| usize::try_from(n).unwrap_or(usize::MAX));
-            if kit::button(ui, None, &label, n, show == s).clicked() {
-                show = s;
+            if kit::button(ui, None, &label, n, **show == s).clicked() {
+                **show = s;
             }
         }
-        changed_in(ui, t, done, &c, &mut columns);
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        changed_in(ui, t, done, &c, columns);
+    };
+    let right = |ui: &mut egui::Ui, (_, _, go, _): &mut State<'_>| {
+        ui.spacing_mut().item_spacing.x = 6.0;
+        {
             if kit::button(ui, Some(kit::Icon::Down), NEXT_DIFFERENCE, None, false)
                 .on_hover_text(format!("Next difference ({ALT}+Down or F7)"))
                 .clicked()
             {
-                go = Some(true);
+                **go = Some(true);
             }
             if kit::icon_button(ui, kit::Icon::Up, PREVIOUS_DIFFERENCE, true)
                 .on_hover_text(format!("Previous difference ({ALT}+Up or Shift+F7)"))
                 .clicked()
             {
-                go = Some(false);
+                **go = Some(false);
             }
-            let shown = done.view.len();
             ui.label(
                 egui::RichText::new(format!("{} rows shown", format_count(shown))).color(t.muted),
             );
-        });
-    });
+        }
+    };
+    kit::split_row(ui, row, &mut state, left, right);
     if show != done.view.show || columns != done.view.columns {
         done.view.set_filter(&c, show, columns);
     }

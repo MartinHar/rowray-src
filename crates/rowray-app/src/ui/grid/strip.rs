@@ -35,8 +35,10 @@ pub(super) fn show(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             let mut inline = true;
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 8.0;
+            // Wraps to more lines rather than run past the right edge (several
+            // conditions, or a narrow window).
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = egui::vec2(8.0, 6.0);
                 if view.calm && super::search::has_status(&grid.search) {
                     // Native Calm: what the toolbar's search is doing.
                     kit::icon(ui, kit::Icon::Search, t.muted);
@@ -45,7 +47,7 @@ pub(super) fn show(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
                 let filtering = filter::chips(ui, grid, view);
                 filter::strip_part(ui, grid, view, filtering);
                 facts(ui, grid, view, &t);
-                inline = ui.available_width() >= need;
+                inline = kit::line_room(ui) >= need;
                 if inline {
                     right(ui, grid, width_id);
                 }
@@ -64,9 +66,7 @@ fn right(ui: &mut egui::Ui, grid: &mut GridState, width_id: egui::Id) {
     let r = ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
         let start = ui.cursor().right();
         if (grid.view.is_active() || grid.view.current().is_some())
-            && ui
-                .add(egui::Button::new(filter::CLEAR_VIEW).small())
-                .clicked()
+            && kit::small_button(ui, None, filter::CLEAR_VIEW).clicked()
         {
             grid.view.clear_all();
         }
@@ -103,11 +103,11 @@ fn facts(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>, t: &theme::To
             "broken rows"
         };
         let more = if view.counting { " so far" } else { "" };
-        ui.label(
+        whole(
+            ui,
             egui::RichText::new(format!("{} {what}{more}", format_count(broken))).color(t.warn),
         );
-        if ui
-            .add(egui::Button::new(NEXT_BROKEN).small())
+        if kit::small_button(ui, None, NEXT_BROKEN)
             .on_hover_text("Rows with too many or too few fields, or a quote never closed")
             .clicked()
             && let Some(r) = next_broken(grid, view)
@@ -130,18 +130,18 @@ fn facts(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>, t: &theme::To
     let frozen = grid.layout.frozen();
     if frozen > 0 {
         let what = if frozen == 1 { "column" } else { "columns" };
-        ui.weak(format!("{frozen} {what} frozen"));
-        if ui.add(egui::Button::new(super::UNFREEZE).small()).clicked() {
+        whole(
+            ui,
+            egui::RichText::new(format!("{frozen} {what} frozen")).weak(),
+        );
+        if kit::small_button(ui, None, super::UNFREEZE).clicked() {
             grid.layout.set_frozen(0);
         }
     }
     let hidden = grid.layout.hidden().len();
     if hidden > 0 {
-        ui.weak(format!("{hidden} hidden"));
-        if ui
-            .add(egui::Button::new(SHOW_ALL_COLUMNS).small())
-            .clicked()
-        {
+        whole(ui, egui::RichText::new(format!("{hidden} hidden")).weak());
+        if kit::small_button(ui, None, SHOW_ALL_COLUMNS).clicked() {
             grid.layout.show_all();
             grid.cursor = None;
         }
@@ -237,4 +237,10 @@ pub(super) fn goto(ui: &mut egui::Ui, grid: &mut GridState, total: u64, counting
     if close {
         grid.goto = None;
     }
+}
+
+/// A short label kept on one line: in the wrapping strip it moves to the next line whole
+/// rather than break between its words.
+fn whole(ui: &mut egui::Ui, text: egui::RichText) {
+    ui.add(egui::Label::new(text).wrap_mode(egui::TextWrapMode::Extend));
 }

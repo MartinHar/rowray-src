@@ -18,6 +18,7 @@ mod icon_only;
 pub(crate) mod kit;
 mod segments;
 pub mod settings_menu;
+mod split_row;
 mod status;
 mod tabs;
 mod totals_bar;

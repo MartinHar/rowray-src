@@ -17,6 +17,14 @@ use crate::ui::{format_count, kit};
 
 /// Width of the box.
 pub const SEARCH_WIDTH: f32 = 300.0;
+/// Narrowest the box gets in a narrow window.
+const SEARCH_MIN_WIDTH: f32 = 140.0;
+
+/// The box's width: [`SEARCH_WIDTH`], or less when the toolbar has less room left (it is
+/// laid out after Export and Settings, so it never runs under the mode switch).
+fn box_width(ui: &egui::Ui) -> f32 {
+    (ui.available_width() - 4.0).clamp(SEARCH_MIN_WIDTH, SEARCH_WIDTH)
+}
 /// The options menu of the box.
 pub const SEARCH_OPTIONS: &str = "Search options";
 
@@ -39,7 +47,7 @@ pub fn show(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
 pub fn placeholder(ui: &mut egui::Ui) {
     let t = theme::tokens(ui);
     let (rect, r) = ui.allocate_exact_size(
-        egui::vec2(SEARCH_WIDTH, kit::CONTROL_H),
+        egui::vec2(box_width(ui), kit::CONTROL_H),
         egui::Sense::hover(),
     );
     r.widget_info(|| {
@@ -111,8 +119,9 @@ fn field(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>, bar: &mut Bar
             bottom: 0,
         });
     let mut goto_now = false;
+    let width = box_width(ui);
     let field = frame.show(ui, |ui| {
-        ui.set_width(SEARCH_WIDTH - 13.0);
+        ui.set_width(width - 13.0);
         ui.set_height(kit::CONTROL_H - 2.0);
         // Left to right inside, though the toolbar lays its right side out from the right.
         ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {

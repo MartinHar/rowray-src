@@ -54,26 +54,30 @@ pub(super) fn draw(ui: &mut egui::Ui, doc: &mut CompareDoc) {
     egui::Frame::new()
         .inner_margin(egui::Margin::symmetric(12, 6))
         .show(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 8.0;
+            let row = egui::Id::unique(("calm-compare-actions", id));
+            let shown = done.view.len();
+            type State<'a> = (&'a mut bool, &'a mut Option<bool>, [&'a mut bool; 3]);
+            let mut state: State<'_> = (&mut side, &mut go, [&mut report, &mut profile, &mut back]);
+            let left = |ui: &mut egui::Ui, (side, go, _): &mut State<'_>| {
+                ui.spacing_mut().item_spacing = egui::vec2(8.0, 6.0);
                 let items = [
                     kit::Segment {
                         label: SIDE_BY_SIDE,
-                        on: side,
+                        on: **side,
                         tip: "A's values at the left, B's at the right, rows aligned",
                         count: None,
                         enabled: true,
                     },
                     kit::Segment {
                         label: ONE_TABLE,
-                        on: !side,
+                        on: !**side,
                         tip: "One table: a changed cell shows the old value struck through, then the new one",
                         count: None,
                         enabled: true,
                     },
                 ];
                 if let Some(k) = kit::segments(ui, &items) {
-                    side = k == 0;
+                    **side = k == 0;
                 }
                 if kit::small_button(ui, Some(kit::Icon::Up), "Previous")
                     .on_hover_text(format!(
@@ -82,31 +86,35 @@ pub(super) fn draw(ui: &mut egui::Ui, doc: &mut CompareDoc) {
                     ))
                     .clicked()
                 {
-                    go = Some(false);
+                    **go = Some(false);
                 }
                 if kit::small_button(ui, Some(kit::Icon::Down), NEXT_DIFFERENCE)
                     .on_hover_text(format!("{NEXT_DIFFERENCE} ({}+Down or F7)", results::ALT))
                     .clicked()
                 {
-                    go = Some(true);
+                    **go = Some(true);
                 }
                 ui.label(
-                    egui::RichText::new(format!("{} rows shown", format_count(done.view.len())))
+                    egui::RichText::new(format!("{} rows shown", format_count(shown)))
                         .size(12.0)
                         .color(t.muted),
                 );
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    report = kit::small_button(ui, Some(kit::Icon::Export), super::REPORT_BUTTON)
+            };
+            let right = |ui: &mut egui::Ui, (_, _, [report, profile, back]): &mut State<'_>| {
+                ui.spacing_mut().item_spacing.x = 8.0;
+                {
+                    **report = kit::small_button(ui, Some(kit::Icon::Export), super::REPORT_BUTTON)
                         .on_hover_text("Save an HTML report or a CSV of the differences")
                         .clicked();
-                    profile = kit::small_button(ui, None, super::SAVE_PROFILE)
+                    **profile = kit::small_button(ui, None, super::SAVE_PROFILE)
                         .on_hover_text("Keep these choices to run again on new files")
                         .clicked();
-                    back = kit::small_button(ui, None, CHANGE_SETUP)
+                    **back = kit::small_button(ui, None, CHANGE_SETUP)
                         .on_hover_text("Back to the setup: files, key, columns and options")
                         .clicked();
-                });
-            });
+                }
+            };
+            kit::split_row(ui, row, &mut state, left, right);
         });
     line(ui, &t);
     if let Some(forward) = go
@@ -142,8 +150,15 @@ fn pills(ui: &mut egui::Ui, t: &Tokens, done: &mut crate::compare::Done) {
     let mut show = done.view.show;
     let mut columns = done.view.columns.clone();
     let warnings = results::warning_summary(&c, done);
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 8.0;
+    let row = egui::Id::unique(("calm-compare-pills", ui.scope_id()));
+    type State<'a> = (
+        &'a mut Show,
+        &'a mut Vec<usize>,
+        &'a mut crate::compare::Done,
+    );
+    let mut state: State<'_> = (&mut show, &mut columns, done);
+    let left = |ui: &mut egui::Ui, (show, columns, done): &mut State<'_>| {
+        ui.spacing_mut().item_spacing = egui::vec2(8.0, 6.0);
         let diffs = k.changed + k.added + k.removed;
         if pill(
             ui,
@@ -151,12 +166,12 @@ fn pills(ui: &mut egui::Ui, t: &Tokens, done: &mut crate::compare::Done) {
             None,
             ALL_DIFFERENCES,
             Some(diffs),
-            show == Show::Differences,
+            **show == Show::Differences,
         )
         .on_hover_text("Changed, added and removed rows")
         .clicked()
         {
-            show = Show::Differences;
+            **show = Show::Differences;
         }
         for (s, n) in [
             (Status::Changed, k.changed),
@@ -170,22 +185,24 @@ fn pills(ui: &mut egui::Ui, t: &Tokens, done: &mut crate::compare::Done) {
                 Some(s),
                 status_label(s),
                 Some(n),
-                show == Show::Only(s),
+                **show == Show::Only(s),
             )
             .clicked()
             {
-                show = Show::Only(s);
+                **show = Show::Only(s);
             }
         }
-        if pill(ui, t, None, ALL_ROWS, None, show == Show::All)
+        if pill(ui, t, None, ALL_ROWS, None, **show == Show::All)
             .on_hover_text("Every row, the same ones too")
             .clicked()
         {
-            show = Show::All;
+            **show = Show::All;
         }
-        results::changed_in(ui, t, done, &c, &mut columns);
+        results::changed_in(ui, t, done, &c, columns);
+    };
+    let right = |ui: &mut egui::Ui, (_, _, done): &mut State<'_>| {
         if !warnings.is_empty() {
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            {
                 let text = warnings.join(" · ");
                 let r = egui::Frame::new()
                     .fill(t.warn_bg)
@@ -206,9 +223,10 @@ fn pills(ui: &mut egui::Ui, t: &Tokens, done: &mut crate::compare::Done) {
                 if r.inner.on_hover_text(format!("{text}\n{what}")).clicked() {
                     done.show_warnings = !done.show_warnings;
                 }
-            });
+            }
         }
-    });
+    };
+    kit::split_row(ui, row, &mut state, left, right);
     if show != done.view.show || columns != done.view.columns {
         done.view.set_filter(&c, show, columns);
     }
