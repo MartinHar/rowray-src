@@ -156,6 +156,48 @@ pub enum Error {
     #[error("A key column must be in both files. Choose the key columns again.")]
     KeyColumnMissing,
 
+    /// Edited cells hold characters the file's encoding can't store.
+    #[error(
+        "{cells} cell{} {} characters {encoding} can't store. \
+         Change them, or Save As UTF-8.",
+        if *cells == 1 { "" } else { "s" },
+        if *cells == 1 { "has" } else { "have" }
+    )]
+    Unencodable {
+        /// Cells with such characters.
+        cells: u64,
+        /// The encoding's name.
+        encoding: &'static str,
+        /// The first such cell: data row (0-based) and field.
+        first: (u64, usize),
+    },
+
+    /// The file was read with invalid sequences replaced, so writing it back in its own
+    /// encoding would not give back its bytes.
+    #[error(
+        "This file had {count} invalid character sequence{} when it was opened (shown as �). \
+         Saving it as {encoding} would change {}. Save As UTF-8 instead.",
+        if *count == 1 { "" } else { "s" },
+        if *count == 1 { "it" } else { "them" }
+    )]
+    LossyOpen {
+        /// Sequences replaced when the file was read.
+        count: u64,
+        /// The file's encoding.
+        encoding: &'static str,
+    },
+
+    /// The file can't be replaced: open in another program (Excel on Windows), or read-only.
+    #[error(
+        "Can't save over {}: it is open in another program or read-only. \
+         Close it there, or Save As another name.",
+        path.display()
+    )]
+    SaveLocked {
+        /// The file.
+        path: PathBuf,
+    },
+
     /// The job was cancelled through its [`CancelToken`](crate::CancelToken).
     #[error("Cancelled.")]
     Cancelled,

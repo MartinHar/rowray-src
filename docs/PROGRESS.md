@@ -8,10 +8,10 @@
 ## Current status
 | Field | Value |
 |---|---|
-| **Current step** | 15c — Search in all open files |
-| **Status** | ✅ Done (Martin ✓ 2026-12-09); released in v1.2.0 |
-| **Current sub-task** | — |
-| **Next action** | Start step 20 — Cell editing, undo & save (DECISIONS 035) |
+| **Current step** | 20 — Cell editing, undo & save |
+| **Status** | 🟦 In progress |
+| **Current sub-task** | Core edit layer, `Rows` view and save writer |
+| **Next action** | Build `rowray-core::edit` and `save`, then move readers onto `Rows` |
 | **Last updated** | 2026-12-09 |
 | **Latest version** | v1.2.0 (2026-12-09) · https://github.com/MartinHar/rowray/releases/tag/v1.2.0 |
 | **CI on `main`** | ✅ green 2026-12-03 (run 47149808346); manual-only from now on (DECISIONS 005) |
@@ -55,7 +55,7 @@ _Earlier:_ (The 2026-12-06 list — UX fixes after 1.0.0, 15b Native Calm, Setti
 | 15 | Hardening & release v1.0.0 | V1 | ✅ | 2026-12-05 | 2026-12-06 | `9b7e97f` / Martin ✓ 2026-12-06 |
 | 15b | Native Calm layout (DECISIONS 025) | V1+ | ✅ | 2026-12-06 | 2026-12-06 | v1.1.0 / Martin ✓ 2026-12-06 |
 | 15c | Search in all open files (DECISIONS 036) | V1+ | ✅ | 2026-12-09 | 2026-12-09 | v1.2.0 / Martin ✓ 2026-12-09 |
-| 20 | Cell editing, undo & save | Edit | ⬜ | | | |
+| 20 | Cell editing, undo & save | Edit | 🟦 | 2026-12-09 | | |
 | 21 | Rows, paste & find and replace | Edit | ⬜ | | | |
 | 22 | Columns, review changes & crash recovery | Edit | ⬜ | | | |
 | 16 | Validation rules | V2 | ⬜ | | | |
@@ -476,6 +476,34 @@ Martin (2026-12-06): "can we please have the 1st Native Calm option as well?" �
 **Results:** core `check_keys` / `suggest_key` with tests (`53a3f81`). App: `compare/` (setup state, worker jobs, filters and difference navigation with unit tests incl. an exhaustive check of the "Same" lookup), `ui/compare/` (setup, options and warnings, results, table). UI tests (`tests/compare.rs`): setup suggests `id` and warns about duplicates, empty keys and one-file columns before the run; counts equal the manifest; filters, Changed in, F7 / Shift+F7 and buttons; ignoring a column; row-number mode; two files dropped on Home. 1 GB pair in the app: Compare → results 1.25–1.53 s, every filter < 3 ms, scroll p99 1.67–1.82 ms. DECISIONS 021.
 **Quality gates (last run):** 2026-12-05 · fmt ✅ · clippy ✅ · test ✅ · deny ✅
 **Known limitations:** no saved compare profiles and no report export yet (step 13). The key check and results read cell text from the files only for visible rows and the warning examples.
+
+### Step 20 — Cell editing, undo & save
+**Status:** 🟦 · **Started:** 2026-12-09
+**Plan**
+- [ ] Core `edit`: `Edits` (per data row a `RowPatch`: changed columns → bytes as typed, plus the row re-encoded as one CSV line with the least quoting), `History` (set-cells operations with their inverse, groups, 64 MB cap with a dropped-steps count). An empty layer = `Edits::is_empty()` and nothing else.
+- [ ] Core `Rows` view (source + index + edits): `raw(row)` gives the mapped record, or the re-encoded line of an edited row, so every reader that parses raw records (FieldParser, FieldStream, search prefilter) works unchanged.
+- [ ] Core `save`: writer (UTF-8 as is, BOM kept; Windows-1252 via `encoding_rs` without replacement; UTF-16 LE/BE by hand), bytes between edited records copied as is, edited records keep their own line end; unencodable characters counted (first cell named); files read with `�` replacements can't be saved over (Save As UTF-8). `TempSave` = hidden temp file next to the target (`create_new`), synced, permissions copied, `.bak` copy; `commit` = rename over the target; drop = temp removed.
+- [ ] Move cell readers onto `Rows`: search, stats/totals, view sort/filter, columns kinds, checks/profile, compare (+ key check), copy, export, app grid, results lists, search in all files, compare setup.
+- [ ] App: Edit switch per tab (toolbar both layouts, Cmd/Ctrl+E, only after the full index), cell editor (double-click, Enter, F2, typing; Enter/Tab/Shift/Esc, Alt+Enter line break), Delete clears a selection, undo/redo keys, marks (tint + corner, row dot, ● in tab and window title, "N cells changed"), derived results "out of date · Run again".
+- [ ] App: Save / Save As (dialog, worker with progress and Stop, reopen keeping scroll/cursor/layout/sort/filter), changed-on-disk warning, locked-file message, unencodable block with Save As UTF-8, close tab / quit prompt.
+- [ ] Tests: unit, property (no-edit round trip byte-identical for every variant fixture; random edits vs model read back with `csv`; undo/redo sequences), fuzz `fuzz_edit_save`, UI (`egui_kittest`), benches `edit/read_through_empty`, `edit/save_1gb_one_edit`; PERF.md.
+**Acceptance criteria** (copied from the step file)
+- [ ] Saving with no edits produces a byte-identical file for every fixture (UTF-8 with and without BOM, UTF-16 LE/BE, Windows-1252; `\n`, `\r\n`, `\r`; quoted fields; broken rows; no final line end).
+- [ ] After edits, the saved file read with the `csv` crate equals the model (property test over random edits), and every unedited line is byte-identical to the original.
+- [ ] A random sequence of edits, undos and redos ends equal to the model; undo of all returns the original.
+- [ ] Search, sort, filter, totals, checks, copy, export and compare see edited values.
+- [ ] A save stopped part-way or failing (disk full simulated) leaves the original and no temp file; `.bak` equals the pre-save file.
+- [ ] A character the encoding can't hold blocks the save with a count; Save As UTF-8 works.
+- [ ] With an empty edit layer, search and sort benchmarks within 3 % of `docs/PERF.md`.
+- [ ] Save of the 1 GB fixture with one edit: under 10 s (target, measured in `PERF.md`).
+- [ ] Quality gates pass; files under ~500 lines; no new `unsafe`.
+**Martin tests by hand** (exact steps in "Manual tests for Martin" once built)
+- [ ] Sample export: edit cells (comma, quote, multi-line), undo/redo, save; only those lines differ; `.bak` is the old file.
+- [ ] Windows-1252 (é/ü) and UTF-16 files; 😀 blocks the save, Save As UTF-8 offered.
+- [ ] 1 GB fixture: progress, Stop leaves the file untouched, full save in reasonable time.
+- [ ] File changed in another program, then save: warning.
+- [ ] Windows: save over a file Excel has open: clear message, Save As works.
+- [ ] Close tab / quit with unsaved changes: prompt, each choice works.
 
 ## Session log
 

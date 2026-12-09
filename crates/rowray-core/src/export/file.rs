@@ -302,7 +302,7 @@ pub fn write_new_file<T>(
 
 /// Creates a new temporary file next to `target`: `create_new` (never an existing file, nor
 /// a link someone put there), with a fresh name on each try.
-fn create_part(target: &Path, name: &std::ffi::OsStr) -> io::Result<(PathBuf, File)> {
+pub(crate) fn create_part(target: &Path, name: &std::ffi::OsStr) -> io::Result<(PathBuf, File)> {
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.subsec_nanos());
@@ -331,7 +331,7 @@ fn finish(w: BufWriter<File>, part: &Path, target: &Path) -> io::Result<()> {
 }
 
 /// `a` and `b` are the same file (after links, `..` and case on case-blind disks).
-fn same_file(a: &Path, b: &Path) -> bool {
+pub(crate) fn same_file(a: &Path, b: &Path) -> bool {
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
