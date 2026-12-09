@@ -55,8 +55,7 @@ fn list(
     ui.horizontal(|ui| {
         ui.strong(RESULTS_LIST);
         ui.weak(title);
-        if ui
-            .small_button("×")
+        if crate::ui::kit::icon_button(ui, crate::ui::kit::Icon::Close, "Close the list", true)
             .on_hover_text("Close the list")
             .clicked()
         {

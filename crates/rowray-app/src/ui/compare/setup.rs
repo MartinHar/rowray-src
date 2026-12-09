@@ -150,8 +150,7 @@ fn file_field(ui: &mut egui::Ui, t: &Tokens, doc: &CompareDoc, side: Which) -> b
             // width that is left and truncates instead of running under them.
             ui.horizontal(|ui| {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    clicked = ui
-                        .small_button(CHOOSE_FILE)
+                    clicked = kit::small_button(ui, None, CHOOSE_FILE)
                         .on_hover_text(format!("Choose file {side:?}"))
                         .clicked();
                     if let Some(f) = file {
@@ -315,14 +314,19 @@ fn columns_table(ui: &mut egui::Ui, t: &Tokens, doc: &mut CompareDoc) {
         .num_columns(4)
         .spacing([10.0, 4.0])
         .show(ui, |ui| {
-            for h in ["A", "", "B", "Compare"] {
-                ui.label(crate::fonts::bold(h).size(11.5).color(t.muted));
+            for (k, h) in ["A", "", "B", "Compare"].into_iter().enumerate() {
+                let text = crate::fonts::bold(h).size(11.5).color(t.muted);
+                if k == 0 {
+                    inset(ui, |ui| ui.label(text));
+                } else {
+                    ui.label(text);
+                }
             }
             ui.end_row();
             for (f, name) in s.names_a.iter().enumerate() {
                 let partner = plan.pairs.iter().find(|p| p.a == f).map(|p| p.b);
                 let renamed = s.renames.iter().any(|r| &r.a == name);
-                ui.label(name);
+                inset(ui, |ui| ui.label(name));
                 let mark = if renamed {
                     "→"
                 } else if partner.is_some() {
@@ -371,11 +375,13 @@ fn columns_table(ui: &mut egui::Ui, t: &Tokens, doc: &mut CompareDoc) {
                     } else {
                         ui.label(egui::RichText::new("only in A").color(t.muted));
                     }
+                    // Room before the stripe's right edge.
+                    ui.add_space(ROW_INSET);
                 });
                 ui.end_row();
             }
             for &b in &plan.only_b {
-                ui.label(egui::RichText::new("—").color(t.muted));
+                inset(ui, |ui| ui.label(egui::RichText::new("—").color(t.muted)));
                 ui.label("");
                 ui.label(s.names_b.get(b).cloned().unwrap_or_default());
                 ui.label(egui::RichText::new("only in B").color(t.muted));
@@ -385,6 +391,17 @@ fn columns_table(ui: &mut egui::Ui, t: &Tokens, doc: &mut CompareDoc) {
     if let Some((f, b)) = rename {
         s.set_rename(f, Some(&b));
     }
+}
+
+/// Space between a striped row's left edge and its first cell.
+const ROW_INSET: f32 = 8.0;
+
+/// A cell that starts [`ROW_INSET`] in from the row's left edge.
+fn inset(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> egui::Response) {
+    ui.horizontal(|ui| {
+        ui.add_space(ROW_INSET);
+        add(ui);
+    });
 }
 
 /// The reason it can't run yet, the last error, Compare (or progress with Stop), Show results.

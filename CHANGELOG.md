@@ -4,6 +4,13 @@ All notable changes to Rowray. Versions follow [Semantic Versioning](https://sem
 
 ## [Unreleased]
 
+### Fixed
+- Filter: the value field's text and caret no longer start right against its left edge.
+- Small buttons (Choose…, Show them, Show all, Stop adding up, Add up again) have room
+  around their text; the close buttons of Go to row and the search results list match the
+  other close buttons.
+- Compare setup, Columns table: names no longer touch the edge of their row's stripe.
+
 ## [1.1.1] - 2026-12-07
 Bug fixes: long names no longer overlap buttons, and compare results columns can be
 resized.

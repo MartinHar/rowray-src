@@ -63,7 +63,7 @@ pub(super) fn draw(ui: &mut egui::Ui, grid: &mut GridState, file_id: u64, headin
         );
         if shown < total {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.small_button(SHOW_ALL).clicked() {
+                if kit::small_button(ui, None, SHOW_ALL).clicked() {
                     grid.layout.show_all();
                     grid.cursor = None;
                     grid.selection.clear();

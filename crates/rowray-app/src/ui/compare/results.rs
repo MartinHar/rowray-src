@@ -195,7 +195,7 @@ fn counts(ui: &mut egui::Ui, t: &Tokens, done: &mut Done) {
                 } else {
                     SHOW_WARNINGS
                 };
-                if ui.small_button(label).clicked() {
+                if kit::small_button(ui, None, label).clicked() {
                     done.show_warnings = !done.show_warnings;
                 }
                 egui::Frame::new()

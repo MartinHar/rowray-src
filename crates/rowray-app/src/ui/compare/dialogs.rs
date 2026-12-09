@@ -241,7 +241,7 @@ pub(super) fn report_note(ui: &mut egui::Ui, t: &Tokens, doc: &mut CompareDoc) {
     ui.horizontal(|ui| {
         let color = if note.error { t.error } else { t.muted };
         ui.label(RichText::new(&note.text).color(color));
-        if note.error && ui.small_button("Close").clicked() {
+        if note.error && kit::small_button(ui, None, "Close").clicked() {
             doc.report.note = None;
         }
     });

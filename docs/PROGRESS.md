@@ -11,8 +11,8 @@
 | **Current step** | 15b — Native Calm layout (second layout) |
 | **Status** | ✅ Done (Martin ✓ 2026-12-06); released in v1.1.0 |
 | **Current sub-task** | — |
-| **Next action** | Martin's hand test (Manual tests: Bug pass 2026-12-07); then step 16 |
-| **Last updated** | 2026-12-07 |
+| **Next action** | Martin's hand test (Manual tests: Bug pass 2026-12-07, Padding pass 2026-12-09); then step 16 |
+| **Last updated** | 2026-12-09 |
 | **Latest version** | v1.1.1 (2026-12-07) · https://github.com/MartinHar/rowray/releases/tag/v1.1.1 |
 | **CI on `main`** | ✅ green 2026-12-03 (run 47149808346); manual-only from now on (DECISIONS 005) |
 
@@ -36,6 +36,12 @@ then move the test out of this list. -->
 3. **Columns list, long column name:** open a file with a long column name, in both layouts. The name ends in "…" before its type tag (123 / Aa / 1.0).
 4. **Native Calm sidebar:** Calm layout, open a file, open Columns. No scroll bar at the right edge; Find column's right border shows; the hint "Drag to reorder. Right-click to pin." is whole; the section shows "3 of 3" (no second "Columns").
 5. **I-003, compare column widths:** compare `a.csv` / `b.csv` (gen-fixtures pair), One table. A changed date shows the struck old value and the new one in full (e.g. "2021-02-25 2019-12-31"). Hover a header's right edge: the cursor becomes ↔; drag it wider and narrower. Double-click the edge: the column fits its values again. Switch to Side by side: the widths carry over, nothing cut.
+
+### Padding pass 2026-12-09
+6. **Filter value field:** open a file, Filter → + Add condition. The caret and the "text" hint start about as far from the divider as "contains" does from its own divider, not against it. Type a value: same inset.
+7. **Small buttons:** Compare two files → the setup page. "Choose…" in both file boxes has room on both sides of its text. Run the compare: "Show them" / "Hide them" next to the warnings has the same padding. Desk layout, Columns panel with a hidden column: "Show all" the same. Select a numeric column so totals run: "Stop adding up" / "Add up again" at the bottom the same.
+8. **Compare setup, Columns table:** the column names in A (and "—" for columns only in B) start a little in from the grey stripe's left edge; the stripe ends a little after the "key" tag and the check boxes.
+9. **Close buttons:** Go to row… (desk toolbar) and the search results list (Search → ≡) close with an × icon button that has a hover fill and matches the dialogs' close button.
 
 _Earlier:_ (The 2026-12-06 list — UX fixes after 1.0.0, 15b Native Calm, Settings and accent, dialogs spacing, one-line toolbar, hover fade and comma grouping — passed: Martin "all is good", 2026-12-06. Steps are in git history, commit `c06bf7f`.)
 
@@ -479,6 +485,12 @@ Martin (2026-12-06): "can we please have the 1st Native Calm option as well?" �
 **Known limitations:** no saved compare profiles and no report export yet (step 13). The key check and results read cell text from the files only for visible rows and the warning examples.
 
 ## Session log
+
+### 2026-12-09 · Padding pass
+- Martin: the filter value field has no left padding; check other places too. Cause: egui 0.38 ignores `TextEdit::margin()` when a custom frame is set, so the 8 pt margin was never applied. Fixed by putting the padding on the frame (10 pt, the button padding of the pickers beside it).
+- UI audit (`tests/ui_audit.rs`, now with a filter condition in `desk-05-filter`) also showed: egui `ui.small_button` has no side padding (Choose…, Show them, Show all, Stop adding up / Add up again, Close in the report note) → all use `kit::small_button`; the two "×" small buttons (go-to strip, search results list) → `kit::icon_button` Close; compare setup Columns table had text flush with its zebra stripe → 8 pt inset at both ends.
+- Not changed: in Martin's screenshot the first column ("23", `100000`) is a partial horizontal scroll (badge "123" half under the Row column), not missing padding. Seen but not fixed: at 1280 px with Cell details open, the desk go-to strip squeezes into the toolbar and overlaps Filter/Sort (`desk-07-goto.png`).
+- Gates pass (`scripts/ci-local.sh`). Hand tests 6–9 added. Not committed yet.
 
 ### 2026-12-07 · v1.1.1 built (private)
 - Martin: "bump a version (bugfix) and release it to CI". Version 1.1.0 → 1.1.1, CHANGELOG `[1.1.1]`, bug report placeholder 1.1.1; gates pass locally. `main` and tag `v1.1.1` pushed (`2533911`); Release run 47851440465 green (macOS universal dmg 12.9 MB, Windows x64 zip 6.7 MB, SHA256SUMS) at https://github.com/MartinHar/rowray-src/releases/tag/v1.1.1.

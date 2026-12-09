@@ -193,6 +193,8 @@ fn file_screens(layout: LayoutChoice) {
         h.key_press(egui::Key::Escape);
         h.run_steps(3);
         click(&mut h, grid::FILTER_LABEL);
+        // A condition row, to see the value field's padding.
+        click(&mut h, grid::ADD_CONDITION);
         save(&mut h, &format!("{p}-05-filter.png"));
         h.key_press(egui::Key::Escape);
         h.run_steps(3);

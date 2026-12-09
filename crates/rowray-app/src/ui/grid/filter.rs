@@ -426,8 +426,9 @@ fn condition_chip(
 /// A value field inside a chip: no frame, monospace like the cells' values.
 fn value_edit<'a>(text: &'a mut String, hint: &'a str) -> egui::TextEdit<'a> {
     egui::TextEdit::singleline(text)
-        .frame(egui::Frame::NONE)
-        .margin(egui::Margin::symmetric(8, 0))
+        // The padding goes on the frame (egui ignores `.margin()` once a frame is set), as wide
+        // as the column and test pickers' button padding.
+        .frame(egui::Frame::NONE.inner_margin(egui::Margin::symmetric(10, 0)))
         .align(egui::Align2::LEFT_CENTER)
         .min_size(egui::vec2(0.0, kit::CONTROL_H - 2.0))
         .hint_text(hint)

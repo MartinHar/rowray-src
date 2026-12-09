@@ -63,8 +63,8 @@ fn width(ui: &egui::Ui, item: &Item) -> f32 {
         Item::Value { label, shown, .. } => w(format!("{label} {shown}")),
         Item::Skipped(n) => w(format!("{SKIPPED_LABEL} {}", format_count(*n))),
         Item::Progress(_) => 80.0,
-        Item::Stop => w(TOTALS_CANCEL.to_owned()) + 12.0,
-        Item::AddUpAgain => w("Add up again".to_owned()) + 12.0,
+        Item::Stop => w(TOTALS_CANCEL.to_owned()) + 14.0,
+        Item::AddUpAgain => w("Add up again".to_owned()) + 14.0,
         Item::Hidden => 0.0,
     }
 }
@@ -332,12 +332,12 @@ fn show(ui: &mut egui::Ui, t: &theme::Tokens, item: Item) -> Option<Clicked> {
             ui.add(egui::ProgressBar::new(f).desired_width(80.0));
         }
         Item::Stop => {
-            if ui.small_button(TOTALS_CANCEL).clicked() {
+            if super::kit::small_button(ui, None, TOTALS_CANCEL).clicked() {
                 return Some(Clicked::Stop);
             }
         }
         Item::AddUpAgain => {
-            if ui.small_button("Add up again").clicked() {
+            if super::kit::small_button(ui, None, "Add up again").clicked() {
                 return Some(Clicked::Retry);
             }
         }

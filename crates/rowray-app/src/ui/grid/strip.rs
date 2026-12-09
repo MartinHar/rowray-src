@@ -181,7 +181,9 @@ pub(super) fn goto(ui: &mut egui::Ui, grid: &mut GridState, total: u64, counting
         return;
     };
     let t = theme::tokens(ui);
-    let mut close = ui.small_button("×").on_hover_text("Close").clicked();
+    let mut close = kit::icon_button(ui, kit::Icon::Close, "Close go to row", true)
+        .on_hover_text("Close")
+        .clicked();
     // Right-to-left layout: the field first, its label to its left.
     let edit = ui.add(
         egui::TextEdit::singleline(&mut state.text)
