@@ -490,7 +490,7 @@ Martin (2026-12-06): "can we please have the 1st Native Calm option as well?" �
 - Martin: the filter value field has no left padding; check other places too. Cause: egui 0.38 ignores `TextEdit::margin()` when a custom frame is set, so the 8 pt margin was never applied. Fixed by putting the padding on the frame (10 pt, the button padding of the pickers beside it).
 - UI audit (`tests/ui_audit.rs`, now with a filter condition in `desk-05-filter`) also showed: egui `ui.small_button` has no side padding (Choose…, Show them, Show all, Stop adding up / Add up again, Close in the report note) → all use `kit::small_button`; the two "×" small buttons (go-to strip, search results list) → `kit::icon_button` Close; compare setup Columns table had text flush with its zebra stripe → 8 pt inset at both ends.
 - Not changed: in Martin's screenshot the first column ("23", `100000`) is a partial horizontal scroll (badge "123" half under the Row column), not missing padding. Seen but not fixed: at 1280 px with Cell details open, the desk go-to strip squeezes into the toolbar and overlaps Filter/Sort (`desk-07-goto.png`).
-- Gates pass (`scripts/ci-local.sh`). Hand tests 6–9 added. Not committed yet.
+- Gates pass (`scripts/ci-local.sh`). Hand tests 6–9 added. Commit `94e692a` (local, not pushed).
 
 ### 2026-12-07 · v1.1.1 built (private)
 - Martin: "bump a version (bugfix) and release it to CI". Version 1.1.0 → 1.1.1, CHANGELOG `[1.1.1]`, bug report placeholder 1.1.1; gates pass locally. `main` and tag `v1.1.1` pushed (`2533911`); Release run 47851440465 green (macOS universal dmg 12.9 MB, Windows x64 zip 6.7 MB, SHA256SUMS) at https://github.com/MartinHar/rowray-src/releases/tag/v1.1.1.
