@@ -9,9 +9,9 @@
 | Field | Value |
 |---|---|
 | **Current step** | 15c — Search in all open files |
-| **Status** | 🧪 Waiting for Martin's test (built 2026-12-09); then step 20 (editing, planned: DECISIONS 035) |
+| **Status** | ✅ Done (Martin ✓ 2026-12-09); released in v1.2.0 |
 | **Current sub-task** | — |
-| **Next action** | Martin's hand test (Manual tests: Bug pass 2026-12-07, Padding pass, Layout pass and Search in open files 2026-12-09); then start step 20 (editing comes before V2 16–18) |
+| **Next action** | Start step 20 — Cell editing, undo & save (DECISIONS 035) |
 | **Last updated** | 2026-12-09 |
 | **Latest version** | v1.1.1 (2026-12-07) · https://github.com/MartinHar/rowray/releases/tag/v1.1.1 |
 | **CI on `main`** | ✅ green 2026-12-03 (run 47149808346); manual-only from now on (DECISIONS 005) |
@@ -30,37 +30,7 @@
 results. When Martin reports, record the result in the step section and the session log,
 then move the test out of this list. -->
 
-### Bug pass 2026-12-07 (commits `46d09dc`…)
-1. **Compare setup, long name:** Compare → choose a file with a long name as File A. The name ends in "…" before "size · rows" and Choose…; hover shows the full path. Make the window narrower: still no overlap.
-2. **Home, saved comparison with a long name:** save a profile with a long name (or rename one). On Home the name and key summary are cut with "…" before Run on new files… / Rename / Delete.
-3. **Columns list, long column name:** open a file with a long column name, in both layouts. The name ends in "…" before its type tag (123 / Aa / 1.0).
-4. **Native Calm sidebar:** Calm layout, open a file, open Columns. No scroll bar at the right edge; Find column's right border shows; the hint "Drag to reorder. Right-click to pin." is whole; the section shows "3 of 3" (no second "Columns").
-5. **I-003, compare column widths:** compare `a.csv` / `b.csv` (gen-fixtures pair), One table. A changed date shows the struck old value and the new one in full (e.g. "2021-02-25 2019-12-31"). Hover a header's right edge: the cursor becomes ↔; drag it wider and narrower. Double-click the edge: the column fits its values again. Switch to Side by side: the widths carry over, nothing cut.
-
-### Padding pass 2026-12-09
-6. **Filter value field:** open a file, Filter → + Add condition. The caret and the "text" hint start about as far from the divider as "contains" does from its own divider, not against it. Type a value: same inset.
-7. **Small buttons:** Compare two files → the setup page. "Choose…" in both file boxes has room on both sides of its text. Run the compare: "Show them" / "Hide them" next to the warnings has the same padding. Desk layout, Columns panel with a hidden column: "Show all" the same. Select a numeric column so totals run: "Stop adding up" / "Add up again" at the bottom the same.
-8. **Compare setup, Columns table:** the column names in A (and "—" for columns only in B) start a little in from the grey stripe's left edge; the stripe ends a little after the "key" tag and the check boxes.
-9. **Close buttons:** Go to row… (desk toolbar) and the search results list (Search → ≡) close with an × icon button that has a hover fill and matches the dialogs' close button.
-
-### Layout pass 2026-12-09 (nothing overlaps in a narrow window)
-Make the window about 820 pt wide (and try about 1000) for each test, in both layouts where it applies.
-10. **Go to row (Split Desk):** open a file, select a column so Cell details is open, press ⌘G. The field appears in the toolbar and nothing is drawn over Filter, Sort or the search box: the right side moves to a second line if needed. Type `99999999` + Enter: the red "Rows go from 1 to …" message also fits without overlap.
-11. **Filter (Split Desk):** Filter → + Add condition twice. Each condition chip stays whole; one that doesn't fit starts a new line. "+ Add condition", "rows pass all", Aa and Apply filter wrap to the next line rather than run off the right edge; "rows pass" stays on one line.
-12. **Compare results (both layouts):** compare `a.csv` / `b.csv`. Split Desk: "N differences · in … rows · key id" is never covered by Side by side / Change setup / Report (they move under it); the pills wrap and "N rows shown ⌃ Next difference" never covers "Changed in". Native Calm: the pills and the warnings line wrap; Change setup / Save as profile / Report… go on their own line when needed.
-13. **Compare setup (both layouts):** in a narrow window the Columns table and Options are one below the other (Compare never runs into "Before you start"); each file box shows the file name in full with "size · rows" on a line under it.
-14. **Native Calm toolbar:** the search box gets narrower with the window and never covers the View / Compare / Checks / Group / Rules switch.
-15. **Wide window (1280 pt and more):** everything looks as before, except Native Calm compare results, where the warnings line is now on its own line under the pills, shown in full.
-
-### Search in open files 2026-12-09 (step 15c)
-Open three files, e.g. the gen-fixtures `a.csv`, `b.csv` and one of your exports, in both layouts.
-16. **Open it:** press ⌘⇧F: the "Search in open files" window opens with the keyboard in its field. Close it; type something in a tab's search box, then open it from the menu: Split Desk ⌄ next to the search options → "Search in open files…"; Native Calm search box ⌄ → the same item first. The field holds the tab's text and options.
-17. **Search:** type a value present in two of the files, Enter. The summary says "N matching cells in 2 of 3 files"; each file has a header with its count; the third says "no matches". With the 1 GB file open, the header shows "searching… N %" and Stop stops all of them (the files say "stopped: not every row was searched").
-18. **Go to a match:** click a match of a file that isn't shown: its tab opens with the cell under the cursor, highlighted; the window stays open. In that tab the search bar shows the same search with "k of N"; F3 goes to the next one.
-19. **Fold:** click a file's header: its matches fold (▸); click again: they come back.
-20. **Named, not skipped:** open a missing or broken file and a comparison: the window lists the file as "couldn't be opened: not searched" and says "Comparison tabs aren't searched." Filter one tab, search again: its header says "rows the filter shows only". Open a file after searching: it says "not searched…" until you press Enter again.
-21. **Bad regex:** turn on .* and type `(abc`: a red message says it isn't valid; nothing runs.
-22. **Native Calm search box:** the button at the right of ^ ⌄ shows two sliders (not a second ⌄) and opens the search options.
+_Earlier:_ (The 2026-12-09 list — Bug pass 2026-12-07, Padding pass, Layout pass and Search in open files (tests 1–22) — passed: Martin "all is good", 2026-12-09. Steps are in git history, commit `f0d12a6`.)
 
 _Earlier:_ (The 2026-12-06 list — UX fixes after 1.0.0, 15b Native Calm, Settings and accent, dialogs spacing, one-line toolbar, hover fade and comma grouping — passed: Martin "all is good", 2026-12-06. Steps are in git history, commit `c06bf7f`.)
 
@@ -84,7 +54,7 @@ _Earlier:_ (The 2026-12-06 list — UX fixes after 1.0.0, 15b Native Calm, Setti
 | 14 | QA checks & column profile | V1 | ✅ | 2026-12-05 | 2026-12-05 | `f576a4f` / Martin ✓ 2026-12-05 |
 | 15 | Hardening & release v1.0.0 | V1 | ✅ | 2026-12-05 | 2026-12-06 | `9b7e97f` / Martin ✓ 2026-12-06 |
 | 15b | Native Calm layout (DECISIONS 025) | V1+ | ✅ | 2026-12-06 | 2026-12-06 | v1.1.0 / Martin ✓ 2026-12-06 |
-| 15c | Search in all open files (DECISIONS 036) | V1+ | 🧪 | 2026-12-09 | | |
+| 15c | Search in all open files (DECISIONS 036) | V1+ | ✅ | 2026-12-09 | 2026-12-09 | v1.2.0 / Martin ✓ 2026-12-09 |
 | 20 | Cell editing, undo & save | Edit | ⬜ | | | |
 | 21 | Rows, paste & find and replace | Edit | ⬜ | | | |
 | 22 | Columns, review changes & crash recovery | Edit | ⬜ | | | |

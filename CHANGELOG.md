@@ -4,6 +4,9 @@ All notable changes to Rowray. Versions follow [Semantic Versioning](https://sem
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-09
+Search every open file at once, and no more overlapping controls in narrow windows.
+
 ### Added
 - Search in all open files (Cmd/Ctrl+Shift+F, or "Search in open files…" in the search
   menu): one search runs in every open file tab, and the matches are listed by file.
