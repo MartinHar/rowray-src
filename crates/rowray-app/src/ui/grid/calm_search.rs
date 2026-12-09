@@ -292,7 +292,7 @@ fn options(
     search_now: &mut bool,
 ) {
     let on = s.match_case || s.whole_word || s.mode == SearchMode::Regex || s.column.is_some();
-    let b = kit::icon_toggle(ui, kit::Icon::ChevronDown, on, SEARCH_OPTIONS, true)
+    let b = kit::icon_toggle(ui, kit::Icon::Sliders, on, SEARCH_OPTIONS, true)
         .on_hover_text("Match case, whole word, regex, one column, results list, recent searches");
     egui::Popup::menu(&b)
         .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)

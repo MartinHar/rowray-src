@@ -11,6 +11,8 @@ All notable changes to Rowray. Versions follow [Semantic Versioning](https://sem
   next / previous).
 
 ### Fixed
+- Native Calm search box: the options button shows a sliders icon instead of a second
+  ⌄, so it no longer looks like "Next match".
 - Filter: the value field's text and caret no longer start right against its left edge.
 - Small buttons (Choose…, Show them, Show all, Stop adding up, Add up again) have room
   around their text; the close buttons of Go to row and the search results list match the

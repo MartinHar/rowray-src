@@ -39,6 +39,8 @@ pub enum Icon {
     Gear,
     /// A five-pointed star (saved comparisons).
     Star,
+    /// Two sliders (options menus; not a chevron, so it never looks like Next).
+    Sliders,
 }
 
 /// Paints `icon` centred in `rect`.
@@ -92,6 +94,12 @@ pub fn paint_icon(painter: &egui::Painter, icon: Icon, rect: Rect, color: Color3
             painter.line_segment([p(0.5, -0.5), p(-0.5, 0.5)], s);
         }
         Icon::ChevronDown => chevron(painter, p(-0.5, -0.2), p(0.0, 0.3), p(0.5, -0.2), s),
+        Icon::Sliders => {
+            for (y, knob) in [(-0.38, 0.3), (0.38, -0.3)] {
+                painter.line_segment([p(-0.8, y), p(0.8, y)], s);
+                painter.circle_filled(p(knob, y), r * 0.24, color);
+            }
+        }
         Icon::Up => chevron(painter, p(-0.55, 0.25), p(0.0, -0.3), p(0.55, 0.25), s),
         Icon::Down => chevron(painter, p(-0.55, -0.25), p(0.0, 0.3), p(0.55, -0.25), s),
         Icon::List => {

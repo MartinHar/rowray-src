@@ -60,6 +60,7 @@ Open three files, e.g. the gen-fixtures `a.csv`, `b.csv` and one of your exports
 19. **Fold:** click a file's header: its matches fold (▸); click again: they come back.
 20. **Named, not skipped:** open a missing or broken file and a comparison: the window lists the file as "couldn't be opened: not searched" and says "Comparison tabs aren't searched." Filter one tab, search again: its header says "rows the filter shows only". Open a file after searching: it says "not searched…" until you press Enter again.
 21. **Bad regex:** turn on .* and type `(abc`: a red message says it isn't valid; nothing runs.
+22. **Native Calm search box:** the button at the right of ^ ⌄ shows two sliders (not a second ⌄) and opens the search options.
 
 _Earlier:_ (The 2026-12-06 list — UX fixes after 1.0.0, 15b Native Calm, Settings and accent, dialogs spacing, one-line toolbar, hover fade and comma grouping — passed: Martin "all is good", 2026-12-06. Steps are in git history, commit `c06bf7f`.)
 
@@ -514,6 +515,7 @@ Martin (2026-12-06): "can we please have the 1st Native Calm option as well?" �
 - Found while testing: the built-in fonts have no ▾ ▸ (egui panicked) → the arrow is drawn; tabs never shown listed "Column 2" → their column names are read when they have results; result lines were centred → left-aligned (the tab's Results list too).
 - Gates pass: 326 tests (7 new in `tests/search_all.rs`), clippy, fmt, deny. Screens `target/ui-audit/search-all-{desk,calm}-{light,dark}.png` checked.
 - Hand tests 16–21 added. Next: Martin's hand test, then step 20.
+- Martin: two identical ⌄ in the Native Calm search box (Next match and Search options). Options now use a new `Icon::Sliders`. Hand test 22.
 
 ### 2026-12-09 · Editing planned (steps 20–22)
 - Martin asked for editing. Researched how large-file editors do it (piece table / edit layer over the original; EmEditor and SmoothCSV keep edits in memory until save; Modern CSV is read-only over 100 MB).
