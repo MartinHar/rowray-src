@@ -9,9 +9,9 @@
 | Field | Value |
 |---|---|
 | **Current step** | 20 — Cell editing, undo & save |
-| **Status** | 🟦 In progress |
-| **Current sub-task** | Core edit layer, `Rows` view and save writer |
-| **Next action** | Build `rowray-core::edit` and `save`, then move readers onto `Rows` |
+| **Status** | 🧪 Waiting for Martin's test |
+| **Current sub-task** | Built; hand tests 1–7 in "Manual tests for Martin" |
+| **Next action** | Martin runs hand tests 1–7; then step 20 done, step 21 next |
 | **Last updated** | 2026-12-09 |
 | **Latest version** | v1.2.0 (2026-12-09) · https://github.com/MartinHar/rowray/releases/tag/v1.2.0 |
 | **CI on `main`** | ✅ green 2026-12-03 (run 47149808346); manual-only from now on (DECISIONS 005) |
@@ -29,6 +29,18 @@
 <!-- Claude keeps this list: every hand test still waiting, with exact steps and expected
 results. When Martin reports, record the result in the step section and the session log,
 then move the test out of this list. -->
+
+**Step 20 — Cell editing, undo & save** (build: `cargo run --release -p rowray-app`; test files are in `fixtures-data/`, generated. Use copies, since saving changes them: e.g. `cp fixtures-data/transactions_10k.csv ~/Desktop/t.csv`)
+
+1. **Edit, undo, save over.** Open a copy of one of your own sample exports (or `t.csv`). Click **Edit** in the toolbar (or ⌘E). Double-click a cell, type `Doe, J`, press Enter; select another cell, type `say "hi"`, Enter; in a third cell type `line one`, press Alt+Enter, `line two`, Enter.
+   *Expected:* edited cells get a tint and a corner mark, the row number a dot, the tab name starts with `•`, the window title with `●`, the status bar says "3 cells changed". ⌘Z three times removes all three (the dot and `•` go); ⌘⇧Z three times brings them back.
+2. Press ⌘S. *Expected:* "Save changes — Save over t.csv? The original is kept as t.csv.bak." Click **Save**: a progress window, then "Saved: 3 cells changed. The previous version is t.csv.bak."; marks and `•` gone, the scroll position, cursor and column widths unchanged. In a terminal: `diff t.csv.bak t.csv` shows only those 3 lines (the comma and quote cells quoted, `"say ""hi"""`; the multi-line cell in quotes over two lines); open `t.csv` in Excel: the three values as typed, other values (IDs with leading zeros, dates) as before.
+3. **Encodings.** Copy `fixtures-data/variants/windows1252.csv` and `utf16le.csv`. In each: Edit, change one cell to `é ü ok`, ⌘S, Save. *Expected:* saves; reopened (or in a text editor with that encoding) the é/ü are right, the rest of the file byte for byte as before (`cmp` against the `.bak` differs only on that line). Then in the Windows-1252 copy type a 😀 (or `Ω`) in a cell and ⌘S. *Expected:* "Can't save in this encoding — 1 cell has characters Windows-1252 can't store. Change them, or Save As UTF-8." with **Go to first**, **Save As UTF-8…** and Cancel; Save As UTF-8 writes a new UTF-8 file that opens with the character.
+4. **1 GB.** Copy `fixtures-data/transactions_1g.csv`, open it, wait until the rows are counted, Edit, change one cell, ⌘S, Save, and click **Stop** while the progress shows. *Expected:* "Save stopped. The file is unchanged."; the file and its date unchanged, no hidden `.t.csv.rowray-….part` file left in the folder (`ls -la`), the edit still there. Save again and let it finish: a few seconds (about 1 s on the M3 here), then the grid stays where it was.
+5. **Changed on disk.** Open a copy, Edit, change a cell. In a text editor change and save that file. Back in Rowray ⌘S → Save. *Expected:* "File changed on disk — … Saving over it replaces what the other program wrote. Save As keeps both." with **Save As…**, **Overwrite**, Cancel; each does what it says.
+6. **Windows only:** open a copy in Excel and in Rowray, edit in Rowray, Save. *Expected:* a clear message to close it in Excel or use Save As; the file unchanged; Save As to a new name works.
+7. **Unsaved prompt.** With unsaved edits: (a) close the tab, (b) click Edit to turn editing off, (c) quit Rowray (⌘Q / window close). *Expected each time:* "Unsaved changes — Save the N changed cells in t.csv …?" with **Save**, **Don't save**, **Cancel**. Cancel keeps everything; Don't save closes / turns off / quits without writing; Save saves and then closes / turns off / quits. With two edited files, quitting asks for each.
+   *Also check:* Reload or changing file options with unsaved edits is refused with "Save your changes first, or turn Edit off and choose Don't save."; after an edit, an existing search, sort/filter or Health result says "Out of date after your edits" with **Run again**. A comparison tab compares the saved files, not unsaved edits (save, then run the comparison again).
 
 _Earlier:_ (The 2026-12-09 list — Bug pass 2026-12-07, Padding pass, Layout pass and Search in open files (tests 1–22) — passed: Martin "all is good", 2026-12-09. Steps are in git history, commit `f0d12a6`.)
 
@@ -55,7 +67,7 @@ _Earlier:_ (The 2026-12-06 list — UX fixes after 1.0.0, 15b Native Calm, Setti
 | 15 | Hardening & release v1.0.0 | V1 | ✅ | 2026-12-05 | 2026-12-06 | `9b7e97f` / Martin ✓ 2026-12-06 |
 | 15b | Native Calm layout (DECISIONS 025) | V1+ | ✅ | 2026-12-06 | 2026-12-06 | v1.1.0 / Martin ✓ 2026-12-06 |
 | 15c | Search in all open files (DECISIONS 036) | V1+ | ✅ | 2026-12-09 | 2026-12-09 | v1.2.0 / Martin ✓ 2026-12-09 |
-| 20 | Cell editing, undo & save | Edit | 🟦 | 2026-12-09 | | |
+| 20 | Cell editing, undo & save (DECISIONS 037) | Edit | 🧪 | 2026-12-09 | | `40aa3f3` |
 | 21 | Rows, paste & find and replace | Edit | ⬜ | | | |
 | 22 | Columns, review changes & crash recovery | Edit | ⬜ | | | |
 | 16 | Validation rules | V2 | ⬜ | | | |
@@ -478,25 +490,26 @@ Martin (2026-12-06): "can we please have the 1st Native Calm option as well?" �
 **Known limitations:** no saved compare profiles and no report export yet (step 13). The key check and results read cell text from the files only for visible rows and the warning examples.
 
 ### Step 20 — Cell editing, undo & save
-**Status:** 🟦 · **Started:** 2026-12-09
+**Status:** 🧪 · **Started:** 2026-12-09
 **Plan**
-- [ ] Core `edit`: `Edits` (per data row a `RowPatch`: changed columns → bytes as typed, plus the row re-encoded as one CSV line with the least quoting), `History` (set-cells operations with their inverse, groups, 64 MB cap with a dropped-steps count). An empty layer = `Edits::is_empty()` and nothing else.
-- [ ] Core `Rows` view (source + index + edits): `raw(row)` gives the mapped record, or the re-encoded line of an edited row, so every reader that parses raw records (FieldParser, FieldStream, search prefilter) works unchanged.
-- [ ] Core `save`: writer (UTF-8 as is, BOM kept; Windows-1252 via `encoding_rs` without replacement; UTF-16 LE/BE by hand), bytes between edited records copied as is, edited records keep their own line end; unencodable characters counted (first cell named); files read with `�` replacements can't be saved over (Save As UTF-8). `TempSave` = hidden temp file next to the target (`create_new`), synced, permissions copied, `.bak` copy; `commit` = rename over the target; drop = temp removed.
-- [ ] Move cell readers onto `Rows`: search, stats/totals, view sort/filter, columns kinds, checks/profile, compare (+ key check), copy, export, app grid, results lists, search in all files, compare setup.
-- [ ] App: Edit switch per tab (toolbar both layouts, Cmd/Ctrl+E, only after the full index), cell editor (double-click, Enter, F2, typing; Enter/Tab/Shift/Esc, Alt+Enter line break), Delete clears a selection, undo/redo keys, marks (tint + corner, row dot, ● in tab and window title, "N cells changed"), derived results "out of date · Run again".
-- [ ] App: Save / Save As (dialog, worker with progress and Stop, reopen keeping scroll/cursor/layout/sort/filter), changed-on-disk warning, locked-file message, unencodable block with Save As UTF-8, close tab / quit prompt.
-- [ ] Tests: unit, property (no-edit round trip byte-identical for every variant fixture; random edits vs model read back with `csv`; undo/redo sequences), fuzz `fuzz_edit_save`, UI (`egui_kittest`), benches `edit/read_through_empty`, `edit/save_1gb_one_edit`; PERF.md.
+- [x] Core `edit`: `Edits` (per data row a `RowPatch`: changed columns → bytes as typed, plus the row re-encoded as one CSV line with the least quoting), `History` (set-cells operations with their inverse, groups, 64 MB cap with a dropped-steps count). An empty layer = `Edits::is_empty()` and nothing else.
+- [x] Core `Rows` view (source + index + edits): `raw(row)` gives the mapped record, or the re-encoded line of an edited row, so every reader that parses raw records (FieldParser, FieldStream, search prefilter) works unchanged.
+- [x] Core `save`: writer (UTF-8 as is, BOM kept; Windows-1252 via `encoding_rs` without replacement; UTF-16 LE/BE by hand), bytes between edited records copied as is, edited records keep their own line end; unencodable characters counted (first cell named); files read with `�` replacements can't be saved over (Save As UTF-8). `TempSave` = hidden temp file next to the target (`create_new`), synced, permissions copied, `.bak` copy; `commit` = rename over the target; drop = temp removed.
+- [x] Move cell readers onto `Rows`: search, stats/totals, view sort/filter, columns kinds, checks/profile, compare (+ key check), copy, export, app grid, results lists, search in all files, compare setup.
+- [x] App: Edit switch per tab (toolbar both layouts, Cmd/Ctrl+E, only after the full index), cell editor (double-click, Enter, F2, typing; Enter/Tab/Shift/Esc, Alt+Enter line break), Delete clears a selection, undo/redo keys, marks (tint + corner, row dot, ● in tab and window title, "N cells changed"), derived results "out of date · Run again".
+- [x] App: Save / Save As (dialog, worker with progress and Stop, reopen keeping scroll/cursor/layout/sort/filter), changed-on-disk warning, locked-file message, unencodable block with Save As UTF-8, close tab / quit prompt.
+- [x] Tests: unit, property (no-edit round trip byte-identical for every variant fixture; random edits vs model read back with `csv`; undo/redo sequences), fuzz `fuzz_edit_save`, UI (`egui_kittest`), benches `edit/read_through_empty`, `edit/save_1gb_one_edit`; PERF.md.
 **Acceptance criteria** (copied from the step file)
-- [ ] Saving with no edits produces a byte-identical file for every fixture (UTF-8 with and without BOM, UTF-16 LE/BE, Windows-1252; `\n`, `\r\n`, `\r`; quoted fields; broken rows; no final line end).
-- [ ] After edits, the saved file read with the `csv` crate equals the model (property test over random edits), and every unedited line is byte-identical to the original.
-- [ ] A random sequence of edits, undos and redos ends equal to the model; undo of all returns the original.
-- [ ] Search, sort, filter, totals, checks, copy, export and compare see edited values.
-- [ ] A save stopped part-way or failing (disk full simulated) leaves the original and no temp file; `.bak` equals the pre-save file.
-- [ ] A character the encoding can't hold blocks the save with a count; Save As UTF-8 works.
-- [ ] With an empty edit layer, search and sort benchmarks within 3 % of `docs/PERF.md`.
-- [ ] Save of the 1 GB fixture with one edit: under 10 s (target, measured in `PERF.md`).
-- [ ] Quality gates pass; files under ~500 lines; no new `unsafe`.
+- [x] Saving with no edits produces a byte-identical file for every fixture (UTF-8 with and without BOM, UTF-16 LE/BE, Windows-1252; `\n`, `\r\n`, `\r`; quoted fields; broken rows; no final line end).
+- [x] After edits, the saved file read with the `csv` crate equals the model (property test over random edits), and every unedited line is byte-identical to the original.
+- [x] A random sequence of edits, undos and redos ends equal to the model; undo of all returns the original.
+- [x] Search, sort, filter, totals, checks, copy, export and compare see edited values.
+- [x] A save stopped part-way or failing (disk full simulated) leaves the original and no temp file; `.bak` equals the pre-save file.
+- [x] A character the encoding can't hold blocks the save with a count; Save As UTF-8 works.
+- [x] With an empty edit layer, search and sort benchmarks within 3 % of `docs/PERF.md`. (A/B against the code before step 20 under load 7–11: −18 % to +5 %, each inside the same code's run-to-run spread; `edit/read_through_empty` equals a direct read. PERF.md 2026-12-09.)
+- [x] Save of the 1 GB fixture with one edit: under 10 s (target, measured in `PERF.md`). (0.91 s for 1 GiB.)
+- [x] Quality gates pass; files under ~500 lines; no new `unsafe`. (`app.rs` 522, `grid/mod.rs` 539 and `ui/kit.rs` 522 lines: each was over 500 before this step and grew by 13–21 lines; new files are 94–429 lines.)
+**Results:** core `edit` (Edits, RowPatch, History, Rows), `save` (writer, checks, TempSave), every reader on `Rows`; app editor, marks, Edit/Save buttons, `save_flow.rs`, `app_edit.rs`, `ui/save_prompt.rs`, out-of-date lines. Tests: core unit + proptest (model, undo/redo), `tests/save.rs` (every variant byte-identical, `csv` read-back), `tests/edits_read.rs` (search, sort, filter, totals, check, profile, copy, export, compare see edits), app `tests/edit.rs` (4 UI tests); fuzz `fuzz_edit_save` 745 838 runs clean; benches `edit/*`. 350 tests pass. DECISIONS 037.
 **Martin tests by hand** (exact steps in "Manual tests for Martin" once built)
 - [ ] Sample export: edit cells (comma, quote, multi-line), undo/redo, save; only those lines differ; `.bak` is the old file.
 - [ ] Windows-1252 (é/ü) and UTF-16 files; 😀 blocks the save, Save As UTF-8 offered.
@@ -506,6 +519,14 @@ Martin (2026-12-06): "can we please have the 1st Native Calm option as well?" �
 - [ ] Close tab / quit with unsaved changes: prompt, each choice works.
 
 ## Session log
+
+### 2026-12-09 · Step 20 Cell editing, undo & save (built)
+- Core: `edit` (Edits with re-encoded row lines, History 64 MB cap, `Rows` view), `save` (byte-for-byte writer for UTF-8/UTF-16/Windows-1252, encodability and lossy-open checks, TempSave with `.bak` and rename), every cell reader moved onto `Rows` (`ae9f0e5`, `7decc02`). Security review on the way: temp file permissions now set at creation; the copy step's char-boundary backoff could loop on invalid UTF-8 (capped, tested).
+- App: Edit switch, cell editor, Delete, undo/redo, marks, Save / Save As on a worker with Stop, changed-on-disk / unencodable / locked prompts, unsaved prompt on close, Edit off and quit, out-of-date lines (`420ffd8`). The test harness has no glyph for ●, so tabs use `•` (the OS window title keeps `●`).
+- Fuzz `fuzz_edit_save` (745 838 runs, clean), benches `edit/*` and an A/B of search/sort against the pre-step code (`40aa3f3`, PERF.md). Inlining `Rows::read` removed a 7 % gap in the read bench.
+- Gates: fmt, clippy, 350 tests (44 ignored), deny ✓. One run had a failure in `tests/search.rs` while the machine was loaded (load ≈ 10); 20 reruns clean, not reproduced: watch for it.
+- DECISIONS 037. Fixtures regenerated in `fixtures-data/` (variants, 10k, 1 GB) for the hand tests.
+- Next: Martin's hand tests 1–7, then step 21.
 
 ### 2026-12-09 · Release v1.2.0
 - Martin: hand tests 1–22 "all is good"; release it (version 1.2.0 chosen over 1.2.1: new feature, nothing skipped). Version bumped, CHANGELOG `[1.2.0]`, bug report placeholder 1.2.0; gates pass (326 tests).

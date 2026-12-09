@@ -286,3 +286,17 @@ Rust + egui; no index cache (re-indexing 1 GB should be fast enough); number rul
 - **Named, never skipped silently:** files that couldn't be opened, files opened after the search or whose tab now searches for something else, comparison tabs ("Comparison tabs aren't searched."), stopped searches and lists capped at 1 000 000 matches.
 - **Entry points:** Cmd/Ctrl+Shift+F (consumed before the grid's Cmd/Ctrl+F), "Search in open files…" first in Split Desk's search menu (⌄, now always enabled; recent searches below it) and in Native Calm's search options. Opening it takes the shown tab's search text and options.
 - The fold arrow is drawn (the built-in fonts have no ▾ ▸). Result lines (window and a tab's Results list) are left-aligned with a growing right part.
+
+## 037 · 2026-12-09 · Step 20 · Cell editing, undo and save
+**Request (Martin):** step 20 as planned in 035.
+**Decision (Claude, technical and details; Martin can change):**
+- **An edited row keeps its whole record re-encoded** (`RowPatch::line`, least quoting, no line end) next to its changed cells. Every reader parses that line as it would the mapped record, so the parser, search prefilter and streaming reader are unchanged; with no edits the only cost is one `is_empty` check per row (benchmarks in `PERF.md`: within noise).
+- **Typing the file's own value back removes the change** (also an empty value in a field the row doesn't have), so undoing everything leaves nothing to save and the tab loses its dot.
+- **History:** one step per commit (one cell, or one Delete of a selection), capped at 64 MB of values; the oldest steps go first and the count dropped is kept. Saving keeps the history (undo after a save makes the file unsaved again).
+- **Saved bytes:** unchanged text is copied as it is (encoded back for a converted file); an edited row is its line plus the original row's line ends. A file opened with invalid bytes replaced (converted encodings) can only be saved as UTF-8, since its own encoding can't give those bytes back: the save is blocked with Save As UTF-8 offered.
+- **The temporary file** is hidden, created next to the target with `create_new`, given the target's permissions as soon as it exists, synced, and removed if the save stops or fails. On Windows the app stops the tab's jobs and waits up to 5 s for their copies of the mapping to go before renaming; a file locked by another program (Excel) gives "close it there, or Save As".
+- **Limits in the editor:** a cell over 64 KB, a row cut for being too long, and a cell with bytes that aren't valid text can't be edited (each says why), since editing them would change bytes the user didn't touch. Delete clears at most 100 000 cells in one step.
+- **Open again / change file options are refused while there are unsaved edits** (the note says to save, or turn Edit off and choose Don't save), so edits never apply to a different reading of the file.
+- **Comparison tabs compare the saved files**, not unsaved edits in a file tab: they open their own copies of the files. Saving and running the comparison again shows the edits.
+- **Unsaved mark:** "•" before a tab's name, "●" in the window title (the bundled fonts have no ●; the OS draws the title).
+- **Out of date, not re-run:** search results, the sort/filter view and the file check show "Out of date after your edits" with Run again; totals recompute.

@@ -202,7 +202,7 @@ impl RowrayApp {
         let dirty = f.grid.edit.is_dirty();
         if dirty {
             f.grid.edit.note =
-                Some("Save or discard your changes before opening the file again.".into());
+                Some("Save your changes first, or turn Edit off and choose Don't save.".into());
         }
         dirty
     }

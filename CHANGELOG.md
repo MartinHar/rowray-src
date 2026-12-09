@@ -4,6 +4,23 @@ All notable changes to Rowray. Versions follow [Semantic Versioning](https://sem
 
 ## [Unreleased]
 
+### Added
+- Editing (files still open read-only): turn on **Edit** for a tab (Cmd/Ctrl+E), then
+  double-click a cell, press Enter or F2, or start typing. Enter, Tab and Shift+Tab move
+  on; Esc cancels; Alt+Enter adds a line break. Delete clears the selected cells.
+  Cmd/Ctrl+Z undoes, Cmd/Ctrl+Shift+Z (or Ctrl+Y) redoes.
+- Edited cells are tinted and marked; the tab name shows • and the window title ● while
+  there are unsaved changes; the status bar counts the changed cells.
+- Save (Cmd/Ctrl+S) replaces the file after a warning and keeps the old one as
+  `name.bak`; Save As (Cmd/Ctrl+Shift+S) writes a new file. Unchanged rows are saved
+  byte for byte, in the file's own encoding (UTF-8, UTF-16, Windows-1252). Saving shows
+  progress and can be stopped; a stopped or failed save leaves the file as it was.
+- Saving warns when the file changed on disk since it was opened, and refuses values the
+  file's encoding can't store (with Save As UTF-8 offered). Closing a tab, turning Edit off
+  or quitting with unsaved changes asks to save.
+- After an edit, search results, the sort/filter view and the file check say they are out
+  of date, with Run again; selection totals update at once.
+
 ## [1.2.0] - 2026-12-09
 Search every open file at once, and no more overlapping controls in narrow windows.
 
