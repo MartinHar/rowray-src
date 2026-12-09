@@ -6,6 +6,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::time::Duration;
 
+use crate::grid::edit::EditSnap;
 use eframe::egui;
 use rowray_core::search::{Haystack, MAX_KEPT, SearchBatch, SearchSummary, search};
 use rowray_core::stats::CellRef;
@@ -62,6 +63,8 @@ pub struct Results {
     pub current: Option<usize>,
     /// Running, done or stopped.
     pub phase: Phase,
+    /// The edit version searched (older than the current one: out of date).
+    pub version: u64,
 }
 
 impl Results {
@@ -125,6 +128,8 @@ pub struct SearchState {
     auto_jump: bool,
     /// Worker jobs started (tests).
     pub jobs_started: u64,
+    /// The edits searches read (kept current by the grid).
+    pub edits: EditSnap,
 }
 
 impl std::fmt::Debug for SearchState {
@@ -208,6 +213,13 @@ impl SearchState {
         self.pending = false;
     }
 
+    /// The results were found before the last edit.
+    pub fn out_of_date(&self) -> bool {
+        self.results
+            .as_ref()
+            .is_some_and(|r| r.version != self.edits.version)
+    }
+
     /// Forgets the results (no highlights).
     pub fn clear(&mut self) {
         self.stop();
@@ -238,18 +250,21 @@ impl SearchState {
             count: 0,
             current: None,
             phase: Phase::Running(0.0),
+            version: self.edits.version,
         });
         let cancel = CancelToken::new();
         let progress = Arc::new(Progress::default());
         let (tx, rx) = mpsc::channel();
         let (source, index) = (Arc::clone(source), Arc::clone(index));
+        let edits = Arc::clone(&self.edits.edits);
         let rows = self.rows.clone();
         let (c, p, ctx2) = (cancel.clone(), Arc::clone(&progress), ctx.clone());
         let spawned = std::thread::Builder::new()
             .name("rowray-search".into())
             .spawn(move || {
-                let hay =
-                    Haystack::of(&source, &index).with_rows(rows.as_deref().map(RowView::rows));
+                let hay = Haystack::of(&source, &index)
+                    .with_rows(rows.as_deref().map(RowView::rows))
+                    .with_edits(&edits);
                 let r = search(&hay, &matcher, MAX_KEPT, &c, &p, |b| {
                     // The receiver may be gone (a newer search); nothing to do then.
                     let _ = tx.send(Msg::Batch(b));
@@ -427,6 +442,7 @@ mod tests {
                 count: hits.len() as u64,
                 current: None,
                 phase: Phase::Done,
+                version: 0,
             }),
             ..SearchState::default()
         }

@@ -171,9 +171,15 @@ impl<W: Write> Sink<'_, W> {
     ) -> Result<(), Error> {
         while !run.is_empty() {
             cancel.check()?;
-            let mut end = run.len().min(COPY_STEP);
-            while end < run.len() && run[end] & 0xC0 == 0x80 {
-                end -= 1; // Never split a character.
+            let step = run.len().min(COPY_STEP);
+            let mut end = step;
+            // Never split a character: step back at most 3 bytes (a UTF-8 character has at
+            // most 3 continuation bytes). Invalid text with no boundary is cut where it is.
+            while end < run.len() && run[end] & 0xC0 == 0x80 && step - end < 3 {
+                end -= 1;
+            }
+            if end < run.len() && run[end] & 0xC0 == 0x80 {
+                end = step;
             }
             self.text(&run[..end])?;
             progress.add(end as u64);

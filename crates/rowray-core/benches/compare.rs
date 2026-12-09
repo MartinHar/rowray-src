@@ -59,16 +59,7 @@ fn bench(c: &mut Criterion) {
         ..exact.clone()
     };
     let by_row = CompareOptions::new(plan, CompareKey::RowNumber);
-    let (a, b) = (
-        Side {
-            source: &sa,
-            index: &ia,
-        },
-        Side {
-            source: &sb,
-            index: &ib,
-        },
-    );
+    let (a, b) = (Side::new(&sa, &ia), Side::new(&sb, &ib));
 
     let mut g = c.benchmark_group("compare");
     g.throughput(Throughput::Bytes(

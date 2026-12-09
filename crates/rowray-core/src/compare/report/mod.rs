@@ -94,13 +94,8 @@ impl<'a> Rows<'a> {
 
     /// Data row `row` (0-based); an empty record if it isn't there.
     fn read(&mut self, row: u64) -> &Record {
-        let raw = self
-            .side
-            .index
-            .row_range(row)
-            .and_then(|r| self.side.source.bytes().get(r))
-            .unwrap_or(&[]);
-        self.parser.parse(raw, &mut self.record);
+        self.parser
+            .parse(self.side.rows().raw(row), &mut self.record);
         &self.record
     }
 }

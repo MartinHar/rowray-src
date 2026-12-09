@@ -25,6 +25,7 @@ fuzz_target!(|data: &[u8]| {
         delimiter,
         index: &index,
         rows: None,
+        edits: &rowray_core::edit::NO_EDITS,
     };
     let check = check_file(
         &hay,

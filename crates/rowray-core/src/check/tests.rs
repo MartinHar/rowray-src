@@ -9,6 +9,7 @@ fn run(text: &[u8], converted: bool) -> FileCheck {
         delimiter: dialect.delimiter,
         index: &index,
         rows: None,
+        edits: &crate::edit::NO_EDITS,
     };
     check_file(
         &hay,
@@ -171,6 +172,7 @@ fn cancel_stops_the_check() {
         delimiter: dialect.delimiter,
         index: &index,
         rows: None,
+        edits: &crate::edit::NO_EDITS,
     };
     let cancel = CancelToken::new();
     cancel.cancel();

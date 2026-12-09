@@ -43,6 +43,7 @@ pub(super) fn totals(ctx: &egui::Context, grid: &mut GridState, view: &View<'_>)
         ctx,
         source,
         index,
+        (grid.edit.edits(), grid.edit.version()),
         blocks,
         &grid.formats,
         rows.as_ref(),

@@ -64,8 +64,7 @@ fn bench(c: &mut Criterion) {
         g.bench_function(name, |b| {
             b.iter(|| {
                 compute_totals(
-                    &source,
-                    &index,
+                    rowray_core::Rows::of(&source, &index),
                     black_box(&blocks),
                     &[],
                     None,

@@ -63,8 +63,7 @@ fn bench(c: &mut Criterion) {
             b.iter(|| {
                 let mut sink = Sink(0);
                 write_csv(
-                    &source,
-                    &index,
+                    rowray_core::Rows::of(&source, &index),
                     view,
                     opts,
                     &mut sink,
@@ -97,8 +96,7 @@ fn bench(c: &mut Criterion) {
         g.bench_function(format!("10k rows x 20 {}", format.name()), |b| {
             b.iter(|| {
                 copy_text(
-                    &source,
-                    &index,
+                    rowray_core::Rows::of(&source, &index),
                     None,
                     black_box(&blocks),
                     &opts,

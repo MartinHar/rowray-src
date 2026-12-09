@@ -5,6 +5,7 @@
 //! wins when at least 80 % of the non-empty cells have it. It is only a label; sorting,
 //! filtering and totals read every cell on its own.
 
+use crate::edit::Rows;
 use crate::number::{Reading, read_number};
 use crate::record::FieldStream;
 use crate::stats::{SAMPLE_ROWS, detect_formats};
@@ -193,15 +194,14 @@ fn is_code(s: &[u8]) -> bool {
 /// The kind of each of `fields`, from the first [`SAMPLE_ROWS`] rows. Numbers are read in
 /// each field's chosen format (`formats`, by field; `None` or missing: detected).
 pub fn column_kinds(
-    source: &CsvSource,
-    index: &RowIndex,
+    rows: Rows<'_>,
     fields: &[usize],
     formats: &[Option<NumberFormat>],
 ) -> Vec<ColumnKind> {
     let Some(&last) = fields.iter().max() else {
         return Vec::new();
     };
-    let detected = detect_formats(source, index, fields);
+    let detected = detect_formats(rows, fields);
     let mut format = vec![NumberFormat::default(); last + 1];
     let mut slot = vec![usize::MAX; last + 1];
     for (k, &f) in fields.iter().enumerate().rev() {
@@ -209,14 +209,9 @@ pub fn column_kinds(
         format[f] = formats.get(f).copied().flatten().unwrap_or(detected[k]);
     }
     let mut votes = vec![Votes::default(); fields.len()];
-    let mut stream = FieldStream::new(source.dialect().delimiter);
-    let bytes = source.bytes();
-    for row in 0..index.row_count().min(SAMPLE_ROWS) {
-        let raw = index
-            .row_range(row)
-            .and_then(|r| bytes.get(r))
-            .unwrap_or(&[]);
-        stream.for_each(raw, |i, field| {
+    let mut stream = FieldStream::new(rows.delimiter());
+    for row in 0..rows.row_count().min(SAMPLE_ROWS) {
+        stream.for_each(rows.raw(row), |i, field| {
             if let Some(&k) = slot.get(i)
                 && k != usize::MAX
             {

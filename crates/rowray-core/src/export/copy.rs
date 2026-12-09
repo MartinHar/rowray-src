@@ -8,11 +8,11 @@
 //! object, or `null` in an array). Values are written as stored; bytes that aren't UTF-8
 //! become `�` and are counted.
 
+use crate::edit::Rows;
 use crate::error::Error;
 use crate::job::{CancelToken, Progress};
 use crate::record::{FieldParser, Record};
 use crate::stats::{CellBlock, Segment, segments};
-use crate::{CsvSource, RowIndex};
 
 /// Most text a copy puts on the clipboard (50 MB); larger selections are exported to a file.
 pub const COPY_LIMIT: usize = 50 * 1024 * 1024;
@@ -104,15 +104,14 @@ enum Slot<'a> {
 /// # Errors
 /// [`Error::Cancelled`] when `cancel` is set; [`Error::CopyTooLarge`] past `opts.limit`.
 pub fn copy_text(
-    source: &CsvSource,
-    index: &RowIndex,
+    rows: Rows<'_>,
     view: Option<&[u32]>,
     blocks: &[CellBlock],
     opts: &CopyOptions<'_>,
     cancel: &CancelToken,
     progress: &Progress,
 ) -> Result<Copied, Error> {
-    let shown = view.map_or(index.row_count(), |v| v.len() as u64);
+    let shown = view.map_or(rows.row_count(), |v| v.len() as u64);
     let segs = segments(blocks, shown);
     let columns = output_columns(&segs, opts.order);
     let mut out = Copied {
@@ -132,7 +131,7 @@ pub fn copy_text(
         && !opts.headers
         && columns.len() == 1
         && segs.iter().map(|s| s.rows.end - s.rows.start).sum::<u64>() == 1;
-    let mut parser = FieldParser::new(source.dialect().delimiter);
+    let mut parser = FieldParser::new(rows.delimiter());
     let mut record = Record::default();
     let too_large = || Error::CopyTooLarge {
         limit_mb: (opts.limit / (1024 * 1024)) as u64,
@@ -154,11 +153,7 @@ pub fn copy_text(
                     .map_or(u64::MAX, |&r| u64::from(r)),
                 None => pos,
             };
-            let raw = index
-                .row_range(row)
-                .and_then(|r| source.bytes().get(r))
-                .unwrap_or(&[]);
-            parser.parse(raw, &mut record);
+            rows.read(row, &mut parser, &mut record);
             let mut slots: Vec<Slot<'_>> = Vec::with_capacity(columns.len());
             for (k, &f) in columns.iter().enumerate() {
                 slots.push(if !selected[k] {

@@ -15,6 +15,7 @@ use eframe::egui;
 use rowray_core::compare::{
     CompareOptions, Comparison, KeyCheck, Side, check_keys, column_names, compare, suggest_key,
 };
+use rowray_core::edit::Rows;
 use rowray_core::{CsvSource, OpenOptions, RowIndex};
 
 use crate::dialog::OpenDialog;
@@ -188,7 +189,7 @@ impl CompareDoc {
     pub fn ready(&self) -> Option<(Side<'_>, Side<'_>)> {
         fn side(f: Option<&OpenFile>) -> Option<Side<'_>> {
             match &f?.state {
-                FileState::Ready { source, index, .. } => Some(Side { source, index }),
+                FileState::Ready { source, index, .. } => Some(Side::new(source, index)),
                 _ => None,
             }
         }
@@ -285,7 +286,7 @@ impl CompareDoc {
         if s.keys.is_empty() {
             let plan = s.plan();
             let delimiter = a.0.dialect().delimiter;
-            s.keys = suggest_key(a.0.bytes(), &a.1, delimiter, &plan, &s.names_a)
+            s.keys = suggest_key(Rows::new(a.0.bytes(), &a.1, delimiter), &plan, &s.names_a)
                 .map(|k| vec![plan.pairs[k].a])
                 .unwrap_or_default();
         }
@@ -307,16 +308,7 @@ impl CompareDoc {
             };
             let o = sig.clone();
             let work = Work::start(&self.env.ctx, "key-check", move |cancel, progress| {
-                let (sa, sb) = (
-                    Side {
-                        source: &a.0,
-                        index: &a.1,
-                    },
-                    Side {
-                        source: &b.0,
-                        index: &b.1,
-                    },
-                );
+                let (sa, sb) = (Side::new(&a.0, &a.1), Side::new(&b.0, &b.1));
                 check_keys(sa, sb, &o, cancel, progress)
             });
             self.key = Some((sig, KeyState::Running(work)));
@@ -343,16 +335,7 @@ impl CompareDoc {
         self.error = None;
         let o = options;
         let work = Work::start(&self.env.ctx, "compare", move |cancel, progress| {
-            let (sa, sb) = (
-                Side {
-                    source: &a.0,
-                    index: &a.1,
-                },
-                Side {
-                    source: &b.0,
-                    index: &b.1,
-                },
-            );
+            let (sa, sb) = (Side::new(&a.0, &a.1), Side::new(&b.0, &b.1));
             let c = compare(sa, sb, &o, cancel, progress)?;
             // The list of differences, for the table's filters (off the UI thread).
             let diffs = view::differences(&c);

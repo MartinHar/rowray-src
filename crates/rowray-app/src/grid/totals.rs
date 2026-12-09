@@ -7,6 +7,7 @@ use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::time::Duration;
 
 use eframe::egui;
+use rowray_core::edit::{Edits, Rows};
 use rowray_core::stats::{SAMPLE_ROWS, Segment, bytes_covered, segments};
 use rowray_core::view::RowView;
 use rowray_core::{
@@ -43,6 +44,8 @@ struct Key {
     rows: u64,
     /// The sort and filter view's generation (its rows are the blocks' rows).
     view: u64,
+    /// The edit layer's version: totals follow every edit.
+    edits: u64,
 }
 
 struct Running {
@@ -127,6 +130,7 @@ impl TotalsJob {
         ctx: &egui::Context,
         source: &Arc<CsvSource>,
         index: &Arc<RowIndex>,
+        edits: (&Arc<Edits>, u64),
         blocks: Vec<CellBlock>,
         formats: &[Option<NumberFormat>],
         view: Option<&Arc<RowView>>,
@@ -137,6 +141,7 @@ impl TotalsJob {
             formats: formats.to_vec(),
             rows: view.map_or(index.row_count(), |v| v.len()),
             view: generation,
+            edits: edits.1,
         };
         if self.key.as_ref() == Some(&key) {
             self.poll(ctx);
@@ -156,8 +161,7 @@ impl TotalsJob {
         };
         if covered.saturating_add(sample) <= INLINE_BYTES {
             let t = compute_totals(
-                source,
-                index,
+                Rows::of(source, index).with_edits(edits.0),
                 &key.blocks,
                 &key.formats,
                 view.map(|v| v.rows()),
@@ -167,7 +171,7 @@ impl TotalsJob {
             self.status = t.ok().map(|t| TotalsStatus::Done(Arc::new(t)));
         } else {
             self.status = None;
-            self.start(ctx, source, index, view.cloned(), &key);
+            self.start(ctx, source, index, edits.0, view.cloned(), &key);
         }
         self.key = Some(key);
     }
@@ -177,21 +181,21 @@ impl TotalsJob {
         ctx: &egui::Context,
         source: &Arc<CsvSource>,
         index: &Arc<RowIndex>,
+        edits: &Arc<Edits>,
         view: Option<Arc<RowView>>,
         key: &Key,
     ) {
         let cancel = CancelToken::new();
         let progress = Arc::new(Progress::default());
         let (tx, rx) = mpsc::channel();
-        let (source, index) = (Arc::clone(source), Arc::clone(index));
+        let (source, index, edits) = (Arc::clone(source), Arc::clone(index), Arc::clone(edits));
         let (blocks, formats) = (key.blocks.clone(), key.formats.clone());
         let (c, p, ctx2) = (cancel.clone(), Arc::clone(&progress), ctx.clone());
         let spawned = std::thread::Builder::new()
             .name("rowray-totals".into())
             .spawn(move || {
                 let r = compute_totals(
-                    &source,
-                    &index,
+                    Rows::of(&source, &index).with_edits(&edits),
                     &blocks,
                     &formats,
                     view.as_deref().map(RowView::rows),

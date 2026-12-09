@@ -23,7 +23,12 @@ fn file(text: &str) -> File {
 
 impl File {
     fn text(&self) -> Text<'_> {
-        Text::new(&self.text, &self.index, self.delimiter).unwrap()
+        Text::new(crate::edit::Rows::new(
+            &self.text,
+            &self.index,
+            self.delimiter,
+        ))
+        .unwrap()
     }
 
     fn names(&self) -> Vec<String> {

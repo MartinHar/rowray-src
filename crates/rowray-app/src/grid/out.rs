@@ -8,6 +8,7 @@ use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::time::{Duration, Instant};
 
 use eframe::egui;
+use rowray_core::edit::{Edits, Rows};
 use rowray_core::stats::{bytes_covered, segments};
 use rowray_core::view::RowView;
 use rowray_core::{
@@ -145,6 +146,8 @@ pub struct CopySource<'a> {
     pub shared: Option<(&'a Arc<CsvSource>, &'a Arc<RowIndex>)>,
     /// The sort and filter view.
     pub view: Option<&'a Arc<RowView>>,
+    /// The edited cells.
+    pub edits: &'a Arc<Edits>,
 }
 
 impl OutState {
@@ -213,6 +216,7 @@ impl OutState {
         self.stop();
         let run = move |source: &CsvSource,
                         index: &RowIndex,
+                        edits: &Edits,
                         view: Option<&RowView>,
                         cancel: &CancelToken,
                         progress: &Progress| {
@@ -224,8 +228,7 @@ impl OutState {
                 limit: COPY_LIMIT,
             };
             copy_text(
-                source,
-                index,
+                Rows::of(source, index).with_edits(edits),
                 view.map(RowView::rows),
                 &blocks,
                 &opts,
@@ -239,6 +242,7 @@ impl OutState {
             let r = run(
                 from.source,
                 from.index,
+                from.edits,
                 view,
                 &CancelToken::new(),
                 &Progress::default(),
@@ -254,8 +258,9 @@ impl OutState {
             return;
         };
         let (source, index, view) = (Arc::clone(source), Arc::clone(index), from.view.cloned());
+        let edits = Arc::clone(from.edits);
         self.spawn(ctx, true, move |c, p| {
-            run(&source, &index, view.as_deref(), c, p)
+            run(&source, &index, &edits, view.as_deref(), c, p)
         });
     }
 
@@ -284,24 +289,26 @@ impl OutState {
         chosen
     }
 
-    /// Exports the rows shown to `target` on a worker. `open`: paths of every open file
-    /// (never written).
+    /// Exports the rows shown to `target` on a worker, with their edits (`shared`: file,
+    /// full index, edit layer). `open`: paths of every open file (never written).
     pub fn export(
         &mut self,
         ctx: &egui::Context,
         target: PathBuf,
         open: Vec<PathBuf>,
-        shared: (&Arc<CsvSource>, &Arc<RowIndex>),
+        shared: (&Arc<CsvSource>, &Arc<RowIndex>, &Arc<Edits>),
         view: Option<&Arc<RowView>>,
         opts: ExportOptions,
     ) {
         self.stop();
         let (source, index, view) = (Arc::clone(shared.0), Arc::clone(shared.1), view.cloned());
+        let edits = Arc::clone(shared.2);
         self.spawn(ctx, false, move |c, p| {
             let mut refuse: Vec<&Path> = vec![source.path()];
             refuse.extend(open.iter().map(PathBuf::as_path));
             let rows = view.as_deref().map(RowView::rows);
-            export_to_file(&target, &refuse, &source, &index, rows, &opts, c, p)
+            let data = Rows::of(&source, &index).with_edits(&edits);
+            export_to_file(&target, &refuse, data, rows, &opts, c, p)
                 .map(|s| Done::Exported(target.clone(), s))
         });
     }

@@ -71,6 +71,7 @@ impl Opened {
         Side {
             source: &self.source,
             index: &self.index,
+            edits: &rowray_core::edit::NO_EDITS,
         }
     }
 
@@ -297,7 +298,11 @@ fn equals_the_fixture_manifests() {
             (&c.empty_keys_a, &c.empty_keys_b)
         );
         let names = a.names();
-        let suggested = suggest_key(a.source.bytes(), &a.index, b',', &o.columns, &names);
+        let suggested = suggest_key(
+            rowray_core::Rows::new(a.source.bytes(), &a.index, b','),
+            &o.columns,
+            &names,
+        );
         assert_eq!(suggested, Some(0), "id is suggested");
 
         // Trim, ignore case and numbers within 0.01: only the real value changes remain.

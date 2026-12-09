@@ -4,8 +4,8 @@
 use std::collections::HashSet;
 
 use super::{ColumnPlan, CompareKey, CompareOptions, Duplicate, Side, Text, join, key_spec, keys};
+use crate::edit::Rows;
 use crate::error::Error;
-use crate::index::RowIndex;
 use crate::job::{CancelToken, Progress};
 use crate::record::{FieldParser, Record};
 
@@ -38,8 +38,8 @@ pub fn check_keys(
     cancel: &CancelToken,
     progress: &Progress,
 ) -> Result<KeyCheck, Error> {
-    let ta = Text::new(a.source.bytes(), a.index, a.source.dialect().delimiter)?;
-    let tb = Text::new(b.source.bytes(), b.index, b.source.dialect().delimiter)?;
+    let ta = Text::new(a.rows())?;
+    let tb = Text::new(b.rows())?;
     progress.reset(u64::from(ta.rows) + u64::from(tb.rows));
     if options.key == CompareKey::RowNumber {
         progress.add(progress.total());
@@ -67,22 +67,12 @@ pub fn check_keys(
 /// least 95 % of the first [`SUGGEST_SAMPLE`] rows of A (the setup screen then shows the
 /// exact duplicates). Names like `id`, `…_id`, `key`, `ref` come first,
 /// then the leftmost. `None` if no column qualifies.
-pub fn suggest_key(
-    bytes: &[u8],
-    index: &RowIndex,
-    delimiter: u8,
-    plan: &ColumnPlan,
-    names_a: &[String],
-) -> Option<usize> {
-    let rows = index.row_count().min(SUGGEST_SAMPLE);
+pub fn suggest_key(data: Rows<'_>, plan: &ColumnPlan, names_a: &[String]) -> Option<usize> {
+    let rows = data.row_count().min(SUGGEST_SAMPLE);
     let mut seen: Vec<HashSet<Vec<u8>>> = vec![HashSet::new(); plan.pairs.len()];
-    let (mut parser, mut record) = (FieldParser::new(delimiter), Record::default());
+    let (mut parser, mut record) = (FieldParser::new(data.delimiter()), Record::default());
     for row in 0..rows {
-        let raw = index
-            .row_range(row)
-            .and_then(|r| bytes.get(r))
-            .unwrap_or(&[]);
-        parser.parse(raw, &mut record);
+        data.read(row, &mut parser, &mut record);
         for (k, p) in plan.pairs.iter().enumerate() {
             let cell = record.get(p.a).unwrap_or(&[]).trim_ascii();
             if !cell.is_empty() && !seen[k].contains(cell) {
@@ -122,6 +112,7 @@ pub fn suggest_key(
 mod tests {
     use super::*;
     use crate::dialect::detect_dialect;
+    use crate::index::RowIndex;
 
     #[test]
     fn suggests_a_unique_filled_column_with_a_key_name_first() {
@@ -130,10 +121,16 @@ mod tests {
         let index = RowIndex::build(text, &d, &CancelToken::new(), &Progress::default()).unwrap();
         let names: Vec<String> = ["name", "code", "txn_id", "x"].map(String::from).to_vec();
         let plan = ColumnPlan::by_position(4, 4);
-        assert_eq!(suggest_key(text, &index, b',', &plan, &names), Some(2));
+        assert_eq!(
+            suggest_key(Rows::new(text, &index, b','), &plan, &names),
+            Some(2)
+        );
         let text = b"name,x\na,q\n,q\nb,q\n";
         let index = RowIndex::build(text, &d, &CancelToken::new(), &Progress::default()).unwrap();
         let plan = ColumnPlan::by_position(2, 2);
-        assert_eq!(suggest_key(text, &index, b',', &plan, &names), None);
+        assert_eq!(
+            suggest_key(Rows::new(text, &index, b','), &plan, &names),
+            None
+        );
     }
 }

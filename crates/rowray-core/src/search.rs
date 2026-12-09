@@ -17,6 +17,7 @@ use std::ops::Range;
 use rayon::prelude::*;
 use regex::bytes::{Regex, RegexBuilder};
 
+use crate::edit::{Edits, NO_EDITS, Rows};
 use crate::error::Error;
 use crate::job::{CancelToken, Progress};
 use crate::record::{FieldParser, Record};
@@ -171,6 +172,8 @@ pub struct Haystack<'a> {
     /// The rows to search, in this order (a [`RowView`](crate::view::RowView)'s rows), or
     /// `None` for every data row in file order. Results are positions in this list.
     pub rows: Option<&'a [u32]>,
+    /// Edited cells, read instead of the file's ([`NO_EDITS`] for none).
+    pub edits: &'a Edits,
 }
 
 impl<'a> Haystack<'a> {
@@ -181,7 +184,43 @@ impl<'a> Haystack<'a> {
             delimiter: source.dialect().delimiter,
             index,
             rows: None,
+            edits: &NO_EDITS,
         }
+    }
+
+    /// The same text with `edits` on top.
+    #[must_use]
+    pub fn with_edits(self, edits: &'a Edits) -> Self {
+        Haystack { edits, ..self }
+    }
+
+    /// The text of `rows`' file with its edits.
+    pub fn of_rows(rows: Rows<'a>) -> Self {
+        Haystack {
+            text: rows.text(),
+            delimiter: rows.delimiter(),
+            index: rows.index(),
+            rows: None,
+            edits: rows.edits(),
+        }
+    }
+
+    /// Data row `row` as a record to parse, with its edits. Empty past the end.
+    #[inline]
+    pub fn raw(&self, row: u64) -> &'a [u8] {
+        if let Some(p) = self.edits.row(row) {
+            return p.line();
+        }
+        self.original(row)
+    }
+
+    /// Data row `row` as mapped (with its line end), without edits. Empty past the end.
+    #[inline]
+    pub fn original(&self, row: u64) -> &'a [u8] {
+        self.index
+            .row_range(row)
+            .and_then(|r| self.text.get(r))
+            .unwrap_or(&[])
     }
 
     /// Searches only `rows`, in their order (positions in `rows` become the result rows).
@@ -292,11 +331,7 @@ fn scan(
 ) -> SearchBatch {
     let mut out = SearchBatch::default();
     for row in rows {
-        let raw = hay
-            .index
-            .row_range(hay.file_row(row))
-            .and_then(|r| hay.text.get(r))
-            .unwrap_or(&[]);
+        let raw = hay.raw(hay.file_row(row));
         if !matcher.may_match_row(raw) {
             continue;
         }

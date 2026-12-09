@@ -61,8 +61,7 @@ fn open(path: &Path, temp: &Path) -> Opened {
 
 fn totals(o: &Opened, blocks: &[CellBlock], formats: &[Option<NumberFormat>]) -> Totals {
     compute_totals(
-        &o.source,
-        &o.index,
+        rowray_core::Rows::of(&o.source, &o.index),
         blocks,
         formats,
         None,
@@ -137,7 +136,10 @@ fn comma_decimal_file_totals_equal_the_dot_file() {
             }
         })
         .collect();
-    assert_eq!(detect_formats(&comma.source, &comma.index, &numeric), want);
+    assert_eq!(
+        detect_formats(rowray_core::Rows::of(&comma.source, &comma.index), &numeric),
+        want
+    );
     for &f in &numeric {
         let a = totals(&dot, &[column(&dot, f)], &[]);
         let b = totals(&comma, &[column(&comma, f)], &[]);
@@ -220,8 +222,7 @@ fn cancel_stops_the_job() {
     let cancel = CancelToken::new();
     cancel.cancel();
     let r = compute_totals(
-        &o.source,
-        &o.index,
+        rowray_core::Rows::of(&o.source, &o.index),
         &[column(&o, 9)],
         &[],
         None,
@@ -247,7 +248,7 @@ fn naive(o: &Opened, blocks: &[CellBlock]) -> Totals {
         .collect::<BTreeSet<_>>()
         .into_iter()
         .collect();
-    let formats = detect_formats(&o.source, &o.index, &fields);
+    let formats = detect_formats(rowray_core::Rows::of(&o.source, &o.index), &fields);
     let format = |f: usize| formats[fields.iter().position(|x| *x == f).unwrap()];
     let mut parser = FieldParser::new(o.source.dialect().delimiter);
     let mut rec = Record::default();
@@ -337,7 +338,7 @@ fn detection_samples_only_the_first_rows() {
     fs::write(&path, text).unwrap();
     let o = open(&path, &dir.0);
     assert_eq!(
-        detect_formats(&o.source, &o.index, &[0]),
+        detect_formats(rowray_core::Rows::of(&o.source, &o.index), &[0]),
         [NumberFormat::Comma]
     );
 }
@@ -402,7 +403,7 @@ fn column_kinds_and_header_hash() {
     );
     let o = open(&a, &dir.0);
     let all: Vec<usize> = (0..8).collect();
-    let kinds = column_kinds(&o.source, &o.index, &all, &[]);
+    let kinds = column_kinds(rowray_core::Rows::of(&o.source, &o.index), &all, &[]);
     use ColumnKind::*;
     assert_eq!(
         kinds,
@@ -413,10 +414,13 @@ fn column_kinds_and_header_hash() {
     // isn't a number in that format either, so amount stays text.
     let mut formats = vec![None; 8];
     formats[5] = Some(NumberFormat::Comma);
-    assert_eq!(column_kinds(&o.source, &o.index, &[5], &formats), [Text]);
+    assert_eq!(
+        column_kinds(rowray_core::Rows::of(&o.source, &o.index), &[5], &formats),
+        [Text]
+    );
     // Asked for a subset and out of order.
     assert_eq!(
-        column_kinds(&o.source, &o.index, &[6, 0], &[]),
+        column_kinds(rowray_core::Rows::of(&o.source, &o.index), &[6, 0], &[]),
         [Id, Integer]
     );
     // Same header, other rows: same hash. Other header: another hash. No header: none.

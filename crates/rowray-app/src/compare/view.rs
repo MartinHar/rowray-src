@@ -306,14 +306,8 @@ mod tests {
         let nb = column_names(sb.bytes(), &ib, b',');
         let plan = ColumnPlan::by_name(&na, &nb, &[]);
         let o = CompareOptions::new(plan, CompareKey::Columns(vec![0]));
-        let a = Side {
-            source: &sa,
-            index: &ia,
-        };
-        let b = Side {
-            source: &sb,
-            index: &ib,
-        };
+        let a = Side::new(&sa, &ia);
+        let b = Side::new(&sb, &ib);
         let c = compare(a, b, &o, &CancelToken::new(), &Progress::default()).unwrap();
         let _ = std::fs::remove_dir_all(&dir);
         c

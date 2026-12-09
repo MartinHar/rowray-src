@@ -250,9 +250,9 @@ pub fn check_file(
                 cancel.check()?;
                 let end = range.end.min(start.saturating_add(CHUNK_ROWS as u32));
                 for row in start..end {
-                    let raw = raw(hay, u64::from(row));
+                    let raw = hay.raw(u64::from(row));
                     parser.parse(raw, &mut record);
-                    part.add_row(row, raw, &record, converted);
+                    part.add_row(row, raw, hay.original(u64::from(row)), &record, converted);
                 }
                 progress.add(u64::from(end - start));
                 start = end;
@@ -330,11 +330,9 @@ pub fn check_file(
     })
 }
 
+/// Data row `row` as mapped: line ends are the file's, not the edits'.
 fn raw<'a>(hay: &Haystack<'a>, row: u64) -> &'a [u8] {
-    hay.index
-        .row_range(row)
-        .and_then(|r| hay.text.get(r))
-        .unwrap_or(&[])
+    hay.original(row)
 }
 
 /// Wrong field counts (one finding per count) and unclosed quotes, from the index.

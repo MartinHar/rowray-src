@@ -378,10 +378,7 @@ fn hit(ui: &mut egui::Ui, t: &theme::Tokens, app: &RowrayApp, file: &OpenFile, k
         return false;
     };
     let file_row = file.grid.view.file_row(cell.row);
-    let raw = index
-        .row_range(file_row)
-        .and_then(|x| source.bytes().get(x))
-        .unwrap_or(&[]);
+    let raw = file.grid.edit.rows(source, index).raw(file_row);
     let mut record = Record::default();
     FieldParser::new(source.dialect().delimiter)
         .parse(&raw[..raw.len().min(MAX_ROW_BYTES)], &mut record);

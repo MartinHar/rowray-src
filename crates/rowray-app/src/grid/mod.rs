@@ -4,6 +4,7 @@
 //! about 10 µs).
 
 pub mod cell;
+pub mod edit;
 pub mod health;
 pub mod layout;
 pub mod out;
@@ -219,6 +220,8 @@ pub struct GridState {
     pub requests: ShellRequests,
     /// Copy and export.
     pub out: out::OutState,
+    /// Editing: the Edit switch, the changed cells, undo and redo.
+    pub edit: edit::EditState,
     /// What the last frame drew.
     pub stats: DrawStats,
     /// Test hook: record the drawn cells in [`drawn`](Self::drawn).
@@ -261,8 +264,19 @@ impl GridState {
     /// when a number format changes).
     fn read_kinds(&mut self, source: &CsvSource, index: &RowIndex) {
         let ids: Vec<usize> = (0..self.layout.len()).collect();
-        self.kinds = column_kinds(source, index, &ids, &self.formats);
+        self.kinds = column_kinds(self.edit.rows(source, index), &ids, &self.formats);
         self.kinds_formats = self.formats.clone();
+    }
+
+    /// Hands the current edit layer to the jobs (search, sort and filter, check), so what
+    /// they start next reads it and what they showed is known to be out of date.
+    pub fn share_edits(&mut self) {
+        let snap = self.edit.snap();
+        if self.search.edits.version != snap.version {
+            self.search.edits = snap.clone();
+            self.view.edits = snap.clone();
+            self.health.edits = snap;
+        }
     }
 
     /// The kind of column `id`.
@@ -341,11 +355,9 @@ impl GridState {
         if self.records.len() < n {
             self.records.resize_with(n, Record::default);
         }
-        let bytes = source.bytes();
+        let rows = self.edit.rows(source, index);
         for (k, record) in self.records.iter_mut().take(n).enumerate() {
-            let row = self.view.file_row(first + k as u64);
-            let range = index.row_range(row).unwrap_or(0..0);
-            let raw = bytes.get(range).unwrap_or(&[]);
+            let raw = rows.raw(self.view.file_row(first + k as u64));
             parser.parse(&raw[..raw.len().min(MAX_ROW_BYTES)], record);
         }
         &self.records[..n]

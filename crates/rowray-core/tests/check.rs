@@ -67,7 +67,7 @@ fn open(path: &Path, temp: &Path) -> Opened {
 
 fn formats(o: &Opened) -> Vec<NumberFormat> {
     let fields: Vec<usize> = (0..o.index.expected_fields() as usize).collect();
-    detect_formats(&o.source, &o.index, &fields)
+    detect_formats(rowray_core::Rows::of(&o.source, &o.index), &fields)
 }
 
 fn check(o: &Opened) -> FileCheck {
@@ -306,6 +306,7 @@ fn check_text(text: &[u8]) -> FileCheck {
         delimiter: b',',
         index: &index,
         rows: None,
+        edits: &rowray_core::edit::NO_EDITS,
     };
     check_file(&hay, false, &[], &CancelToken::new(), &Progress::default()).unwrap()
 }
@@ -360,6 +361,7 @@ fn a_row_set_narrows_the_view_and_combines_with_conditions_and_sort() {
         delimiter: b',',
         index: &index,
         rows: None,
+        edits: &rowray_core::edit::NO_EDITS,
     };
     let set = RowSet::new("Spaces", Arc::from(vec![0u32, 2, 3, 4, 99]));
     let mut filter = Filter {

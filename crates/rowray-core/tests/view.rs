@@ -329,6 +329,7 @@ proptest! {
             delimiter: b',',
             index: &index,
             rows: None,
+            edits: &rowray_core::edit::NO_EDITS,
         };
         let filter = Filter {
             conditions: conds,
@@ -415,8 +416,7 @@ fn filtered_totals_sorted_amounts_and_search_in_a_view() {
         fields: vec![AMOUNT],
     };
     let t = compute_totals(
-        &source,
-        &index,
+        rowray_core::Rows::of(&source, &index),
         &[block],
         &[],
         Some(view.rows()),
@@ -428,8 +428,7 @@ fn filtered_totals_sorted_amounts_and_search_in_a_view() {
     assert_eq!(t.numeric, mine.len() as u64);
     // The first 10 rows shown: their amounts are the 10 largest.
     let t10 = compute_totals(
-        &source,
-        &index,
+        rowray_core::Rows::of(&source, &index),
         &[CellBlock {
             rows: 0..10,
             fields: vec![AMOUNT],

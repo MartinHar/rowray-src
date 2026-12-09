@@ -6,6 +6,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::time::{Duration, Instant};
 
+use crate::grid::edit::EditSnap;
 use eframe::egui;
 use rowray_core::check::{FileCheck, check_file};
 use rowray_core::search::Haystack;
@@ -65,6 +66,10 @@ pub struct HealthState {
     running: Option<Running>,
     /// Worker jobs started (tests).
     pub jobs_started: u64,
+    /// The edits the check reads (kept current by the grid).
+    pub edits: EditSnap,
+    /// The edit version of the running check, then of the one shown.
+    made_at: u64,
 }
 
 impl std::fmt::Debug for HealthState {
@@ -90,6 +95,18 @@ impl HealthState {
             return HealthStatus::Running(r.progress.fraction());
         }
         self.status.clone().unwrap_or(HealthStatus::NotChecked)
+    }
+
+    /// The check shown was made before the last edit.
+    pub fn out_of_date(&self) -> bool {
+        self.running.is_none()
+            && matches!(self.status, Some(HealthStatus::Done(..)))
+            && self.made_at != self.edits.version
+    }
+
+    /// Checks the file again (after edits): the next sync starts a new check.
+    pub fn run_again(&mut self) {
+        self.key = None;
     }
 
     /// The last result, if it is still the file's.
@@ -166,6 +183,8 @@ impl HealthState {
         let progress = Arc::new(Progress::default());
         let (tx, rx) = mpsc::channel();
         let (source, index) = (Arc::clone(source), Arc::clone(index));
+        let edits = Arc::clone(&self.edits.edits);
+        self.made_at = self.edits.version;
         let (c, p, ctx2) = (cancel.clone(), Arc::clone(&progress), ctx.clone());
         let spawned = std::thread::Builder::new()
             .name("rowray-check".into())
@@ -174,7 +193,7 @@ impl HealthState {
                     .take(rowray_core::check::MAX_PROFILE_COLUMNS)
                     .collect();
                 let formats = resolve_formats(&source, &index, &formats, &all);
-                let hay = Haystack::of(&source, &index);
+                let hay = Haystack::of(&source, &index).with_edits(&edits);
                 let r = check_file(&hay, source.is_converted(), &formats, &c, &p);
                 // The receiver may be gone (the file closed); nothing to do then.
                 let _ = tx.send(r);

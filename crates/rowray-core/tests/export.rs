@@ -92,8 +92,7 @@ fn export(
 ) -> Vec<u8> {
     let mut out = Vec::new();
     write_csv(
-        source,
-        index,
+        rowray_core::Rows::of(source, index),
         view,
         opts,
         &mut out,
@@ -115,8 +114,7 @@ fn copy(
 ) -> Result<rowray_core::Copied, Error> {
     let names: Vec<String> = ["id", "name", "amount", "note"].map(String::from).to_vec();
     copy_text(
-        source,
-        index,
+        rowray_core::Rows::of(source, index),
         view,
         blocks,
         &CopyOptions {
@@ -314,8 +312,7 @@ fn copy_stops_at_the_limit_and_on_cancel() {
     };
     let blocks = [block(0..10_000, &[0])];
     let e = copy_text(
-        &s,
-        &i,
+        rowray_core::Rows::of(&s, &i),
         None,
         &blocks,
         &opts(1000),
@@ -326,8 +323,7 @@ fn copy_stops_at_the_limit_and_on_cancel() {
     assert!(matches!(e, Error::CopyTooLarge { .. }));
     assert!(e.to_string().contains("Export the rows to a file"));
     let ok = copy_text(
-        &s,
-        &i,
+        rowray_core::Rows::of(&s, &i),
         None,
         &blocks,
         &opts(COPY_LIMIT),
@@ -339,8 +335,7 @@ fn copy_stops_at_the_limit_and_on_cancel() {
     let cancel = CancelToken::new();
     cancel.cancel();
     let e = copy_text(
-        &s,
-        &i,
+        rowray_core::Rows::of(&s, &i),
         None,
         &blocks,
         &opts(COPY_LIMIT),
@@ -361,8 +356,7 @@ fn export_never_writes_over_an_open_file() {
         export_to_file(
             target,
             &[s.path(), &other],
-            &s,
-            &i,
+            rowray_core::Rows::of(&s, &i),
             None,
             &opts,
             &CancelToken::new(),
@@ -408,8 +402,7 @@ fn export_never_writes_over_an_open_file() {
     let e = export_to_file(
         &stopped,
         &[s.path()],
-        &s,
-        &i,
+        rowray_core::Rows::of(&s, &i),
         None,
         &opts,
         &cancel,
@@ -560,8 +553,7 @@ fn reference_file_export() {
         let stats = export_to_file(
             &target,
             &[s.path()],
-            &s,
-            &i,
+            rowray_core::Rows::of(&s, &i),
             view,
             &ExportOptions::like(&s),
             &CancelToken::new(),
@@ -605,8 +597,7 @@ fn reference_file_copy_columns() {
         };
         let t0 = std::time::Instant::now();
         let r = copy_text(
-            &s,
-            &i,
+            rowray_core::Rows::of(&s, &i),
             None,
             &[block(0..rows, &fields)],
             &opts,

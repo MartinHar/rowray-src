@@ -85,11 +85,7 @@ fn list(
             };
             // Results are grid rows (positions in the sort and filter view).
             let file_row = grid.view.file_row(hit.row);
-            let raw = view
-                .index
-                .row_range(file_row)
-                .and_then(|x| view.source.bytes().get(x))
-                .unwrap_or(&[]);
+            let raw = grid.edit.rows(view.source, view.index).raw(file_row);
             parser.parse(&raw[..raw.len().min(MAX_ROW_BYTES)], &mut record);
             let field = record.get(hit.field).unwrap_or(&[]);
             let job = hit_line(

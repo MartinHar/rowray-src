@@ -45,7 +45,15 @@ impl Part {
 
     /// Checks data row `row`: its bytes as stored (`raw`) and its fields.
     #[inline]
-    pub(super) fn add_row(&mut self, row: u32, raw: &[u8], record: &Record, converted: bool) {
+    /// `raw`: the record parsed (with edits); `original`: as mapped, for its line end.
+    pub(super) fn add_row(
+        &mut self,
+        row: u32,
+        raw: &[u8],
+        original: &[u8],
+        record: &Record,
+        converted: bool,
+    ) {
         let bad = if converted {
             memmem::find(raw, REPLACEMENT).is_some()
         } else {
@@ -54,7 +62,7 @@ impl Part {
         if bad {
             self.bad_text.push(row);
         }
-        let (end, blanks) = ending(raw);
+        let (end, blanks) = ending(original);
         self.line_ends.add(end);
         if blanks > 0 {
             self.blank_before.push(row);

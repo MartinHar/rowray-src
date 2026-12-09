@@ -11,6 +11,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::time::Duration;
 
+use crate::grid::edit::EditSnap;
 use eframe::egui;
 use rowray_core::search::Haystack;
 use rowray_core::stats::detect_formats;
@@ -73,6 +74,10 @@ pub struct ViewState {
     generation: u64,
     /// Worker jobs started (tests).
     pub jobs_started: u64,
+    /// The edits sort and filter read (kept current by the grid).
+    pub edits: EditSnap,
+    /// The edit version of the running job, then of the view shown.
+    made_at: u64,
 }
 
 impl std::fmt::Debug for ViewState {
@@ -273,6 +278,16 @@ impl ViewState {
         }
     }
 
+    /// The sort or filter shown was made before the last edit.
+    pub fn out_of_date(&self) -> bool {
+        self.current.is_some() && self.made_at != self.edits.version
+    }
+
+    /// Sorts and filters again (after edits): the next sync starts a new job.
+    pub fn run_again(&mut self) {
+        self.asked = None;
+    }
+
     fn set_current(&mut self, view: Option<Arc<RowView>>) {
         self.current = view;
         self.generation += 1;
@@ -343,11 +358,13 @@ impl ViewState {
         let progress = Arc::new(Progress::default());
         let (tx, rx) = mpsc::channel();
         let (source, index) = (Arc::clone(source), Arc::clone(index));
+        let edits = Arc::clone(&self.edits.edits);
+        self.made_at = self.edits.version;
         let (c, p, ctx2) = (cancel.clone(), Arc::clone(&progress), ctx.clone());
         let spawned = std::thread::Builder::new()
             .name("rowray-view".into())
             .spawn(move || {
-                let hay = Haystack::of(&source, &index);
+                let hay = Haystack::of(&source, &index).with_edits(&edits);
                 let r = build_view(&hay, filter.as_ref(), &sort, &formats, &c, &p);
                 // The receiver may be gone (a newer sort or filter); nothing to do then.
                 let _ = tx.send(r);
@@ -426,10 +443,10 @@ pub fn resolve_formats(
         .copied()
         .filter(|&f| formats.get(f).copied().flatten().is_none())
         .collect();
-    for (f, d) in undecided
-        .iter()
-        .zip(detect_formats(source, index, &undecided))
-    {
+    for (f, d) in undecided.iter().zip(detect_formats(
+        rowray_core::Rows::of(source, index),
+        &undecided,
+    )) {
         out[*f] = d;
     }
     out

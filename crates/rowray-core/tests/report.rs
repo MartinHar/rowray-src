@@ -56,6 +56,7 @@ impl Opened {
         Side {
             source: &self.source,
             index: &self.index,
+            edits: &rowray_core::edit::NO_EDITS,
         }
     }
 

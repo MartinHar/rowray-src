@@ -113,6 +113,11 @@ pub(crate) fn write_temp_with<T>(
         target: target.to_path_buf(),
         done: false,
     };
+    // The target's permissions before any data is written, so a private file's content is
+    // never readable by others, not even while it is being written.
+    if let Ok(meta) = fs::metadata(target) {
+        file.set_permissions(meta.permissions()).map_err(io)?;
+    }
     let mut w = BufWriter::with_capacity(1 << 20, file);
     let out = write(&mut w).map_err(|e| match e {
         Error::Write { source, .. } => io(source),
@@ -121,9 +126,6 @@ pub(crate) fn write_temp_with<T>(
     let file = w.into_inner().map_err(|e| io(e.into_error()))?;
     file.sync_all().map_err(io)?;
     drop(file);
-    if let Ok(meta) = fs::metadata(target) {
-        fs::set_permissions(&temp.part, meta.permissions()).map_err(io)?;
-    }
     Ok((temp, out))
 }
 

@@ -150,14 +150,8 @@ impl ReportState {
         self.work = Some(Work::start(ctx, "report", move |cancel, progress| {
             let refuse: Vec<&Path> = refuse.iter().map(PathBuf::as_path).collect();
             let input = ReportInput {
-                a: Side {
-                    source: &job.a.0,
-                    index: &job.a.1,
-                },
-                b: Side {
-                    source: &job.b.0,
-                    index: &job.b.1,
-                },
+                a: Side::new(&job.a.0, &job.a.1),
+                b: Side::new(&job.b.0, &job.b.1),
                 options: &job.options,
                 comparison: &job.comparison,
             };

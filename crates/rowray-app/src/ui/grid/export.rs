@@ -85,6 +85,7 @@ pub(super) fn sync(ctx: &egui::Context, grid: &mut GridState, view: &View<'_>) {
             index: view.index,
             shared: view.shared,
             view: grid.view.current(),
+            edits: grid.edit.edits(),
         };
         let (b, order, n) = (
             blocks(grid, view),
@@ -106,8 +107,14 @@ pub(super) fn sync(ctx: &egui::Context, grid: &mut GridState, view: &View<'_>) {
                     }
                     let open = view.open_paths.to_vec();
                     let rows = grid.view.current().cloned();
-                    grid.out
-                        .export(ctx, target, open, shared, rows.as_ref(), opts);
+                    grid.out.export(
+                        ctx,
+                        target,
+                        open,
+                        (shared.0, shared.1, grid.edit.edits()),
+                        rows.as_ref(),
+                        opts,
+                    );
                 } else if !grid.out.saving() {
                     // The Save dialog was cancelled (or couldn't open).
                     grid.out.ask_export = false;
@@ -335,8 +342,7 @@ fn preview(
     };
     let rows = grid.view.current().map(|v| v.rows());
     let text = rowray_core::copy_text(
-        view.source,
-        view.index,
+        grid.edit.rows(view.source, view.index),
         rows,
         &first,
         &opts,

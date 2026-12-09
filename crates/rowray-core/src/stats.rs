@@ -11,11 +11,12 @@ use std::ops::Range;
 use rayon::prelude::*;
 use rust_decimal::Decimal;
 
+use crate::RowIndex;
+use crate::edit::Rows;
 use crate::error::Error;
 use crate::job::{CancelToken, Progress};
 use crate::number::{Currency, FormatVote, NumberFormat, Reading, read_number};
 use crate::record::FieldStream;
-use crate::{CsvSource, RowIndex};
 
 /// Rows sampled to detect a column's [`NumberFormat`].
 pub const SAMPLE_ROWS: u64 = 200;
@@ -221,7 +222,7 @@ impl Totals {
 }
 
 /// The number format of each of `fields`, detected from the first [`SAMPLE_ROWS`] rows.
-pub fn detect_formats(source: &CsvSource, index: &RowIndex, fields: &[usize]) -> Vec<NumberFormat> {
+pub fn detect_formats(rows: Rows<'_>, fields: &[usize]) -> Vec<NumberFormat> {
     let Some(&last) = fields.iter().max() else {
         return Vec::new();
     };
@@ -231,14 +232,9 @@ pub fn detect_formats(source: &CsvSource, index: &RowIndex, fields: &[usize]) ->
         slot[f] = k;
     }
     let mut votes = vec![FormatVote::default(); fields.len()];
-    let mut stream = FieldStream::new(source.dialect().delimiter);
-    let bytes = source.bytes();
-    for row in 0..index.row_count().min(SAMPLE_ROWS) {
-        let raw = index
-            .row_range(row)
-            .and_then(|r| bytes.get(r))
-            .unwrap_or(&[]);
-        stream.for_each(raw, |i, field| {
+    let mut stream = FieldStream::new(rows.delimiter());
+    for row in 0..rows.row_count().min(SAMPLE_ROWS) {
+        stream.for_each(rows.raw(row), |i, field| {
             if let (Some(f), Some(&k)) = (field, slot.get(i))
                 && k != usize::MAX
             {
@@ -257,15 +253,14 @@ pub fn detect_formats(source: &CsvSource, index: &RowIndex, fields: &[usize]) ->
 /// # Errors
 /// [`Error::Cancelled`] when `cancel` is set.
 pub fn compute_totals(
-    source: &CsvSource,
-    index: &RowIndex,
+    rows: Rows<'_>,
     blocks: &[CellBlock],
     formats: &[Option<NumberFormat>],
     view: Option<&[u32]>,
     cancel: &CancelToken,
     progress: &Progress,
 ) -> Result<Totals, Error> {
-    let shown = view.map_or(index.row_count(), |v| v.len() as u64);
+    let shown = view.map_or(rows.row_count(), |v| v.len() as u64);
     let segs = segments(blocks, shown);
     let mut fields: Vec<usize> = segs.iter().flat_map(|s| s.fields.iter().copied()).collect();
     fields.sort_unstable();
@@ -275,7 +270,7 @@ pub fn compute_totals(
         .copied()
         .filter(|&f| formats.get(f).copied().flatten().is_none())
         .collect();
-    let detected = detect_formats(source, index, &undecided);
+    let detected = detect_formats(rows, &undecided);
     let width = fields.last().map_or(0, |&f| f + 1);
     let mut fmt = vec![NumberFormat::Dot; width];
     for &f in &fields {
@@ -295,16 +290,16 @@ pub fn compute_totals(
         })
         .collect();
     progress.reset(segs.iter().map(|s| s.rows.end - s.rows.start).sum());
-    let delimiter = source.dialect().delimiter;
+    let delimiter = rows.delimiter();
     let parts: Vec<Result<Totals, Error>> = work
         .par_iter()
         .map_init(
             || FieldStream::new(delimiter),
-            |stream, (k, rows)| {
+            |stream, (k, range)| {
                 cancel.check()?;
                 let seg = &segs[*k];
-                let t = chunk(source.bytes(), index, view, stream, seg, rows.clone(), &fmt);
-                progress.add(rows.end - rows.start);
+                let t = chunk(rows, view, stream, seg, range.clone(), &fmt);
+                progress.add(range.end - range.start);
                 Ok(t)
             },
         )
@@ -317,8 +312,7 @@ pub fn compute_totals(
 }
 
 fn chunk(
-    bytes: &[u8],
-    index: &RowIndex,
+    data: Rows<'_>,
     view: Option<&[u32]>,
     stream: &mut FieldStream,
     seg: &Segment,
@@ -338,10 +332,7 @@ fn chunk(
                 .map_or(u64::MAX, |&r| u64::from(r)),
             None => row,
         };
-        let raw = index
-            .row_range(file_row)
-            .and_then(|r| bytes.get(r))
-            .unwrap_or(&[]);
+        let raw = data.raw(file_row);
         let mut next = 0; // position in seg.fields
         stream.for_each(raw, |i, field| {
             if seg.fields.get(next) != Some(&i) {

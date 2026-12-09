@@ -58,6 +58,17 @@ fn no_edits_gives_the_same_bytes() {
 }
 
 #[test]
+fn invalid_utf8_runs_longer_than_a_copy_step_are_copied() {
+    // Continuation bytes only: no character boundary anywhere (a file read as UTF-8 with
+    // invalid bytes is copied as it is).
+    let mut text = b"a\n".to_vec();
+    text.extend(std::iter::repeat_n(0x80u8, (9 << 20) + 5));
+    text.push(b'\n');
+    let idx = index(&text);
+    assert_eq!(save(&text, &idx, &Edits::new(), UTF8), text);
+}
+
+#[test]
 fn edited_records_keep_their_line_end_and_others_their_bytes() {
     let text = b"id,v\r\n1,\"a\"\r\n2,b\r\n\r\n3,c";
     let idx = index(text);

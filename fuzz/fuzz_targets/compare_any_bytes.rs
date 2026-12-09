@@ -64,14 +64,8 @@ fuzz_target!(|data: &[u8]| {
         2 => Some(Tolerance::Percent(Decimal::new(5, 1))),
         _ => None,
     };
-    let a = Side {
-        source: &sa,
-        index: &ia,
-    };
-    let b = Side {
-        source: &sb,
-        index: &ib,
-    };
+    let a = Side::new(&sa, &ia);
+    let b = Side::new(&sb, &ib);
     let Ok(c) = compare(a, b, &options, &CancelToken::new(), &Progress::default()) else {
         return;
     };

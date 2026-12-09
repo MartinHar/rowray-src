@@ -392,10 +392,13 @@ impl Header<'_, '_> {
         ui.separator();
         let chosen = self.formats.get(c.id).copied().flatten();
         // Detected from the first rows: about 200 rows, only while the menu is open.
-        let detected = detect_formats(self.view.source, self.view.index, &[c.id])
-            .first()
-            .copied()
-            .unwrap_or_default();
+        let detected = detect_formats(
+            rowray_core::Rows::of(self.view.source, self.view.index),
+            &[c.id],
+        )
+        .first()
+        .copied()
+        .unwrap_or_default();
         let auto = ui
             .radio(chosen.is_none(), FORMAT_AUTO)
             .on_hover_text(format!("Detected: {}", detected.describe()));

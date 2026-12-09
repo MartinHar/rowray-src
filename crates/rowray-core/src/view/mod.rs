@@ -149,10 +149,7 @@ fn units(n: usize) -> Vec<std::ops::Range<usize>> {
 }
 
 fn raw<'a>(hay: &Haystack<'a>, row: u64) -> &'a [u8] {
-    hay.index
-        .row_range(row)
-        .and_then(|r| hay.text.get(r))
-        .unwrap_or(&[])
+    hay.raw(row)
 }
 
 fn filter_rows(

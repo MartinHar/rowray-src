@@ -18,6 +18,7 @@ use rust_decimal::Decimal;
 pub use check::{KeyCheck, SUGGEST_SAMPLE, check_keys, suggest_key};
 pub use columns::{ColumnPair, ColumnPlan, Rename, column_names};
 
+use crate::edit::{Edits, Rows};
 use crate::error::Error;
 use crate::index::RowIndex;
 use crate::job::{CancelToken, Progress};
@@ -212,6 +213,24 @@ pub struct Side<'a> {
     pub source: &'a CsvSource,
     /// Its complete row index.
     pub index: &'a RowIndex,
+    /// Its edited cells ([`NO_EDITS`](crate::edit::NO_EDITS) for none).
+    pub edits: &'a Edits,
+}
+
+impl<'a> Side<'a> {
+    /// A file without edits.
+    pub fn new(source: &'a CsvSource, index: &'a RowIndex) -> Self {
+        Side {
+            source,
+            index,
+            edits: &crate::edit::NO_EDITS,
+        }
+    }
+
+    /// Its rows, with its edits.
+    pub fn rows(&self) -> Rows<'a> {
+        Rows::of(self.source, self.index).with_edits(self.edits)
+    }
 }
 
 /// Compares `a` with `b`. Progress counts rows read; runs on all cores.
@@ -229,14 +248,14 @@ pub fn compare(
     let formats = if options.numbers || options.tolerance.is_some() {
         let fa: Vec<usize> = options.columns.pairs.iter().map(|p| p.a).collect();
         let fb: Vec<usize> = options.columns.pairs.iter().map(|p| p.b).collect();
-        let da = detect_formats(a.source, a.index, &fa);
-        let db = detect_formats(b.source, b.index, &fb);
+        let da = detect_formats(a.rows(), &fa);
+        let db = detect_formats(b.rows(), &fb);
         da.into_iter().zip(db).collect()
     } else {
         Vec::new()
     };
-    let ta = Text::new(a.source.bytes(), a.index, a.source.dialect().delimiter)?;
-    let tb = Text::new(b.source.bytes(), b.index, b.source.dialect().delimiter)?;
+    let ta = Text::new(a.rows())?;
+    let tb = Text::new(b.rows())?;
     run(
         &ta,
         &tb,
@@ -251,33 +270,28 @@ pub fn compare(
 /// The data rows of one file.
 #[derive(Clone, Copy)]
 struct Text<'a> {
-    bytes: &'a [u8],
+    data: Rows<'a>,
     index: &'a RowIndex,
     delimiter: u8,
     rows: u32,
 }
 
 impl<'a> Text<'a> {
-    fn new(bytes: &'a [u8], index: &'a RowIndex, delimiter: u8) -> Result<Self, Error> {
-        let rows = u32::try_from(index.row_count())
+    fn new(data: Rows<'a>) -> Result<Self, Error> {
+        let rows = u32::try_from(data.row_count())
             .ok()
             .filter(|&r| r != NONE)
             .ok_or(Error::TooManyRows)?;
         Ok(Text {
-            bytes,
-            index,
-            delimiter,
+            data,
+            index: data.index(),
+            delimiter: data.delimiter(),
             rows,
         })
     }
 
     fn parse(&self, row: u32, parser: &mut FieldParser, record: &mut Record) {
-        let raw = self
-            .index
-            .row_range(u64::from(row))
-            .and_then(|r| self.bytes.get(r))
-            .unwrap_or(&[]);
-        parser.parse(raw, record);
+        parser.parse(self.data.raw(u64::from(row)), record);
     }
 
     fn broken_rows(&self) -> u64 {

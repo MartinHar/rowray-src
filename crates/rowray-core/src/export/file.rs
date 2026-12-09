@@ -8,11 +8,12 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{self, BufWriter, Write};
 use std::path::{Path, PathBuf};
 
+use crate::CsvSource;
 use crate::dialect::LineEnding;
+use crate::edit::Rows;
 use crate::error::Error;
 use crate::job::{CancelToken, Progress};
 use crate::record::{FieldParser, Record};
-use crate::{CsvSource, RowIndex};
 
 /// Rows between checks for cancel (and progress updates).
 const CHECK_ROWS: u64 = 16_384;
@@ -104,8 +105,7 @@ fn plain_number(v: &[u8]) -> bool {
 /// # Errors
 /// [`Error::Cancelled`] when `cancel` is set; [`Error::Write`] if `out` fails.
 pub fn write_csv<W: Write>(
-    source: &CsvSource,
-    index: &RowIndex,
+    rows: Rows<'_>,
     view: Option<&[u32]>,
     opts: &ExportOptions,
     out: &mut W,
@@ -116,17 +116,17 @@ pub fn write_csv<W: Write>(
         place: "the export".to_owned(),
         source,
     };
-    let shown = view.map_or(index.row_count(), |v| v.len() as u64);
+    let shown = view.map_or(rows.row_count(), |v| v.len() as u64);
     progress.reset(shown);
-    let mut parser = FieldParser::new(source.dialect().delimiter);
+    let mut parser = FieldParser::new(rows.delimiter());
     let mut record = Record::default();
     let mut line = Vec::new();
     let mut stats = ExportStats::default();
     if opts.bom {
         out.write_all(b"\xEF\xBB\xBF").map_err(io)?;
     }
-    if let Some(range) = index.header_range() {
-        parser.parse(source.bytes().get(range).unwrap_or(&[]), &mut record);
+    if rows.index().has_header() {
+        parser.parse(rows.header(), &mut record);
         // A spreadsheet reads the header row as cells too, so it is protected the same way.
         let mut header = ExportStats::default();
         encode(&record, opts, &mut line, &mut header);
@@ -145,11 +145,7 @@ pub fn write_csv<W: Write>(
                 .map_or(u64::MAX, |&r| u64::from(r)),
             None => pos,
         };
-        let raw = index
-            .row_range(row)
-            .and_then(|r| source.bytes().get(r))
-            .unwrap_or(&[]);
-        parser.parse(raw, &mut record);
+        rows.read(row, &mut parser, &mut record);
         encode(&record, opts, &mut line, &mut stats);
         out.write_all(&line).map_err(io)?;
         stats.rows += 1;
@@ -251,15 +247,14 @@ fn encode(record: &Record, opts: &ExportOptions, line: &mut Vec<u8>, stats: &mut
 pub fn export_to_file(
     target: &Path,
     open: &[&Path],
-    source: &CsvSource,
-    index: &RowIndex,
+    rows: Rows<'_>,
     view: Option<&[u32]>,
     opts: &ExportOptions,
     cancel: &CancelToken,
     progress: &Progress,
 ) -> Result<ExportStats, Error> {
     write_new_file(target, open, |w| {
-        write_csv(source, index, view, opts, w, cancel, progress)
+        write_csv(rows, view, opts, w, cancel, progress)
     })
 }
 
