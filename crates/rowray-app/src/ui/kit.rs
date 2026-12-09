@@ -41,6 +41,8 @@ pub enum Icon {
     Star,
     /// Two sliders (options menus; not a chevron, so it never looks like Next).
     Sliders,
+    /// A pencil (the Edit switch).
+    Pencil,
 }
 
 /// Paints `icon` centred in `rect`.
@@ -99,6 +101,20 @@ pub fn paint_icon(painter: &egui::Painter, icon: Icon, rect: Rect, color: Color3
                 painter.line_segment([p(-0.8, y), p(0.8, y)], s);
                 painter.circle_filled(p(knob, y), r * 0.24, color);
             }
+        }
+        Icon::Pencil => {
+            // A slanted body with a pointed tip at the lower left.
+            let body = [
+                p(0.85, -0.55),
+                p(0.55, -0.85),
+                p(-0.55, 0.25),
+                p(-0.25, 0.55),
+            ];
+            painter.add(egui::Shape::closed_line(body.to_vec(), s));
+            painter.add(egui::Shape::closed_line(
+                vec![p(-0.55, 0.25), p(-0.25, 0.55), p(-0.85, 0.85)],
+                s,
+            ));
         }
         Icon::Up => chevron(painter, p(-0.55, 0.25), p(0.0, -0.3), p(0.55, 0.25), s),
         Icon::Down => chevron(painter, p(-0.55, -0.25), p(0.0, 0.3), p(0.55, -0.25), s),

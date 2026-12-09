@@ -119,8 +119,11 @@ pub struct OpenFile {
     pub state: FileState,
     /// The file changed on disk since it was opened (the Reload banner).
     pub change: Option<FileChange>,
-    /// The grid (scroll, columns, cursor); reset when the file is opened again.
+    /// The grid (scroll, columns, cursor); reset when the file is opened again (kept, with
+    /// its edits, when it is opened again after a save).
     pub grid: GridState,
+    /// A save under way, or its prompt (step 20).
+    pub save: Option<crate::save_flow::SaveStep>,
     /// A change the user dismissed (not shown again until it differs).
     dismissed: Option<FileChange>,
     /// The file was just opened (for the Recent list); see [`take_opened`](Self::take_opened).
@@ -157,6 +160,7 @@ impl OpenFile {
             state: FileState::Opening,
             change: None,
             grid: GridState::default(),
+            save: None,
             dismissed: None,
             just_opened: false,
             job: None,
@@ -164,14 +168,61 @@ impl OpenFile {
             last_check: Instant::now(),
             env,
         };
-        file.start();
+        file.start(false);
         file
+    }
+
+    /// The file name for tabs and the sidebar, with • while changes are unsaved (a
+    /// character every font Rowray uses has).
+    pub fn title(&self) -> String {
+        if self.grid.edit.is_dirty() {
+            format!("• {}", self.name)
+        } else {
+            self.name.clone()
+        }
+    }
+
+    /// The file name for the window title, with ● while changes are unsaved (the system
+    /// draws it).
+    pub fn window_title(&self) -> String {
+        if self.grid.edit.is_dirty() {
+            format!("● {}", self.name)
+        } else {
+            self.name.clone()
+        }
     }
 
     /// Opens the file again with `options` (new overrides, or Reload).
     pub fn reopen(&mut self, options: OpenOptions) {
         self.options = options;
-        self.start();
+        self.start(false);
+    }
+
+    /// Opens the file again after a save (at `path`, which Save As may have changed),
+    /// keeping the grid: scroll, cursor, columns, sort and filter, the Edit switch.
+    pub fn reopen_saved(&mut self, path: &Path) {
+        if path != self.path {
+            self.path = path.to_path_buf();
+            self.key = canonical_key(path);
+            self.name = path
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_else(|| path.display().to_string());
+        }
+        self.start(true);
+    }
+
+    /// Drops this tab's hold on the file (before renaming over it on Windows). Worker
+    /// jobs are stopped; they drop their copies soon after.
+    pub fn release(&mut self) -> Option<std::sync::Weak<CsvSource>> {
+        let weak = self.state.source().map(Arc::downgrade);
+        self.grid.stop_jobs();
+        if let Some(job) = self.job.take() {
+            job.cancel.cancel();
+        }
+        self.check = None;
+        self.state = FileState::Opening;
+        weak
     }
 
     /// Stops the job, if any. The worker drops its copy of the file soon after.
@@ -199,12 +250,15 @@ impl OpenFile {
         self.dismissed = self.change.take();
     }
 
-    fn start(&mut self) {
+    fn start(&mut self, keep_grid: bool) {
         if let Some(old) = self.job.take() {
             old.cancel.cancel();
         }
         self.state = FileState::Opening;
-        self.grid = GridState::default();
+        if !keep_grid {
+            self.grid = GridState::default();
+            self.save = None;
+        }
         self.change = None;
         self.dismissed = None;
         self.check = None;

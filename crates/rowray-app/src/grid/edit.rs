@@ -171,7 +171,15 @@ impl EditState {
         self.history.can_redo()
     }
 
-    /// Forgets every change (after a save, or Discard). Editing stays on or off.
+    /// The changes were saved: the file now holds them. Results made with them stay up to
+    /// date (the version is kept).
+    pub fn saved(&mut self) {
+        self.edits = Arc::default();
+        self.history.clear();
+        self.editor = None;
+    }
+
+    /// Forgets every change (Discard). Editing stays on or off.
     pub fn clear(&mut self) {
         if !self.edits.is_empty() || self.history.can_undo() || self.history.can_redo() {
             self.version += 1;

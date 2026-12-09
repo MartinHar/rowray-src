@@ -52,6 +52,9 @@ pub(super) fn draw(ui: &mut egui::Ui, app: &mut RowrayApp, actions: &mut Vec<Act
             ui.spacing_mut().item_spacing.x = 10.0;
             settings(ui, app, actions);
             export(ui, app);
+            crate::ui::body::with_file(app, |grid, view| {
+                crate::ui::grid::edit_bar::buttons(ui, grid, view, false);
+            });
             let shown = crate::ui::body::with_file(app, |grid, view| {
                 crate::ui::grid::calm_search::show(ui, grid, view);
             });

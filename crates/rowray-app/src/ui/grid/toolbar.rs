@@ -266,6 +266,7 @@ fn right(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>, fit: Fit) -> 
                 grid.requests.compare_with = true;
             }
         }
+        super::edit_bar::buttons(ui, grid, view, fit == Fit::Tight);
         if fit != Fit::Tight {
             export_copy(ui, grid);
         }

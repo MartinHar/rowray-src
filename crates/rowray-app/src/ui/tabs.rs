@@ -34,11 +34,12 @@ pub(super) fn draw(ui: &mut egui::Ui, app: &RowrayApp, actions: &mut Vec<Action>
                 FileState::Cancelled => Some(t.muted),
                 _ => None,
             };
+            let title = file.title();
             let (open, close) = tab(
                 ui,
                 &t,
                 app.active == Some(file.id),
-                &file.name,
+                &title,
                 Some(&file.path.display().to_string()),
                 Some((kit::Icon::File, busy, color)),
             );

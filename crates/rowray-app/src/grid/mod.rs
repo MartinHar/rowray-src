@@ -164,6 +164,10 @@ pub struct ShellRequests {
     pub compare_with: bool,
     /// Native Calm: the inspector's × (hide the inspector).
     pub close_inspector: bool,
+    /// The Edit switch.
+    pub toggle_edit: bool,
+    /// Save the file.
+    pub save: bool,
 }
 
 /// One file's grid.
@@ -266,6 +270,15 @@ impl GridState {
         let ids: Vec<usize> = (0..self.layout.len()).collect();
         self.kinds = column_kinds(self.edit.rows(source, index), &ids, &self.formats);
         self.kinds_formats = self.formats.clone();
+    }
+
+    /// Stops every worker job of this grid (before the file is released).
+    pub fn stop_jobs(&mut self) {
+        self.search.cancel();
+        self.view.stop();
+        self.health.stop();
+        self.totals.cancel();
+        self.out.stop();
     }
 
     /// Hands the current edit layer to the jobs (search, sort and filter, check), so what

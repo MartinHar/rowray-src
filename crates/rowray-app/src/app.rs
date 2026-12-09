@@ -98,6 +98,8 @@ pub enum Action {
     ToggleInspector,
     /// Show the search in all open files window (Cmd/Ctrl+Shift+F).
     SearchAll,
+    /// Edit or save file `id` (step 20).
+    Edit(u64, EditAction),
 }
 
 /// The application.
@@ -128,6 +130,10 @@ pub struct RowrayApp {
     pub about: crate::ui::about::About,
     /// The search in all open files window.
     pub search_all: crate::search_all::SearchAll,
+    /// Quitting waits for unsaved files to be saved or dropped.
+    quitting: bool,
+    /// Every unsaved change was dealt with: the window may close.
+    quit_ok: bool,
 }
 
 impl RowrayApp {
@@ -153,6 +159,8 @@ impl RowrayApp {
             title: String::new(),
             about: Default::default(),
             search_all: Default::default(),
+            quitting: false,
+            quit_ok: false,
         }
     }
 
@@ -214,6 +222,8 @@ impl RowrayApp {
             }
         }
 
+        self.guard_quit(&ctx);
+        self.poll_saves(&ctx);
         // The tabs not shown take their search results too (search in all open files).
         crate::search_all::pump(&ctx, &mut self.files);
         ui::draw(ui, self, &mut actions);
@@ -266,7 +276,9 @@ impl RowrayApp {
         }
         let on_compare = self.active_compare().map(|c| c.id);
         let on_home = self.active.is_none();
+        let file = self.active_file().map(|f| f.id);
         ctx.input_mut(|i| {
+            Self::edit_keys(file, i, &mut actions);
             let dropped: Vec<PathBuf> = i
                 .raw
                 .dropped_files
@@ -373,14 +385,17 @@ impl RowrayApp {
                 }
             }
             Action::CycleTab(forward) => self.cycle_tab(forward),
-            Action::Close(id) => self.close(id),
+            Action::Close(id) => self.request_close(id),
+            Action::Edit(id, a) => self.edit_action(ctx, id, a),
             Action::Cancel(id) => {
                 if let Some(f) = self.file_mut(id) {
                     f.cancel();
                 }
             }
             Action::Reload(id) => {
-                if let Some(f) = self.file_mut(id) {
+                if !self.keeps_edits(id)
+                    && let Some(f) = self.file_mut(id)
+                {
                     let options = f.options.clone();
                     f.reopen(options);
                 }
@@ -391,7 +406,9 @@ impl RowrayApp {
                 }
             }
             Action::SetOptions(id, options) => {
-                if let Some(f) = self.file_mut(id) {
+                if !self.keeps_edits(id)
+                    && let Some(f) = self.file_mut(id)
+                {
                     f.reopen(options);
                 }
             }
@@ -499,3 +516,7 @@ mod tabs;
 
 #[path = "app_grids.rs"]
 mod grids;
+
+#[path = "app_edit.rs"]
+mod edit;
+pub use edit::EditAction;

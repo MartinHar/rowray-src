@@ -35,6 +35,12 @@ impl RowrayApp {
             if r.close_inspector && self.settings.inspector_visible {
                 actions.push(Action::ToggleInspector);
             }
+            if r.toggle_edit {
+                actions.push(Action::Edit(file.id, super::EditAction::Toggle));
+            }
+            if r.save {
+                actions.push(Action::Edit(file.id, super::EditAction::Save));
+            }
             if std::mem::take(&mut file.grid.search.search_all) {
                 actions.push(Action::SearchAll);
             }

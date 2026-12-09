@@ -104,11 +104,6 @@ impl HealthState {
             && self.made_at != self.edits.version
     }
 
-    /// Checks the file again (after edits): the next sync starts a new check.
-    pub fn run_again(&mut self) {
-        self.key = None;
-    }
-
     /// The last result, if it is still the file's.
     pub fn result(&self) -> Option<Arc<FileCheck>> {
         match &self.status {

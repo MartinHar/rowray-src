@@ -16,6 +16,7 @@ mod home;
 pub(crate) mod hover;
 mod icon_only;
 pub(crate) mod kit;
+pub mod save_prompt;
 pub mod search_all;
 mod segments;
 pub mod settings_menu;
@@ -50,6 +51,7 @@ pub fn draw(ui: &mut egui::Ui, app: &mut RowrayApp, actions: &mut Vec<Action>) {
     }
     app.about.show(ui.ctx());
     search_all::show(ui.ctx(), app);
+    save_prompt::show(ui.ctx(), app, actions);
     drop_overlay(ui);
 }
 

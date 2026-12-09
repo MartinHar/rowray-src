@@ -40,7 +40,7 @@ impl RowrayApp {
 
     pub(super) fn update_title(&mut self, ctx: &egui::Context) {
         let title = match (self.active_file(), self.active_compare()) {
-            (Some(f), _) => format!("{} — {}", f.name, crate::APP_NAME),
+            (Some(f), _) => format!("{} — {}", f.window_title(), crate::APP_NAME),
             (None, Some(c)) => format!("{} — {}", c.name(), crate::APP_NAME),
             (None, None) => crate::APP_NAME.to_owned(),
         };

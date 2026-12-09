@@ -3,6 +3,7 @@
 //! broken row's number.
 
 use eframe::egui::{self, Align2, FontId, Rect, pos2, vec2};
+use rowray_core::edit::Edits;
 use rowray_core::view::RowView;
 use rowray_core::{ColumnKind, Record};
 
@@ -38,6 +39,24 @@ pub(super) struct Paint<'a, 'u> {
     pub(super) search: &'a SearchState,
     /// The sort and filter view (`None`: grid rows are data rows).
     pub(super) row_view: Option<&'a RowView>,
+    /// Edited cells (marked).
+    pub(super) edits: &'a Edits,
+}
+
+/// Fill of an edited cell (the accent, light).
+fn edited_fill(t: &theme::Tokens) -> egui::Color32 {
+    t.accent.gamma_multiply(0.14)
+}
+
+/// The mark in an edited cell's top-right corner.
+fn corner_mark(painter: &egui::Painter, cell: Rect, t: &theme::Tokens) {
+    let s = 6.0;
+    let (r, top) = (cell.right() - 1.0, cell.top() + 1.0);
+    painter.add(egui::Shape::convex_polygon(
+        vec![pos2(r - s, top), pos2(r, top), pos2(r, top + s)],
+        t.accent,
+        egui::Stroke::NONE,
+    ));
 }
 
 impl Paint<'_, '_> {
@@ -72,6 +91,7 @@ impl Paint<'_, '_> {
             let row_rect =
                 Rect::from_min_size(pos2(g.body.left(), top), vec2(g.body.width(), row_h));
             let broken = broken_row(index, file_row);
+            let patch = self.edits.row(file_row);
             if broken.is_some() {
                 painter.rect_filled(row_rect, 0.0, t.warn_bg);
             } else if self.view.calm && row % 2 == 1 {
@@ -94,6 +114,14 @@ impl Paint<'_, '_> {
                     Rect::from_min_size(num_rect.min, vec2(3.0, row_h)),
                     0.0,
                     t.warn,
+                );
+            }
+            if patch.is_some() {
+                // A dot before the number marks a row with changes.
+                painter.circle_filled(
+                    pos2(num_rect.left() + 7.0, num_rect.center().y),
+                    2.5,
+                    t.accent,
                 );
             }
             painter.text(
@@ -133,8 +161,15 @@ impl Paint<'_, '_> {
                     Mark::Hit => Some(t.match_bg),
                     Mark::None => None,
                 };
+                let edited = patch.is_some_and(|p| p.get(c.id).is_some());
+                if edited {
+                    cell_painter.rect_filled(cell_rect, 0.0, edited_fill(t));
+                }
                 if let Some(fill) = fill {
                     cell_painter.rect_filled(cell_rect, 0.0, fill);
+                }
+                if edited {
+                    corner_mark(&cell_painter, cell_rect, t);
                 }
                 match rec.get(c.id) {
                     Some(field) => {

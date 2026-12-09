@@ -96,6 +96,8 @@ pub struct OutState {
     pub ask_export: bool,
     /// Export here without showing the Save dialog (tests).
     pub export_path: Option<PathBuf>,
+    /// Save As here without showing the Save dialog (tests).
+    pub save_as_path: Option<PathBuf>,
     /// What happened last.
     pub note: Option<Note>,
     save: Option<SaveDialog>,
@@ -113,6 +115,7 @@ impl Default for OutState {
             ask_copy: None,
             ask_export: false,
             export_path: None,
+            save_as_path: None,
             note: None,
             save: None,
             job: None,

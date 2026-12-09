@@ -56,9 +56,10 @@ fn lists(ui: &mut egui::Ui, t: &Tokens, app: &RowrayApp, actions: &mut Vec<Actio
     }
     for f in &app.files {
         let size = f.state.source().map(|s| format_bytes(s.file_len()));
+        let title = f.title();
         let item = Item {
             icon: kit::Icon::File,
-            name: &f.name,
+            name: &title,
             note: size.as_deref(),
             tip: &f.path.display().to_string(),
             selected: app.active == Some(f.id),

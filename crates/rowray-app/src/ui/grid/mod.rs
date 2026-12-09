@@ -6,6 +6,8 @@
 
 pub mod calm_search;
 mod detail;
+pub mod edit_bar;
+mod editor;
 mod export;
 mod filter;
 mod fit;
@@ -41,6 +43,7 @@ use crate::grid::{DrawStats, GridState};
 use crate::theme;
 
 pub use detail::{DETAIL_EMPTY, DETAIL_MAX_BYTES};
+pub use editor::{EDITOR_LABEL, MAX_CLEAR_CELLS, MAX_EDIT_BYTES};
 pub use export::{
     CLOSE_NOTE, COPY_BUTTON, COPY_TAB, EVERY_COLUMN, EXPORT_BUTTON, EXPORT_GO, EXPORT_TAB,
     OUT_TITLE, PROTECT, SHOWN_COLUMNS, STOP_OUT, WITH_HEADERS,
@@ -152,6 +155,7 @@ struct Col {
 /// Draws the grid of `view` into the rest of `ui`.
 pub fn show(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
     grid.sync(view.source, view.index);
+    grid.share_edits();
     sync::view(ui.ctx(), grid, view);
     // Toolbar, strip and grid sit flush, divided by lines (as in the mockup).
     ui.spacing_mut().item_spacing.y = 0.0;
@@ -165,6 +169,7 @@ pub fn show(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
         if grid.view.bar_open || grid.search.pending || grid.scroll_to.is_some() {
             grid.page = crate::grid::Page::Data;
         } else {
+            edit_bar::stale_line(ui, grid, view);
             health::show(ui, grid, view);
             export::sync(ui.ctx(), grid, view);
             export::dialog(ui.ctx(), grid, view);
@@ -173,6 +178,7 @@ pub fn show(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
     }
     strip::show(ui, grid, view);
     filter::note_lines(ui, grid);
+    edit_bar::stale_line(ui, grid, view);
     results::panel(ui, grid, view);
     if view.inspector {
         inspector::panel(ui, grid, view);
@@ -240,6 +246,7 @@ fn table(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
 
     let ctx = ui.ctx().clone();
     if keys::has_keyboard(&ctx) {
+        editor::keys(&ctx, grid, view);
         keys::keyboard(&ctx, grid, g.full_rows, total, n_visible);
     }
     // Wheel and trackpad: Shift (or a sideways swipe) scrolls sideways.
@@ -305,6 +312,7 @@ fn table(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
     let search = std::mem::take(&mut grid.search);
     let row_view = grid.view.current().cloned();
     let kinds = grid.kinds.clone();
+    let edits = std::sync::Arc::clone(grid.edit.edits());
     let rows = grid.read_rows(view.source, view.index, first, count);
     let paint = Paint {
         search: &search,
@@ -319,6 +327,7 @@ fn table(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
         g: &g,
         view,
         selection: &selection,
+        edits: &edits,
     };
     let out = paint.rows(rows, first, offset, &cols, cursor, hover, record);
     let fit = (!layout.is_fitted() && !rows.is_empty())
@@ -330,6 +339,7 @@ fn table(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
     };
     grid.drawn = out.drawn;
     grid.search = search;
+    editor::show(ui, grid, view, &g, &cols, first, offset);
     if let Some(widths) = fit {
         grid.layout.fit(widths);
         ui.ctx().request_repaint();
@@ -355,7 +365,7 @@ fn table(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
         grid.selection.click(kind, row, pos, mode);
         grid.cursor = Some((row, pos));
         grid.selecting = response.drag_started();
-        if double {
+        if double && !editor::double_click(grid, view) {
             grid.detail_open = true;
         }
     }

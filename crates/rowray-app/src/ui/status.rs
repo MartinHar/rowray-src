@@ -151,6 +151,28 @@ fn left(ui: &mut egui::Ui, file: &OpenFile, calm: bool, actions: &mut Vec<Action
         FileState::Failed { .. } => parts.push(plain("Couldn't open", t.text)),
         FileState::Cancelled => parts.push(plain("Cancelled", t.text)),
     }
+    // Editing: the changed cells, and the last note (saved, undo, why a cell can't be edited).
+    let edit = &file.grid.edit;
+    if edit.on || edit.is_dirty() || edit.note.is_some() {
+        let n = edit.edits().cell_count() as u64;
+        let mut text = match (edit.on, n) {
+            (true, 0) => "Editing".to_owned(),
+            (_, 0) => String::new(),
+            (_, n) => format!(
+                "{} cell{} changed",
+                format_count(n),
+                if n == 1 { "" } else { "s" }
+            ),
+        };
+        if let Some(note) = &edit.note {
+            if !text.is_empty() {
+                text.push_str(" · ");
+            }
+            text.push_str(note);
+        }
+        let color = if n > 0 { t.accent } else { t.muted };
+        parts.insert(1.min(parts.len()), plain(&text, color));
+    }
     let widths: Vec<f32> = parts.iter().map(|j| width(ui, j) + gap).collect();
     let has_chips = file.state.source().is_some();
     // Which parts to show: the first always; then the chips; then the others in order.
