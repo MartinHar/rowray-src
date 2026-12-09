@@ -1,6 +1,7 @@
 # Rowray (source)
 
 A fast, read-only viewer and comparer for CSV files up to 1 GB, for QA work. Windows and macOS.
+Editing (opt-in, save with `.bak`) is planned: steps 20–22 in `docs/specs/steps/`, DECISIONS 035.
 Rust + egui. Freeware, all rights reserved (see `LICENSE`). This is the **private** source repo;
 downloads and the user README live in the public repo `MartinHar/rowray`.
 

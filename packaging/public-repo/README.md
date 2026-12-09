@@ -58,6 +58,10 @@ free · no account · no internet connection needed
 
 - Search in all columns or one: plain text, match case, whole word or regex, with the exact
   number of matching cells, a results list and next / previous.
+- **Search in all open files** at once (`Mod+Shift+F`): one search runs in every open file,
+  and the matches are listed by file with a count each. Click a match to go to that file and
+  cell; each file also keeps the search, so its matches stay highlighted. Files that couldn't
+  be opened or weren't searched are named, never skipped silently.
 
 ### Totals
 
@@ -102,8 +106,32 @@ free · no account · no internet connection needed
 
 ![The same grid in the dark theme](images/grid-dark.png)
 
-Light, dark and system themes. Not planned: editing, formulas, charts, database connections,
-cloud features, accounts, telemetry.
+Light, dark and system themes. Not planned: formulas, charts, database connections, cloud
+features, accounts, telemetry.
+
+## Coming next: editing
+
+Editing is planned for the next versions. **It is not in Rowray 1.2.0**: today Rowray only
+reads your files. This is how it will work:
+
+- **Read-only until you say so.** Files still open read-only; an **Edit** switch per tab turns
+  editing on, so a file can't be changed by accident.
+- **Cells, rows and columns.** Edit cells with undo and redo; add, delete and duplicate rows;
+  paste blocks from Excel; fill down; find and replace (also with regex); add, rename and
+  delete columns. Edited cells are marked until you save.
+- **Safe saving.** **Save** replaces the file only after a warning and keeps the previous
+  version next to it as `name.bak`; **Save As** writes a new file. Saving writes a temporary
+  copy first, so a failed or stopped save leaves your file as it was. If the file changed on
+  disk in the meantime, Rowray asks before overwriting it.
+- **Nothing else changes.** The file keeps its encoding, delimiter, line endings and quoting;
+  rows you didn't edit are written back byte for byte, so a diff shows only your changes.
+  Values are saved exactly as typed: `007` stays `007`.
+- **Large files too.** Edits are kept beside the file until you save, so editing a 1 GB file
+  stays fast.
+- **See and undo your changes.** A list of every unsaved change, a compare of your edits with
+  the file on disk, and unsaved edits restored after a crash.
+
+This README will be updated when editing is released.
 
 ## How Rowray compares
 
@@ -181,6 +209,7 @@ Check a download against `SHA256SUMS.txt` from the same release:
 | `Mod+O` / `Mod+W` | Open a file / close the tab |
 | `Mod+1` … `Mod+9`, `Ctrl+Tab` | Switch tabs |
 | `Mod+F` | Search |
+| `Mod+Shift+F` | Search in all open files |
 | `Enter` / `Shift+Enter`, `F3` / `Shift+F3` | Next / previous match |
 | `Mod+G` | Go to row |
 | `Mod+A`, `Shift+arrows`, `Mod+click` | Select everything, stretch, add a range |
