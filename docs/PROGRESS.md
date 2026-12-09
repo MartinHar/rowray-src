@@ -9,9 +9,9 @@
 | Field | Value |
 |---|---|
 | **Current step** | 20 — Cell editing, undo & save |
-| **Status** | 🧪 Waiting for Martin's test |
+| **Status** | 🧪 Built; Martin tests at the end of the editing steps (20–22) |
 | **Current sub-task** | Built; hand tests 1–7 in "Manual tests for Martin" |
-| **Next action** | Martin runs hand tests 1–7; then step 20 done, step 21 next |
+| **Next action** | Start step 21 (rows, paste, find & replace). Step 20 hand tests 1–7 wait for Martin's test at the end; step 20 is marked done only after he confirms |
 | **Last updated** | 2026-12-09 |
 | **Latest version** | v1.2.0 (2026-12-09) · https://github.com/MartinHar/rowray/releases/tag/v1.2.0 |
 | **CI on `main`** | ✅ green 2026-12-03 (run 47149808346); manual-only from now on (DECISIONS 005) |
@@ -29,6 +29,8 @@
 <!-- Claude keeps this list: every hand test still waiting, with exact steps and expected
 results. When Martin reports, record the result in the step section and the session log,
 then move the test out of this list. -->
+
+> **2026-12-09 · Martin will run these at the end** (after the editing steps), not after each step. Keep adding each step's tests below; don't stop to wait for them. A step stays 🧪 until he confirms.
 
 **Step 20 — Cell editing, undo & save** (build: `cargo run --release -p rowray-app`; test files are in `fixtures-data/`, generated. Use copies, since saving changes them: e.g. `cp fixtures-data/transactions_10k.csv ~/Desktop/t.csv`)
 
@@ -527,6 +529,7 @@ Martin (2026-12-06): "can we please have the 1st Native Calm option as well?" �
 - Gates: fmt, clippy, 350 tests (44 ignored), deny ✓. One run had a failure in `tests/search.rs` while the machine was loaded (load ≈ 10); 20 reruns clean, not reproduced: watch for it.
 - DECISIONS 037. Fixtures regenerated in `fixtures-data/` (variants, 10k, 1 GB) for the hand tests.
 - Next: Martin's hand tests 1–7, then step 21.
+- Martin: "add a notes what I need to test I will do it at the end". The hand tests stay listed in "Manual tests for Martin"; work goes on with step 21, and step 20 stays 🧪 until he tests.
 
 ### 2026-12-09 · Release v1.2.0
 - Martin: hand tests 1–22 "all is good"; release it (version 1.2.0 chosen over 1.2.1: new feature, nothing skipped). Version bumped, CHANGELOG `[1.2.0]`, bug report placeholder 1.2.0; gates pass (326 tests).
