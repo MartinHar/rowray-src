@@ -64,3 +64,7 @@ harness = false
 [[bench]]
 name = "check"
 harness = false
+
+[[bench]]
+name = "edit"
+harness = false

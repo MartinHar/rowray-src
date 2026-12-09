@@ -103,6 +103,7 @@ impl<'a> Rows<'a> {
     }
 
     /// Parses data row `row` (with its edits) into `record`.
+    #[inline]
     pub fn read(&self, row: u64, parser: &mut FieldParser, record: &mut Record) {
         parser.parse(self.raw(row), record);
     }

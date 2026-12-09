@@ -54,3 +54,10 @@ path = "fuzz_targets/compare_any_bytes.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "fuzz_edit_save"
+path = "fuzz_targets/fuzz_edit_save.rs"
+test = false
+doc = false
+bench = false

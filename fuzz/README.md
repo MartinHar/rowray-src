@@ -9,6 +9,7 @@ Standalone crate (needs nightly and `cargo install cargo-fuzz`), not part of the
 | `number_any_bytes` | Number parser and streaming field reader: no panic, a number prints and reads back as the same value, the stream gives the same fields as the record parser. |
 | `check_any_bytes` | File check and column profile: no panic, finding rows ascending and in range, one profile per expected column. |
 | `compare_any_bytes` | Two files cut from one input, options from the first byte: no panic, every row of each file matched, only in one file, or with an empty key. |
+| `fuzz_edit_save` | Any bytes plus random cell edits, saved and indexed again: same row count, each edited cell reads back as typed, every other row and the header byte for byte. |
 
 ```sh
 cd fuzz

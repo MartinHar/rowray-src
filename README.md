@@ -44,4 +44,4 @@ perl -pi -e 's/\r$//' THIRD_PARTY_LICENSES.md
    updates the public README and docs from `packaging/public-repo/` (no code ever goes there).
 
 Fuzzing (nightly): `cd fuzz && cargo +nightly fuzz run <target> -- -max_total_time=600` for
-`load_any_bytes`, `index_any_bytes`, `number_any_bytes`, `check_any_bytes`, `compare_any_bytes`.
+`load_any_bytes`, `index_any_bytes`, `number_any_bytes`, `check_any_bytes`, `compare_any_bytes`, `fuzz_edit_save`.
