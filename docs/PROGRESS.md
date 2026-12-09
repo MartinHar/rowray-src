@@ -8,10 +8,10 @@
 ## Current status
 | Field | Value |
 |---|---|
-| **Current step** | 20 — Cell editing, undo & save |
-| **Status** | 🧪 Built; Martin tests at the end of the editing steps (20–22) |
-| **Current sub-task** | Built; hand tests 1–7 in "Manual tests for Martin" |
-| **Next action** | Start step 21 (rows, paste, find & replace). Step 20 hand tests 1–7 wait for Martin's test at the end; step 20 is marked done only after he confirms |
+| **Current step** | 21 — Rows, paste and find & replace (20 built, 🧪 tests at the end) |
+| **Status** | 🟦 In progress |
+| **Current sub-task** | Core row order layer (`RowId`, logical rows in `Rows`, history row steps) |
+| **Next action** | Build the core row order layer, then paste / fill / replace, then the app. Step 20 hand tests 1–7 wait for Martin at the end |
 | **Last updated** | 2026-12-09 |
 | **Latest version** | v1.2.0 (2026-12-09) · https://github.com/MartinHar/rowray/releases/tag/v1.2.0 |
 | **CI on `main`** | ✅ green 2026-12-03 (run 47149808346); manual-only from now on (DECISIONS 005) |
@@ -70,6 +70,7 @@ _Earlier:_ (The 2026-12-06 list — UX fixes after 1.0.0, 15b Native Calm, Setti
 | 15b | Native Calm layout (DECISIONS 025) | V1+ | ✅ | 2026-12-06 | 2026-12-06 | v1.1.0 / Martin ✓ 2026-12-06 |
 | 15c | Search in all open files (DECISIONS 036) | V1+ | ✅ | 2026-12-09 | 2026-12-09 | v1.2.0 / Martin ✓ 2026-12-09 |
 | 20 | Cell editing, undo & save (DECISIONS 037) | Edit | 🧪 | 2026-12-09 | | `40aa3f3` |
+| 21 | Rows, paste and find & replace | Edit | 🟦 | 2026-12-09 | | |
 | 21 | Rows, paste & find and replace | Edit | ⬜ | | | |
 | 22 | Columns, review changes & crash recovery | Edit | ⬜ | | | |
 | 16 | Validation rules | V2 | ⬜ | | | |
@@ -519,6 +520,27 @@ Martin (2026-12-06): "can we please have the 1st Native Calm option as well?" �
 - [ ] File changed in another program, then save: warning.
 - [ ] Windows: save over a file Excel has open: clear message, Save As works.
 - [ ] Close tab / quit with unsaved changes: prompt, each choice works.
+
+### Step 21 — Rows, paste and find & replace
+**Status:** 🟦 · **Started:** 2026-12-09
+**Plan**
+- [ ] Core: `RowId` (u32, high bit = new row; 4 bytes a row), `Edits` order list built on the first insert/delete, append-only new-row store (a new row starts as the file's column count of empty fields, a duplicate as the row's current line), cell patches keyed by `RowId`. `Rows` reads logical rows (`row_count`, `raw`, `original`, `id`, `source_row`); no order list = file order at no cost.
+- [ ] Core: history steps = row change (removed / added rows with positions) + cell changes, one undo step each; `insert_rows`, `delete_rows`, `duplicate_rows`.
+- [ ] Core readers on logical rows: `Haystack` built on `Rows`; check (line ends per row once reordered), totals segments, save writer (rows in logical order; moved file rows keep their bytes; a row that had no line end gets the file's when not last; new rows get the file's line end; broken rows edited are rewritten and counted).
+- [ ] Core: paste parser (TSV or CSV as Copy writes it, quotes, `\r\n`, one value as is, 50 MB cap), fill down, find & replace on a worker (search engine and options, `$1` in regex mode, preview count + first 20, 512 MB cap, Stop).
+- [ ] App: insert above/below (context menu, Cmd/Ctrl+Shift+=), delete rows (Cmd/Ctrl+−, confirm over 1 000), duplicate (Cmd/Ctrl+Shift+D); sorted/filtered view keeps the new rows shown and shifts its row numbers; paste (Cmd/Ctrl+V; "Add N rows?"; columns cut and counted), fill down (Cmd/Ctrl+D), find & replace window (Cmd/Ctrl+H: current cell / next / all, preview); status "N cells changed · M rows added · K rows deleted"; save note counts rewritten broken rows.
+- [ ] Tests: model property test with row ops + paste/fill/replace + undo/redo, saved file read back; paste parser; regex groups; UI tests; fuzz `fuzz_edit_save` with row ops; benches (order build on 1 GB, replace-all on 1 GB, empty layer).
+**Acceptance criteria** (copied from the step file)
+- [ ] Random sequences of insert / delete / duplicate / paste / fill / replace / undo / redo match the model; saved files read back equal to the model; untouched lines are byte-identical.
+- [ ] Building the row order layer for the 1 GB fixture: under 1 s; memory as stated.
+- [ ] Replace-all on the 1 GB fixture (a value in one column, ~5 M matches): within the search target + 50 %, cancellable, one undo step.
+- [ ] Paste over the edge counts what was cut; nothing is left out silently.
+- [ ] Benchmarks with an empty layer unchanged (within 3 %).
+**Martin tests by hand** (exact steps in "Manual tests for Martin" once built; he runs them at the end)
+- [ ] Insert, duplicate and delete rows in a sorted and filtered view; undo each.
+- [ ] Copy a block from Excel and paste it into Rowray (inside the grid and over the edge).
+- [ ] Find & replace with and without regex on a 1 GB file; Stop part-way; undo.
+- [ ] Save and open in Excel: rows are where expected.
 
 ## Session log
 
