@@ -198,6 +198,24 @@ pub enum Error {
         path: PathBuf,
     },
 
+    /// A replace would keep more changed text in memory than the edit limit.
+    #[error(
+        "This replace would change more than {limit_mb} MB of rows. Rowray keeps changes in \
+         memory until you save; for a rewrite this large, use a command-line tool (such as \
+         sed or Miller) on a copy of the file."
+    )]
+    ReplaceTooBig {
+        /// The limit, in MB.
+        limit_mb: u64,
+    },
+
+    /// Pasted text over the clipboard limit.
+    #[error("The pasted text is too large (over {limit_mb} MB). Paste less at a time.")]
+    PasteTooLarge {
+        /// The limit, in MB.
+        limit_mb: u64,
+    },
+
     /// The job was cancelled through its [`CancelToken`](crate::CancelToken).
     #[error("Cancelled.")]
     Cancelled,

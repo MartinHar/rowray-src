@@ -12,8 +12,11 @@
 //! readers are positions in that order ("logical" rows); changes are kept per [`RowId`],
 //! so they stay with their row when rows are added or deleted above it.
 
+mod bulk;
 mod history;
 mod order;
+mod paste;
+mod replace;
 mod rows;
 
 use std::collections::BTreeMap;
@@ -21,8 +24,11 @@ use std::collections::BTreeMap;
 use crate::export::push_field;
 use crate::record::{FieldParser, Record};
 
+pub use bulk::CellSet;
 pub use history::{CellChange, HISTORY_BYTES, History, Step};
 pub use order::RowsChange;
+pub use paste::{PasteFormat, Pasted, parse_paste};
+pub use replace::{CellReplace, PREVIEW, REPLACE_LIMIT, ReplacePlan, plan_replace};
 pub use rows::Rows;
 
 /// The high bit marks a row added since the file was opened.
@@ -207,24 +213,31 @@ impl Edits {
             .is_some_and(|p| p.cells.contains_key(&at.field))
     }
 
-    /// The row's line before any cell changes: the file's record or the added row's start.
-    fn base_line(&self, file: &Rows<'_>, id: RowId) -> Vec<u8> {
-        match id.file_row() {
-            Some(r) => file.file_original(u64::from(r)).to_vec(),
-            None => self.added_line(id).unwrap_or(&[]).to_vec(),
-        }
-    }
-
     /// Sets a cell to `value` and returns its value before. `file` gives the file's rows
     /// (its edits aren't read). A value equal to the row's own (the file's, or an added
     /// row's starting value) is no longer a change. A field past the end of a short row
     /// makes the row longer (the fields between are empty).
     pub fn set(&mut self, file: &Rows<'_>, at: CellAt, value: &[u8]) -> Box<[u8]> {
-        let base = self.base_line(file, at.row);
+        let mut parser = FieldParser::new(file.delimiter());
+        self.set_with(file, at, value, &mut parser, &mut Record::default())
+    }
+
+    /// [`Self::set`] with a parser and record to reuse (making a parser costs more than
+    /// setting a cell).
+    pub(crate) fn set_with(
+        &mut self,
+        file: &Rows<'_>,
+        at: CellAt,
+        value: &[u8],
+        parser: &mut FieldParser,
+        record: &mut Record,
+    ) -> Box<[u8]> {
         let delimiter = file.delimiter();
-        let mut parser = FieldParser::new(delimiter);
-        let mut record = Record::default();
-        parser.parse(&base, &mut record);
+        match at.row.file_row() {
+            Some(r) => parser.parse(file.file_original(u64::from(r)), record),
+            None => parser.parse(self.added_line(at.row).unwrap_or(&[]), record),
+        }
+        let record = &*record;
         let file_value = record.get(at.field).unwrap_or(&[]);
         let old = self.patches.remove(&at.row);
         let shown = old.as_ref().is_none_or(|p| p.shown);
@@ -247,7 +260,7 @@ impl Edits {
             cells_map.insert(at.field, value.into());
         }
         if let Some(cells) = cells.filter(|c| !c.is_empty()) {
-            let line = encode_line(&record, &cells, delimiter);
+            let line = encode_line(record, &cells, delimiter);
             let patch = RowPatch { cells, line, shown };
             self.bytes += patch.bytes();
             if shown {

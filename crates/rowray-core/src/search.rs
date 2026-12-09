@@ -122,13 +122,28 @@ impl Matcher {
         self.cell.find(cell).map(|m| m.range())
     }
 
+    /// `cell` with every match replaced by `with`, or `None` if nothing matches. With
+    /// `expand` (regex mode), `$1`, `${name}` and `$$` in `with` stand for groups and `$`;
+    /// otherwise `with` is put in as it is.
+    pub fn replace(&self, cell: &[u8], with: &[u8], expand: bool) -> Option<Vec<u8>> {
+        if !self.cell.is_match(cell) {
+            return None;
+        }
+        let out = if expand {
+            self.cell.replace_all(cell, with)
+        } else {
+            self.cell.replace_all(cell, regex::bytes::NoExpand(with))
+        };
+        Some(out.into_owned())
+    }
+
     /// The field searched, or `None` for all.
     pub fn column(&self) -> Option<usize> {
         self.column
     }
 
     /// `false` if `raw` (a row as stored) certainly has no matching cell, without parsing it.
-    fn may_match_row(&self, raw: &[u8]) -> bool {
+    pub(crate) fn may_match_row(&self, raw: &[u8]) -> bool {
         match &self.prefilter {
             Some(p) => memchr::memchr(b'"', raw).is_some() || p.is_match(raw),
             None => true,

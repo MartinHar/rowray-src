@@ -8,9 +8,11 @@ use std::hint::black_box;
 use std::time::Duration;
 
 use criterion::{Criterion, Throughput, criterion_group, criterion_main};
-use rowray_core::edit::{CellAt, Edits, RowId, Rows};
+use rowray_core::edit::{CellAt, CellSet, Edits, REPLACE_LIMIT, RowId, Rows, plan_replace};
 use rowray_core::save::{SaveFormat, write_temp};
+use rowray_core::search::Haystack;
 use rowray_core::{CancelToken, CsvSource, FieldParser, OpenOptions, Progress, Record, RowIndex};
+use rowray_core::{Matcher, SearchMode, SearchQuery};
 
 const READ_SIZE: u64 = 32 << 20;
 
@@ -102,5 +104,67 @@ fn save(c: &mut Criterion) {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-criterion_group!(benches, read, save);
+/// The order list on the first row change (target < 1 s), and a replace in one column:
+/// planned, then applied (target: the search target + 50 %, 4.5 s).
+fn rows_and_replace(c: &mut Criterion) {
+    let mb: u64 = std::env::var("ROWRAY_BENCH_SAVE_MB")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(1024);
+    let path =
+        std::env::temp_dir().join(format!("rowray-bench-replace-{}.csv", std::process::id()));
+    let (source, index) = open(&path, mb << 20);
+    let file = Rows::of(&source, &index);
+    let n = index.row_count();
+    let mut g = c.benchmark_group("edit");
+    g.sample_size(10);
+    g.bench_function("first_row_delete_1gb", |b| {
+        b.iter(|| {
+            let mut e = Edits::new();
+            black_box(e.delete_rows(n, &[n / 2]));
+            black_box(e.logical_rows(n))
+        })
+    });
+    // Currency column (10): USD is about 28 % of rows.
+    let matcher = Matcher::new(&SearchQuery {
+        text: "USD".into(),
+        mode: SearchMode::Plain,
+        match_case: true,
+        whole_word: true,
+        column: Some(10),
+    })
+    .expect("valid query");
+    let hay = Haystack::of_rows(file);
+    g.measurement_time(Duration::from_secs(30));
+    g.bench_function("replace_1gb_plan_and_apply", |b| {
+        b.iter(|| {
+            let (cancel, progress) = (CancelToken::new(), Progress::default());
+            let plan = plan_replace(
+                &hay,
+                &matcher,
+                b"US$",
+                false,
+                REPLACE_LIMIT,
+                &cancel,
+                &progress,
+            )
+            .expect("under the limit");
+            let cells: Vec<CellSet> = plan
+                .cells
+                .into_iter()
+                .map(|c| (c.row, c.field, c.after))
+                .collect();
+            let mut e = Edits::new();
+            let changes = e
+                .set_cells(&file, &cells, &cancel, &progress)
+                .expect("applied");
+            black_box((changes.len(), e.bytes()))
+        })
+    });
+    g.finish();
+    drop(source);
+    let _ = std::fs::remove_file(&path);
+}
+
+criterion_group!(benches, read, save, rows_and_replace);
 criterion_main!(benches);
