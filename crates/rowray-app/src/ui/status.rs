@@ -151,18 +151,17 @@ fn left(ui: &mut egui::Ui, file: &OpenFile, calm: bool, actions: &mut Vec<Action
         FileState::Failed { .. } => parts.push(plain("Couldn't open", t.text)),
         FileState::Cancelled => parts.push(plain("Cancelled", t.text)),
     }
-    // Editing: the changed cells, and the last note (saved, undo, why a cell can't be edited).
+    // Editing: the changed cells and rows, and the last note (saved, undo, why a cell can't be edited).
     let edit = &file.grid.edit;
     if edit.on || edit.is_dirty() || edit.note.is_some() {
-        let n = edit.edits().cell_count() as u64;
-        let mut text = match (edit.on, n) {
-            (true, 0) => "Editing".to_owned(),
-            (_, 0) => String::new(),
-            (_, n) => format!(
-                "{} cell{} changed",
-                format_count(n),
-                if n == 1 { "" } else { "s" }
-            ),
+        let e = edit.edits();
+        let summary =
+            crate::ui::change_summary(e.cell_count() as u64, e.rows_added(), e.rows_deleted());
+        let changed = !summary.is_empty();
+        let mut text = if !changed && edit.on {
+            "Editing".to_owned()
+        } else {
+            summary
         };
         if let Some(note) = &edit.note {
             if !text.is_empty() {
@@ -170,7 +169,7 @@ fn left(ui: &mut egui::Ui, file: &OpenFile, calm: bool, actions: &mut Vec<Action
             }
             text.push_str(note);
         }
-        let color = if n > 0 { t.accent } else { t.muted };
+        let color = if changed { t.accent } else { t.muted };
         parts.insert(1.min(parts.len()), plain(&text, color));
     }
     let widths: Vec<f32> = parts.iter().map(|j| width(ui, j) + gap).collect();

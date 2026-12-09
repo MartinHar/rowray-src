@@ -50,12 +50,14 @@ pub(super) struct Bar {
     pub(super) step: Option<bool>,
 }
 
-/// Search keys (Cmd/Ctrl+F, F3), polling and the automatic first jump; `None` before the
+/// Search keys (Cmd/Ctrl+F, F3, and find & replace's), polling and the automatic first jump; `None` before the
 /// columns are read.
 pub(super) fn begin(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) -> Option<Bar> {
     let columns = grid.columns().cloned()?;
-    let (find, prev, next) = ui.input_mut(|i| {
+    let (replace, find, prev, next) = ui.input_mut(|i| {
         (
+            // Before Cmd+F: it would match ⌘⌥F too (egui ignores the extra Alt).
+            i.consume_shortcut(&super::replace::shortcut()),
             i.consume_key(Modifiers::COMMAND, Key::F),
             // Shift first: a plain key also matches the key with Shift held.
             i.consume_key(Modifiers::SHIFT, Key::F3),
@@ -64,6 +66,9 @@ pub(super) fn begin(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) ->
     });
     if find {
         grid.search.focus = true;
+    }
+    if replace && grid.edit.on {
+        super::replace::open(grid);
     }
     if let Some((source, index)) = view.shared {
         grid.search.resume(ui.ctx(), source, index);
@@ -440,7 +445,7 @@ fn column_choice(
 }
 
 /// The cell under the cursor, as (row, field).
-fn cursor_cell(grid: &GridState) -> Option<CellRef> {
+pub(super) fn cursor_cell(grid: &GridState) -> Option<CellRef> {
     let (row, pos) = grid.cursor?;
     let field = *grid.layout.visible().get(pos)?;
     Some(CellRef { row, field })

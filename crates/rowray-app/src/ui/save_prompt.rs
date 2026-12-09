@@ -33,7 +33,9 @@ pub fn show(ctx: &egui::Context, app: &RowrayApp, actions: &mut Vec<Action>) {
     };
     let id = f.id;
     let name = f.name.as_str();
-    let cells = f.grid.edit.edits().cell_count();
+    let e = f.grid.edit.edits();
+    let changes =
+        crate::ui::change_summary(e.cell_count() as u64, e.rows_added(), e.rows_deleted());
     let mut out: Option<EditAction> = None;
     let mut closed = false;
     let wid = egui::Id::unique(("save-prompt", id));
@@ -66,11 +68,10 @@ pub fn show(ctx: &egui::Context, app: &RowrayApp, actions: &mut Vec<Action>) {
             };
             dialog::show(ctx, wid, WIDTH, |ui| {
                 dialog::header(ui, Some(kit::Icon::File), "Unsaved changes", &mut closed);
-                ui.label(format!(
-                    "Save the {} changed cell{} in {name} {why}?",
-                    crate::ui::format_count(cells as u64),
-                    if cells == 1 { "" } else { "s" },
-                ));
+                ui.label(format!("Save the changes to {name} {why}?"));
+                if !changes.is_empty() {
+                    dialog::note(ui, &format!("{changes}."));
+                }
                 dialog::note(ui, &format!("Saving keeps the original as {name}.bak."));
                 dialog::footer(ui, "", |ui| {
                     if kit::primary(ui, None, SAVE).clicked() {

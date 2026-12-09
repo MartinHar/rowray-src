@@ -121,7 +121,7 @@ pub struct RowrayApp {
     config: AppConfig,
     started: bool,
     focused: bool,
-    /// Frame times for the debug overlay (Cmd/Ctrl+Shift+D).
+    /// Frame times for the debug overlay (Cmd/Ctrl+Alt+Shift+D).
     pub frame_stats: FrameStats,
     cpu_usage: Option<f32>,
     /// The window title last sent.
@@ -294,8 +294,9 @@ impl RowrayApp {
                 }
                 _ => actions.extend(dropped.into_iter().map(Action::Open)),
             }
+            // Cmd/Ctrl+Shift+D (without Alt) is the grid's Duplicate rows.
             if i.consume_key(
-                egui::Modifiers::COMMAND | egui::Modifiers::SHIFT,
+                egui::Modifiers::COMMAND | egui::Modifiers::SHIFT | egui::Modifiers::ALT,
                 egui::Key::D,
             ) {
                 self.frame_stats.open = !self.frame_stats.open;

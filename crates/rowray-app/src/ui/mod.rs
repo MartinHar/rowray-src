@@ -195,6 +195,25 @@ pub fn format_count(n: u64) -> String {
     group_digits(&n.to_string())
 }
 
+/// "3 cells changed · 2 rows added · 1 row deleted": the parts that aren't zero, or "".
+pub fn change_summary(cells: u64, added: u64, deleted: u64) -> String {
+    let part = |n: u64, what: &str, done: &str| {
+        (n > 0).then(|| {
+            let s = if n == 1 { "" } else { "s" };
+            format!("{} {what}{s} {done}", format_count(n))
+        })
+    };
+    [
+        part(cells, "cell", "changed"),
+        part(added, "row", "added"),
+        part(deleted, "row", "deleted"),
+    ]
+    .into_iter()
+    .flatten()
+    .collect::<Vec<_>>()
+    .join(" · ")
+}
+
 /// A decimal with its whole part grouped like [`format_count`]; the decimals are shown
 /// exactly (`-1234567.50` → `-1,234,567.50`).
 pub fn format_decimal(d: &rowray_core::Decimal) -> String {

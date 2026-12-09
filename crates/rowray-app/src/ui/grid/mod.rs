@@ -19,8 +19,10 @@ mod inspector;
 mod keys;
 pub mod menu;
 mod profile;
+pub mod replace;
 mod results;
 mod rows;
+pub mod rows_edit;
 mod search;
 mod search_menu;
 mod sync;
@@ -155,6 +157,7 @@ struct Col {
 /// Draws the grid of `view` into the rest of `ui`.
 pub fn show(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
     grid.sync(view.source, view.index);
+    crate::grid::bulk::poll_bulk(ui.ctx(), grid);
     grid.share_edits();
     sync::view(ui.ctx(), grid, view);
     // Toolbar, strip and grid sit flush, divided by lines (as in the mockup).
@@ -179,6 +182,7 @@ pub fn show(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
     strip::show(ui, grid, view);
     filter::note_lines(ui, grid);
     edit_bar::stale_line(ui, grid, view);
+    edit_bar::bulk_line(ui, grid);
     results::panel(ui, grid, view);
     if view.inspector {
         inspector::panel(ui, grid, view);
@@ -207,6 +211,8 @@ pub fn show(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
     export::sync(ui.ctx(), grid, view);
     skipped::window(ui.ctx(), grid, view);
     export::dialog(ui.ctx(), grid, view);
+    rows_edit::confirm(ui.ctx(), grid, view);
+    replace::window(ui.ctx(), grid, view);
 }
 
 fn table(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
@@ -371,6 +377,8 @@ fn table(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
     }
     if view.calm {
         menu::cells(&response, grid, view);
+    } else if editor::can_edit(grid, view) {
+        response.context_menu(|ui| rows_edit::menu_items(ui, grid, view));
     }
     if grid.selecting {
         drag_select(ui, grid, &response, &g, first, offset, &cols, total);

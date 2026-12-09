@@ -92,3 +92,28 @@ pub(super) fn stale_line(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_
         }
     }
 }
+
+/// The Stop button of a big change.
+pub const STOP_CHANGE: &str = "Stop";
+
+/// While a big change runs on a worker: what it is, how far, and Stop.
+pub(super) fn bulk_line(ui: &mut egui::Ui, grid: &mut GridState) {
+    let Some(job) = &grid.edit.bulk else {
+        return;
+    };
+    let t = crate::theme::tokens(ui);
+    let mut stop = false;
+    egui::Frame::new()
+        .inner_margin(egui::Margin::symmetric(12, 4))
+        .show(ui, |ui| {
+            ui.horizontal(|ui| {
+                let pct = (job.progress.fraction() * 100.0).floor();
+                let text = format!("{}… {pct:.0} %", job.what);
+                ui.label(egui::RichText::new(text).color(t.muted).small());
+                stop = kit::small_button(ui, None, STOP_CHANGE).clicked();
+            });
+        });
+    if stop {
+        job.cancel.cancel();
+    }
+}

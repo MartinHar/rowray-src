@@ -3,11 +3,14 @@
 //! frame, from the mapped file through the row index (no row cache: one screen parses in
 //! about 10 µs).
 
+pub mod bulk;
 pub mod cell;
+pub mod columns;
 pub mod edit;
 pub mod health;
 pub mod layout;
 pub mod out;
+pub mod replace;
 pub mod search;
 pub mod selection;
 pub mod totals;
@@ -20,6 +23,7 @@ use rowray_core::{
     header_hash,
 };
 
+pub use columns::{Columns, MAX_COLUMNS};
 pub use health::{HealthState, HealthStatus, Page};
 pub use layout::ColumnLayout;
 pub use search::SearchState;
@@ -33,87 +37,6 @@ pub use view::ViewState;
 pub const MAX_ROW_BYTES: usize = 256 << 10;
 /// Shown in cells that lie past [`MAX_ROW_BYTES`] of a very long row.
 pub const ROW_CUT_MARK: &str = "… (row too long to show here)";
-
-/// Most columns the grid shows. A file (or one broken row) with more fields would
-/// otherwise make the grid allocate a name and a layout entry per field; the fields past
-/// this are counted and reported, never silently dropped.
-pub const MAX_COLUMNS: usize = 16_384;
-
-/// Names of the grid's columns.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Columns {
-    names: Vec<String>,
-    expected: usize,
-    /// Columns past [`MAX_COLUMNS`] that the grid doesn't show.
-    not_shown: u64,
-}
-
-impl Columns {
-    /// Header names as stored ("Column N" without a header, or for a header with fewer
-    /// names), plus "extra N" columns for rows with more fields than expected, so no field
-    /// is out of sight.
-    pub fn new(source: &CsvSource, index: &RowIndex) -> Self {
-        let widest = index.broken().iter().map(|b| b.fields).max().unwrap_or(0);
-        let all = index.expected_fields().max(widest);
-        let total = usize::try_from(all).map_or(MAX_COLUMNS, |n| n.min(MAX_COLUMNS));
-        let expected = usize::try_from(index.expected_fields()).map_or(total, |n| n.min(total));
-        let mut header = Vec::new();
-        if let Some(range) = index.header_range() {
-            let mut record = Record::default();
-            let bytes = &source.bytes()[range];
-            FieldParser::new(source.dialect().delimiter)
-                .parse(&bytes[..bytes.len().min(MAX_ROW_BYTES)], &mut record);
-            header.extend(
-                record
-                    .iter()
-                    .map(|f| cell::grid_text(f, 200).text)
-                    .take(total),
-            );
-        }
-        let names = (0..total)
-            .map(|i| match header.get(i) {
-                Some(n) => n.clone(),
-                None if i < expected => format!("Column {}", i + 1),
-                None => format!("extra {}", i + 1 - expected),
-            })
-            .collect();
-        Columns {
-            names,
-            expected,
-            not_shown: all.saturating_sub(total as u64),
-        }
-    }
-
-    /// Columns the file has past [`MAX_COLUMNS`], which the grid doesn't show.
-    pub fn not_shown(&self) -> u64 {
-        self.not_shown
-    }
-
-    /// Column count, extra columns included.
-    pub fn len(&self) -> usize {
-        self.names.len()
-    }
-
-    /// No columns (an empty file).
-    pub fn is_empty(&self) -> bool {
-        self.names.is_empty()
-    }
-
-    /// Name of column `id`.
-    pub fn name(&self, id: usize) -> &str {
-        self.names.get(id).map_or("", String::as_str)
-    }
-
-    /// `true` for a column only some broken rows have.
-    pub fn is_extra(&self, id: usize) -> bool {
-        id >= self.expected
-    }
-
-    /// Columns every row should have (the header's count), without extra columns.
-    pub fn expected(&self) -> usize {
-        self.expected
-    }
-}
 
 /// Go to row: the text typed and the last error.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

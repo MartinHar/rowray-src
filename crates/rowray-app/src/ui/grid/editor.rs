@@ -17,7 +17,7 @@ pub const EDITOR_LABEL: &str = "Cell value";
 /// Longest value edited in the grid.
 pub const MAX_EDIT_BYTES: usize = 64 << 10;
 /// Most cells Delete clears at once.
-pub const MAX_CLEAR_CELLS: u64 = 100_000;
+pub const MAX_CLEAR_CELLS: u64 = super::rows_edit::MAX_CELLS;
 
 /// Where the cursor goes after a commit.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -31,15 +31,20 @@ enum After {
 
 /// Editing is possible now: the switch is on and the full index is there.
 pub(super) fn can_edit(grid: &GridState, view: &View<'_>) -> bool {
-    grid.edit.on && view.shared.is_some()
+    grid.edit.on && view.shared.is_some() && grid.edit.bulk.is_none()
 }
 
 /// Grid keys of edit mode, before the grid's own (which then don't see them). Only while
 /// no editor is open and the grid has the keyboard.
 pub(super) fn keys(ctx: &egui::Context, grid: &mut GridState, view: &View<'_>) {
-    if !can_edit(grid, view) || grid.edit.editor.is_some() || grid.out.dialog.is_some() {
+    if !can_edit(grid, view)
+        || grid.edit.editor.is_some()
+        || grid.out.dialog.is_some()
+        || grid.edit.confirm.is_some()
+    {
         return;
     }
+    super::rows_edit::keys(ctx, grid, view);
     let (mut open, mut typed, mut clear, mut undo, mut redo) = (false, None, false, false, false);
     ctx.input_mut(|i| {
         redo = i.consume_key(Modifiers::COMMAND | Modifiers::SHIFT, Key::Z)
@@ -73,7 +78,7 @@ pub(super) fn keys(ctx: &egui::Context, grid: &mut GridState, view: &View<'_>) {
         undo_redo(grid, view, true);
     }
     if clear {
-        clear_selection(grid, view);
+        clear_selection(ctx, grid, view);
     }
     if open || typed.is_some() {
         open_at_cursor(grid, view, typed);
@@ -276,8 +281,11 @@ fn move_to(grid: &mut GridState, r: u64, c: usize) {
     grid.scroll_to_col = Some(c);
 }
 
-/// Empties the selected cells, as one undo step.
-fn clear_selection(grid: &mut GridState, view: &View<'_>) {
+/// Empties the selected cells, as one undo step (on a worker when many).
+fn clear_selection(ctx: &egui::Context, grid: &mut GridState, view: &View<'_>) {
+    let Some(shared) = view.shared else {
+        return;
+    };
     let total = grid.row_total(view.index);
     let blocks = grid.selection.blocks(grid.layout.visible(), total);
     let cells: u64 = blocks
@@ -299,13 +307,15 @@ fn clear_selection(grid: &mut GridState, view: &View<'_>) {
         for pos in b.rows.clone() {
             let row = grid.file_row(pos);
             for &field in &b.fields {
-                set.push((row, field, Vec::new()));
+                set.push((row, field, Box::default()));
             }
         }
     }
-    if grid.edit.set_cells(view.source, view.index, set) {
-        grid.share_edits();
-    }
+    let change = crate::grid::edit::Change {
+        insert: None,
+        cells: set,
+    };
+    crate::grid::bulk::apply(ctx, grid, shared, change, "Clearing cells");
 }
 
 /// Undoes or redoes a step and puts the cursor on its first cell (if it is shown).

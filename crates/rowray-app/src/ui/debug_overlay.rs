@@ -1,4 +1,4 @@
-//! Debug overlay (Cmd/Ctrl+Shift+D, from Braceray): frame times and grid numbers, for
+//! Debug overlay (Cmd/Ctrl+Alt+Shift+D, from Braceray): frame times and grid numbers, for
 //! checking the 16 ms frame budget while scrolling. Never shows cell values.
 
 use std::collections::VecDeque;

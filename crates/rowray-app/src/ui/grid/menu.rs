@@ -55,6 +55,10 @@ pub(super) fn cells(response: &egui::Response, grid: &mut GridState, view: &View
             });
             ui.close();
         }
+        if super::editor::can_edit(grid, view) {
+            ui.separator();
+            super::rows_edit::menu_items(ui, grid, view);
+        }
         let column = grid
             .cursor
             .and_then(|(_, pos)| grid.layout.visible().get(pos).copied());

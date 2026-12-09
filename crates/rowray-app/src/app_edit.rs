@@ -383,16 +383,32 @@ fn put_in_place(f: &mut OpenFile, written: save_flow::Written, then: Then) -> Op
     match written.commit() {
         Ok(stats) => {
             f.grid.edit.saved();
-            let cells = stats.cells_changed;
+            let mut what = crate::ui::change_summary(
+                stats.cells_changed,
+                stats.rows_added,
+                stats.rows_deleted,
+            );
+            if stats.broken_rewritten > 0 {
+                let n = stats.broken_rewritten;
+                what.push_str(&format!(
+                    "{}{} broken row{} rewritten",
+                    if what.is_empty() { "" } else { " · " },
+                    crate::ui::format_count(n),
+                    if n == 1 { " was" } else { "s were" },
+                ));
+            }
+            let what = if what.is_empty() {
+                String::new()
+            } else {
+                format!(": {what}")
+            };
             f.grid.edit.note = Some(match bak {
                 Some(b) => format!(
-                    "Saved: {} cell{} changed. The previous version is {}.",
-                    crate::ui::format_count(cells),
-                    if cells == 1 { "" } else { "s" },
+                    "Saved{what}. The previous version is {}.",
                     b.file_name()
                         .map_or_else(String::new, |n| n.to_string_lossy().into()),
                 ),
-                None => format!("Saved as {}.", path.display()),
+                None => format!("Saved as {}{what}.", path.display()),
             });
             if then != Then::Close {
                 f.reopen_saved(&path);

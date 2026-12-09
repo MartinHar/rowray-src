@@ -4,8 +4,8 @@
 
 use std::sync::Arc;
 
-use rowray_core::edit::{CellAt, CellChange, Edits, History, Rows, RowsChange, Step};
-use rowray_core::{CsvSource, RowIndex};
+use rowray_core::edit::{CellSet, Edits, History, Rows, RowsChange, Step};
+use rowray_core::{CancelToken, CsvSource, Progress, RowIndex};
 
 /// The edit layer as a job reads it, and its version.
 #[derive(Debug, Clone, Default)]
@@ -31,6 +31,30 @@ pub struct CellEditor {
     pub typed: bool,
 }
 
+/// A change to make as one undo step: rows added at a logical position (as CSV lines),
+/// then cells set (logical rows after the rows are added).
+#[derive(Debug, Clone, Default)]
+pub struct Change {
+    /// Where to add rows, and their starting lines.
+    pub insert: Option<(u64, Vec<Box<[u8]>>)>,
+    /// Cells to set.
+    pub cells: Vec<CellSet>,
+}
+
+impl Change {
+    /// Cells and rows it touches (to decide between now and a worker).
+    pub fn size(&self) -> usize {
+        self.cells.len() + self.insert.as_ref().map_or(0, |(_, l)| l.len())
+    }
+}
+
+/// A change was made.
+#[derive(Debug, Clone)]
+pub struct Changed {
+    /// Rows added or deleted (views follow them).
+    pub rows: Option<RowsChange>,
+}
+
 /// What an undo or redo did.
 #[derive(Debug, Clone)]
 pub struct Applied {
@@ -53,7 +77,32 @@ pub struct EditState {
     pub editor: Option<CellEditor>,
     /// A message for the status line (history dropped old steps, nothing to undo…).
     pub note: Option<String>,
+    /// A big change running on a worker (editing waits).
+    pub bulk: Option<crate::grid::bulk::BulkJob>,
+    /// A question before a change.
+    pub confirm: Option<Confirm>,
+    /// Find & replace.
+    pub replace: crate::grid::replace::ReplaceState,
 }
+
+/// A question before a change.
+#[derive(Debug, Clone)]
+pub enum Confirm {
+    /// Delete these logical rows (more than [`CONFIRM_ROWS`]).
+    DeleteRows(Vec<u64>),
+    /// A paste reaches past the last row: add `rows` rows and paste.
+    AddRows {
+        /// The paste with the rows to add.
+        change: Change,
+        /// Rows it adds.
+        rows: u64,
+        /// What was left out, if anything (columns past the last one).
+        note: Option<String>,
+    },
+}
+
+/// Deleting more rows than this asks first.
+pub const CONFIRM_ROWS: usize = 1_000;
 
 /// The rows of `source` without edits (the file as mapped).
 fn base<'a>(source: &'a CsvSource, index: &'a RowIndex) -> Rows<'a> {
@@ -102,77 +151,68 @@ impl EditState {
         index: &RowIndex,
         cells: impl IntoIterator<Item = (u64, usize, Vec<u8>)>,
     ) -> bool {
-        self.change(source, index, None, cells)
-    }
-
-    /// Rows added or deleted (already applied) and then cells set, as one undo step.
-    fn change(
-        &mut self,
-        source: &CsvSource,
-        index: &RowIndex,
-        rows: Option<RowsChange>,
-        cells: impl IntoIterator<Item = (u64, usize, Vec<u8>)>,
-    ) -> bool {
-        let file = base(source, index);
-        let mut changes = Vec::new();
-        for (row, field, value) in cells {
-            let Some(id) = file.with_edits(&self.edits).id(row) else {
-                continue;
-            };
-            let at = CellAt { row: id, field };
-            let before = Arc::make_mut(&mut self.edits).set(&file, at, &value);
-            if *before != *value {
-                changes.push(CellChange {
-                    at,
-                    before,
-                    after: value.into_boxed_slice(),
-                });
-            }
-        }
-        let step = Step {
-            rows: rows.filter(|r| !r.is_empty()),
-            cells: changes,
+        let cells = cells
+            .into_iter()
+            .map(|(r, f, v)| (r, f, v.into_boxed_slice()))
+            .collect();
+        let change = Change {
+            insert: None,
+            cells,
         };
-        if step.is_empty() {
-            return false;
-        }
-        let dropped = self.history.dropped();
-        self.history.push(step);
-        self.changed(dropped);
-        true
+        self.apply(source, index, change).is_some()
     }
 
-    /// Adds rows starting as `lines` at logical position `at`, then sets `cells` (in the
-    /// new numbering), as one undo step. Returns the rows change (for views to follow).
-    pub fn insert_rows(
+    /// Makes `change` now, as one undo step (small changes: big ones run as a
+    /// [`BulkJob`](crate::grid::bulk::BulkJob)). `None` if nothing changed.
+    pub fn apply(
         &mut self,
         source: &CsvSource,
         index: &RowIndex,
-        at: u64,
-        lines: Vec<Box<[u8]>>,
-        cells: impl IntoIterator<Item = (u64, usize, Vec<u8>)>,
-    ) -> Option<RowsChange> {
-        if lines.is_empty() {
-            return None;
-        }
-        let ch = Arc::make_mut(&mut self.edits).insert_rows(index.row_count(), at, lines);
-        self.change(source, index, Some(ch.clone()), cells);
-        Some(ch)
+        change: Change,
+    ) -> Option<Changed> {
+        let file = base(source, index);
+        let edits = Arc::make_mut(&mut self.edits);
+        let rows = change
+            .insert
+            .map(|(at, lines)| edits.insert_rows(index.row_count(), at, lines));
+        // Never cancelled: the token is this call's own.
+        let cells = edits
+            .set_cells(
+                &file,
+                &change.cells,
+                &CancelToken::new(),
+                &Progress::default(),
+            )
+            .unwrap_or_default();
+        self.record(Step { rows, cells })
+    }
+
+    /// Takes the layer a bulk job made from this one (same version) and its step.
+    pub fn adopt(&mut self, edits: Edits, step: Step) -> Option<Changed> {
+        self.edits = Arc::new(edits);
+        self.record(step)
     }
 
     /// Deletes the rows at logical positions `rows`, as one undo step.
-    pub fn delete_rows(
-        &mut self,
-        source: &CsvSource,
-        index: &RowIndex,
-        rows: &[u64],
-    ) -> Option<RowsChange> {
+    pub fn delete_rows(&mut self, index: &RowIndex, rows: &[u64]) -> Option<Changed> {
         let ch = Arc::make_mut(&mut self.edits).delete_rows(index.row_count(), rows);
-        if ch.is_empty() {
+        self.record(Step {
+            rows: Some(ch),
+            cells: Vec::new(),
+        })
+    }
+
+    fn record(&mut self, mut step: Step) -> Option<Changed> {
+        step.rows = step.rows.filter(|r| !r.is_empty());
+        step.cells.retain(|c| c.before != c.after);
+        if step.is_empty() {
             return None;
         }
-        self.change(source, index, Some(ch.clone()), []);
-        Some(ch)
+        let rows = step.rows.clone();
+        let dropped = self.history.dropped();
+        self.history.push(step);
+        self.changed(dropped);
+        Some(Changed { rows })
     }
 
     /// Undoes the last step (`None`: nothing to undo).
