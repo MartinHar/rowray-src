@@ -20,6 +20,7 @@ mod profile;
 mod results;
 mod rows;
 mod search;
+mod search_menu;
 mod sync;
 mod toolbar;
 
@@ -63,10 +64,12 @@ pub use inspector::{
 };
 pub use profile::{distinct_text, empty_link_label, type_text};
 pub use results::RESULTS_LIST;
+pub(crate) use results::hit_line;
 pub use search::{
     ALL_COLUMNS, CLEAR_HISTORY, CLEAR_SEARCH, HISTORY, MATCH_CASE, NEXT, PREVIOUS, REGEX, RESULTS,
     SEARCH_HINT, STOP_SEARCH, WHOLE_WORD, count_text,
 };
+pub use search_menu::SEARCH_ALL_ITEM;
 pub use skipped::SKIPPED_TITLE;
 pub use strip::{DETAILS_LABEL, GOTO_HINT, GOTO_LABEL, NEXT_BROKEN, SHOW_ALL_COLUMNS};
 pub use toolbar::{CLEAR_SORT_MENU, COMPARE_WITH, DATA_VIEW, MORE_LABEL, SHOW_SPACES, SORT_LABEL};

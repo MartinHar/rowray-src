@@ -114,6 +114,11 @@ pub struct SearchState {
     pub history_add: Option<String>,
     /// The user asked to clear the history (taken by the app).
     pub history_clear: bool,
+    /// The user asked for the search in all open files window (taken by the app).
+    pub search_all: bool,
+    /// Match to make current and move to when the grid is next drawn (a click in the
+    /// search in all open files window).
+    pub select_hit: Option<usize>,
     results: Option<Results>,
     running: Option<Running>,
     /// Move to the first match at or after the cursor once it has been found.
@@ -380,6 +385,15 @@ impl SearchState {
         r.current = Some(i);
         self.list_follow = true;
         Some((r.hits[i], wrapped))
+    }
+
+    /// The match asked for with [`select_hit`](Self::select_hit), made current; the
+    /// automatic first jump of the search is then skipped.
+    pub fn take_selected_hit(&mut self) -> Option<CellRef> {
+        let i = self.select_hit.take()?;
+        self.auto_jump = false;
+        self.list_follow = true;
+        self.select(i)
     }
 
     /// Makes match `i` the current one.

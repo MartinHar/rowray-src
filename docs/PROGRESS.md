@@ -8,10 +8,10 @@
 ## Current status
 | Field | Value |
 |---|---|
-| **Current step** | 20 — Cell editing, undo & save (planned) |
-| **Status** | ⬜ Planned 2026-12-09 (steps 20–22, DECISIONS 035) |
+| **Current step** | 15c — Search in all open files |
+| **Status** | 🧪 Waiting for Martin's test (built 2026-12-09); then step 20 (editing, planned: DECISIONS 035) |
 | **Current sub-task** | — |
-| **Next action** | Martin's hand test (Manual tests: Bug pass 2026-12-07, Padding pass and Layout pass 2026-12-09); then start step 20 (editing comes before V2 16–18) |
+| **Next action** | Martin's hand test (Manual tests: Bug pass 2026-12-07, Padding pass, Layout pass and Search in open files 2026-12-09); then start step 20 (editing comes before V2 16–18) |
 | **Last updated** | 2026-12-09 |
 | **Latest version** | v1.1.1 (2026-12-07) · https://github.com/MartinHar/rowray/releases/tag/v1.1.1 |
 | **CI on `main`** | ✅ green 2026-12-03 (run 47149808346); manual-only from now on (DECISIONS 005) |
@@ -52,6 +52,15 @@ Make the window about 820 pt wide (and try about 1000) for each test, in both la
 14. **Native Calm toolbar:** the search box gets narrower with the window and never covers the View / Compare / Checks / Group / Rules switch.
 15. **Wide window (1280 pt and more):** everything looks as before, except Native Calm compare results, where the warnings line is now on its own line under the pills, shown in full.
 
+### Search in open files 2026-12-09 (step 15c)
+Open three files, e.g. the gen-fixtures `a.csv`, `b.csv` and one of your exports, in both layouts.
+16. **Open it:** press ⌘⇧F: the "Search in open files" window opens with the keyboard in its field. Close it; type something in a tab's search box, then open it from the menu: Split Desk ⌄ next to the search options → "Search in open files…"; Native Calm search box ⌄ → the same item first. The field holds the tab's text and options.
+17. **Search:** type a value present in two of the files, Enter. The summary says "N matching cells in 2 of 3 files"; each file has a header with its count; the third says "no matches". With the 1 GB file open, the header shows "searching… N %" and Stop stops all of them (the files say "stopped: not every row was searched").
+18. **Go to a match:** click a match of a file that isn't shown: its tab opens with the cell under the cursor, highlighted; the window stays open. In that tab the search bar shows the same search with "k of N"; F3 goes to the next one.
+19. **Fold:** click a file's header: its matches fold (▸); click again: they come back.
+20. **Named, not skipped:** open a missing or broken file and a comparison: the window lists the file as "couldn't be opened: not searched" and says "Comparison tabs aren't searched." Filter one tab, search again: its header says "rows the filter shows only". Open a file after searching: it says "not searched…" until you press Enter again.
+21. **Bad regex:** turn on .* and type `(abc`: a red message says it isn't valid; nothing runs.
+
 _Earlier:_ (The 2026-12-06 list — UX fixes after 1.0.0, 15b Native Calm, Settings and accent, dialogs spacing, one-line toolbar, hover fade and comma grouping — passed: Martin "all is good", 2026-12-06. Steps are in git history, commit `c06bf7f`.)
 
 ## Phase overview
@@ -74,6 +83,7 @@ _Earlier:_ (The 2026-12-06 list — UX fixes after 1.0.0, 15b Native Calm, Setti
 | 14 | QA checks & column profile | V1 | ✅ | 2026-12-05 | 2026-12-05 | `f576a4f` / Martin ✓ 2026-12-05 |
 | 15 | Hardening & release v1.0.0 | V1 | ✅ | 2026-12-05 | 2026-12-06 | `9b7e97f` / Martin ✓ 2026-12-06 |
 | 15b | Native Calm layout (DECISIONS 025) | V1+ | ✅ | 2026-12-06 | 2026-12-06 | v1.1.0 / Martin ✓ 2026-12-06 |
+| 15c | Search in all open files (DECISIONS 036) | V1+ | 🧪 | 2026-12-09 | | |
 | 20 | Cell editing, undo & save | Edit | ⬜ | | | |
 | 21 | Rows, paste & find and replace | Edit | ⬜ | | | |
 | 22 | Columns, review changes & crash recovery | Edit | ⬜ | | | |
@@ -497,6 +507,13 @@ Martin (2026-12-06): "can we please have the 1st Native Calm option as well?" �
 **Known limitations:** no saved compare profiles and no report export yet (step 13). The key check and results read cell text from the files only for visible rows and the warning examples.
 
 ## Session log
+
+### 2026-12-09 · Step 15c Search in all open files (built)
+- Martin asked for a search across all open tabs before editing; chose its own window (⌘⇧F) and the search filled into every tab.
+- Built on each tab's own search (DECISIONS 036): `search_all.rs` (state, run, per-file status, `pump` that polls tabs not shown and starts waiting searches), `ui/search_all.rs` (floating window, list grouped by file, virtualised), menu items in both layouts (`ui/grid/search_menu.rs`, split out of `ui/grid/search.rs`), `app_grids.rs` (split out of `app.rs`).
+- Found while testing: the built-in fonts have no ▾ ▸ (egui panicked) → the arrow is drawn; tabs never shown listed "Column 2" → their column names are read when they have results; result lines were centred → left-aligned (the tab's Results list too).
+- Gates pass: 326 tests (7 new in `tests/search_all.rs`), clippy, fmt, deny. Screens `target/ui-audit/search-all-{desk,calm}-{light,dark}.png` checked.
+- Hand tests 16–21 added. Next: Martin's hand test, then step 20.
 
 ### 2026-12-09 · Editing planned (steps 20–22)
 - Martin asked for editing. Researched how large-file editors do it (piece table / edit layer over the original; EmEditor and SmoothCSV keep edits in memory until save; Modern CSV is read-only over 100 MB).

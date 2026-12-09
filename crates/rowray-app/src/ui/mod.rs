@@ -16,6 +16,7 @@ mod home;
 pub(crate) mod hover;
 mod icon_only;
 pub(crate) mod kit;
+pub mod search_all;
 mod segments;
 pub mod settings_menu;
 mod split_row;
@@ -48,6 +49,7 @@ pub fn draw(ui: &mut egui::Ui, app: &mut RowrayApp, actions: &mut Vec<Action>) {
         LayoutChoice::NativeCalm => calm::draw(ui, app, actions),
     }
     app.about.show(ui.ctx());
+    search_all::show(ui.ctx(), app);
     drop_overlay(ui);
 }
 

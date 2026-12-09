@@ -69,6 +69,9 @@ pub(super) fn begin(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) ->
         grid.search.resume(ui.ctx(), source, index);
     }
     grid.search.poll(ui.ctx());
+    if let Some(hit) = grid.search.take_selected_hit() {
+        jump(grid, &columns, hit, None);
+    }
     if let Some((hit, wrapped)) = grid.search.take_auto_jump(cursor_cell(grid)) {
         jump(grid, &columns, hit, wrapped.then_some(true));
     }
@@ -196,7 +199,7 @@ pub(super) fn controls(
                     SearchMode::Plain
                 };
             }
-            history_menu(ui, view.history, s, search_now);
+            super::search_menu::history_menu(ui, view.history, s, search_now);
             if !s.text.is_empty()
                 && kit::icon_button(ui, kit::Icon::Close, CLEAR_SEARCH, true)
                     .on_hover_text(CLEAR_SEARCH)
@@ -397,39 +400,6 @@ pub fn count_text(r: &Results) -> String {
         Some(i) => format!("{} of {total} {what}{so_far}", format_count(i as u64 + 1)),
         None => format!("{total} {what}{so_far}"),
     }
-}
-
-fn history_menu(
-    ui: &mut egui::Ui,
-    history: &[String],
-    s: &mut crate::grid::SearchState,
-    search_now: &mut bool,
-) {
-    let button = kit::icon_button(ui, kit::Icon::ChevronDown, HISTORY, !history.is_empty())
-        .on_hover_text("Recent searches");
-    if history.is_empty() {
-        return;
-    }
-    egui::Popup::menu(&button).show(|ui| {
-        for text in history {
-            let shown = crate::grid::cell::grid_text(text.as_bytes(), 60);
-            let label = if shown.cut {
-                format!("{}…", shown.text)
-            } else {
-                shown.text
-            };
-            if ui.button(label).clicked() {
-                s.text.clone_from(text);
-                *search_now = true;
-                ui.close();
-            }
-        }
-        ui.separator();
-        if ui.button(CLEAR_HISTORY).clicked() {
-            s.history_clear = true;
-            ui.close();
-        }
-    });
 }
 
 fn column_choice(

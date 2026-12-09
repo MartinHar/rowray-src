@@ -11,6 +11,7 @@ mod layouts;
 pub mod open_file;
 pub mod open_requests;
 pub mod profiles;
+pub mod search_all;
 pub mod search_history;
 pub mod settings;
 pub mod theme;

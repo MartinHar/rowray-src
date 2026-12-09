@@ -215,6 +215,12 @@ pub fn tokens(ui: &egui::Ui) -> Tokens {
     Tokens::of(layout, ui.visuals().dark_mode).with_accent(accent)
 }
 
+/// The tokens outside any `Ui` (a window's frame), from the global style.
+pub fn tokens_ctx(ctx: &egui::Context) -> Tokens {
+    let (layout, accent) = palette(ctx);
+    Tokens::of(layout, ctx.global_style().visuals.dark_mode).with_accent(accent)
+}
+
 fn palette_id() -> egui::Id {
     egui::Id::unique("rowray-window-palette")
 }

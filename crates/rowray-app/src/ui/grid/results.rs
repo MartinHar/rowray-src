@@ -92,7 +92,7 @@ fn list(
                 .unwrap_or(&[]);
             parser.parse(&raw[..raw.len().min(MAX_ROW_BYTES)], &mut record);
             let field = record.get(hit.field).unwrap_or(&[]);
-            let job = line(
+            let job = hit_line(
                 t,
                 file_row,
                 columns.name(hit.field),
@@ -102,7 +102,9 @@ fn list(
             );
             let resp = ui.add_sized(
                 [ui.available_width(), LINE],
+                // Grows at the right: the text starts at the left edge.
                 egui::Button::selectable(current == Some(i), job)
+                    .right_text("")
                     .wrap_mode(egui::TextWrapMode::Truncate),
             );
             if resp.clicked() {
@@ -117,8 +119,9 @@ fn list(
     }
 }
 
-/// `Row 1 234  column  …text [match] text…`.
-fn line(
+/// `Row 1 234  column  …text [match] text…` (this list and the search in all open files
+/// window).
+pub(crate) fn hit_line(
     t: &theme::Tokens,
     row: u64,
     name: &str,

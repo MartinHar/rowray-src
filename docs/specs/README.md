@@ -35,6 +35,8 @@ Editing (20–22) is built before V2 (16–18), at Martin's request (DECISIONS 0
 | 13 | Compare reports & saved profiles | V1 |
 | 14 | QA checks & column profile | V1 |
 | 15 | Hardening & release v1.0.0 | V1 |
+| 15b | Native Calm layout | V1+ |
+| 15c | Search in all open files | V1+ |
 | 20 | Cell editing, undo & save | Edit |
 | 21 | Rows, paste & find and replace | Edit |
 | 22 | Columns, review changes & crash recovery | Edit |

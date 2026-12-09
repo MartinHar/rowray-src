@@ -298,6 +298,8 @@ fn options(
         .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
         .show(|ui| {
             ui.set_min_width(220.0);
+            super::search_menu::search_all_item(ui, s);
+            ui.separator();
             ui.checkbox(&mut s.match_case, MATCH_CASE);
             ui.checkbox(&mut s.whole_word, WHOLE_WORD);
             let mut regex = s.mode == SearchMode::Regex;

@@ -24,6 +24,7 @@
 - Files up to 1 GB; frozen header row and columns; smooth scrolling
 - Auto-detected delimiter and encoding, with manual override
 - Global and column search: plain, case, whole word, regex; match count; next / previous
+- Search in all open files at once, results grouped by file
 - Sort and filter
 - Status bar for a selection: sum, count, numeric count, average, min, max, skipped
 - Copy as CSV / TSV / JSON / Markdown; export filtered rows

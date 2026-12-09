@@ -4,6 +4,12 @@ All notable changes to Rowray. Versions follow [Semantic Versioning](https://sem
 
 ## [Unreleased]
 
+### Added
+- Search in all open files (Cmd/Ctrl+Shift+F, or "Search in open files…" in the search
+  menu): one search runs in every open file tab, and the matches are listed by file.
+  Click one to go to it. Each tab also shows the search as its own (highlights, count,
+  next / previous).
+
 ### Fixed
 - Filter: the value field's text and caret no longer start right against its left edge.
 - Small buttons (Choose…, Show them, Show all, Stop adding up, Add up again) have room

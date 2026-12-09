@@ -96,6 +96,8 @@ pub enum Action {
     ToggleSidebar,
     /// Native Calm: show or hide the column inspector.
     ToggleInspector,
+    /// Show the search in all open files window (Cmd/Ctrl+Shift+F).
+    SearchAll,
 }
 
 /// The application.
@@ -124,6 +126,8 @@ pub struct RowrayApp {
     title: String,
     /// The About Rowray window.
     pub about: crate::ui::about::About,
+    /// The search in all open files window.
+    pub search_all: crate::search_all::SearchAll,
 }
 
 impl RowrayApp {
@@ -148,6 +152,7 @@ impl RowrayApp {
             cpu_usage: None,
             title: String::new(),
             about: Default::default(),
+            search_all: Default::default(),
         }
     }
 
@@ -209,6 +214,8 @@ impl RowrayApp {
             }
         }
 
+        // The tabs not shown take their search results too (search in all open files).
+        crate::search_all::pump(&ctx, &mut self.files);
         ui::draw(ui, self, &mut actions);
         self.take_search_history();
         self.take_grid_requests(&mut actions);
@@ -223,46 +230,6 @@ impl RowrayApp {
         let cpu_ms = self.cpu_usage.take().map(|s| s * 1000.0);
         self.frame_stats
             .record(frame_start.elapsed().as_secs_f32() * 1000.0, cpu_ms);
-    }
-
-    /// Takes searches made (and Clear history) from the grids into the in-memory history.
-    fn take_search_history(&mut self) {
-        for file in &mut self.files {
-            let s = &mut file.grid.search;
-            if std::mem::take(&mut s.history_clear) {
-                self.search_history.clear();
-            }
-            if let Some(text) = s.history_add.take() {
-                self.search_history.add(&text);
-            }
-        }
-    }
-
-    /// Toggles asked for from inside a grid (its toolbar), as actions.
-    fn take_grid_requests(&mut self, actions: &mut Vec<Action>) {
-        for file in &mut self.files {
-            let r = std::mem::take(&mut file.grid.requests);
-            if r.toggle_spaces {
-                actions.push(Action::ToggleSpaces);
-            }
-            if r.toggle_columns {
-                actions.push(Action::ToggleColumns);
-            }
-            if r.compare_with {
-                actions.push(Action::NewCompare(Some(file.path.clone()), None));
-            }
-            if r.close_inspector && self.settings.inspector_visible {
-                actions.push(Action::ToggleInspector);
-            }
-        }
-    }
-
-    /// Puts saved column layouts back and saves changed ones (see [`crate::layouts`]).
-    fn sync_layouts(&mut self, ctx: &egui::Context) {
-        let dragging = ctx.input(|i| i.pointer.any_down());
-        if crate::layouts::sync(&mut self.files, &mut self.settings, dragging) {
-            self.store.save(&self.settings);
-        }
     }
 
     /// The full CPU time of the previous frame, from eframe (for the debug overlay).
@@ -320,6 +287,13 @@ impl RowrayApp {
                 egui::Key::D,
             ) {
                 self.frame_stats.open = !self.frame_stats.open;
+            }
+            // Before the grid's Cmd/Ctrl+F, which would also match with Shift held.
+            if i.consume_key(
+                egui::Modifiers::COMMAND | egui::Modifiers::SHIFT,
+                egui::Key::F,
+            ) {
+                actions.push(Action::SearchAll);
             }
             if i.consume_key(egui::Modifiers::COMMAND, egui::Key::O) {
                 actions.push(Action::OpenDialog);
@@ -444,6 +418,11 @@ impl RowrayApp {
                 self.store.save(&self.settings);
             }
             Action::ShowAbout => self.about.open = true,
+            Action::SearchAll => {
+                let id = self.active;
+                let from = self.files.iter().find(|f| Some(f.id) == id);
+                self.search_all.show_window(from.map(|f| &f.grid.search));
+            }
             Action::SetLayout(layout) => {
                 self.settings.window_layout = layout;
                 theme::install(ctx, layout, self.settings.accent);
@@ -517,3 +496,6 @@ const TAB_KEYS: [egui::Key; 9] = [
 
 #[path = "app_tabs.rs"]
 mod tabs;
+
+#[path = "app_grids.rs"]
+mod grids;

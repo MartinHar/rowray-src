@@ -275,3 +275,14 @@ Rust + egui; no index cache (re-indexing 1 GB should be fast enough); number rul
 - **Derived results go out of date, not re-run:** after an edit, sort, filter, search results and checks show "out of date · Run again", so rows don't jump while typing on a 1 GB file. Totals recompute (cheap, selection only).
 - **Crash recovery journal** (step 22) in the app's data folder, on by default, holds cell values typed by the user on their own machine, deleted on save, discard or close; a setting turns it off.
 - No new `unsafe`; no cell values in logs.
+
+## 036 · 2026-12-09 · Step 15c · Search in all open files
+**Request (Martin):** "add search that will search in all tabs that are open", before editing.
+**Decision (Martin):** its own window (Cmd/Ctrl+Shift+F, as VS Code), not a toggle in the search bar; the search is also put in every file tab, so a tab shows its matches when shown.
+**Decision (Claude, technical and details; Martin can change):**
+- **Each tab's own search does the work.** The window copies the query into every open file tab's search and starts it there; no second search engine, and each tab's highlights, count and F3 come for free. Every column is searched (column ids differ between files). Each tab searches the rows its sort and filter view shows, as its own search does; a filtered file says "rows the filter shows only".
+- **Tabs not shown take their results every frame** (`search_all::pump`), and a search that waited for rows to be counted starts in the background once they are. Before, a tab not shown only did so when shown. A tab with results has its column names read, so its matches show column names before it is first shown.
+- **Floating, non-modal window** in the dialog kit's frame, the same in both layouts, so the grid stays usable while going through matches; it stays open after a click. A match click shows the tab and moves to the cell when that tab is next drawn (`SearchState::select_hit`).
+- **Named, never skipped silently:** files that couldn't be opened, files opened after the search or whose tab now searches for something else, comparison tabs ("Comparison tabs aren't searched."), stopped searches and lists capped at 1 000 000 matches.
+- **Entry points:** Cmd/Ctrl+Shift+F (consumed before the grid's Cmd/Ctrl+F), "Search in open files…" first in Split Desk's search menu (⌄, now always enabled; recent searches below it) and in Native Calm's search options. Opening it takes the shown tab's search text and options.
+- The fold arrow is drawn (the built-in fonts have no ▾ ▸). Result lines (window and a tab's Results list) are left-aligned with a growing right part.
