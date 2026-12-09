@@ -6,7 +6,7 @@ use std::path::PathBuf;
 
 use rowray_core::check::check_file;
 use rowray_core::compare::{ColumnPlan, CompareKey, CompareOptions, Side, compare};
-use rowray_core::edit::{CellAt, Edits, Rows};
+use rowray_core::edit::{CellAt, Edits, RowId, Rows};
 use rowray_core::search::{Haystack, search};
 use rowray_core::view::{
     Combine, Condition, Filter, FilterOp, RowFilter, SortAs, SortKey, build_view,
@@ -65,12 +65,11 @@ impl Drop for File {
 }
 
 fn set(f: &File, e: &mut Edits, row: u32, field: usize, v: &str) {
-    e.set(
-        f.rows().original(u64::from(row)),
-        b',',
-        CellAt { row, field },
-        v.as_bytes(),
-    );
+    let at = CellAt {
+        row: RowId::file(row),
+        field,
+    };
+    e.set(&f.rows(), at, v.as_bytes());
 }
 
 const TEXT: &[u8] = b"id,name,amount\n1,anna,10\n2,bob,20\n3,carl,30\n";

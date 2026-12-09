@@ -257,13 +257,7 @@ fn index_of(text: &[u8], delimiter: u8, header: bool) -> RowIndex {
 
 fn fast_search(text: &[u8], delimiter: u8, header: bool, q: &SearchQuery) -> Vec<CellRef> {
     let index = index_of(text, delimiter, header);
-    let hay = Haystack {
-        text,
-        delimiter,
-        index: &index,
-        rows: None,
-        edits: &rowray_core::edit::NO_EDITS,
-    };
+    let hay = Haystack::of_rows(rowray_core::Rows::new(text, &index, delimiter));
     run(&hay, q, usize::MAX).1
 }
 

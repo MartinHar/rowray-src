@@ -8,7 +8,7 @@ use std::hint::black_box;
 use std::time::Duration;
 
 use criterion::{Criterion, Throughput, criterion_group, criterion_main};
-use rowray_core::edit::{CellAt, Edits, Rows};
+use rowray_core::edit::{CellAt, Edits, RowId, Rows};
 use rowray_core::save::{SaveFormat, write_temp};
 use rowray_core::{CancelToken, CsvSource, FieldParser, OpenOptions, Progress, Record, RowIndex};
 
@@ -71,11 +71,11 @@ fn save(c: &mut Criterion) {
     let (source, index) = open(&path, mb << 20);
     let rows = Rows::of(&source, &index);
     let at = CellAt {
-        row: u32::try_from(index.row_count() / 2).expect("fixture rows fit u32"),
+        row: RowId::file(u32::try_from(index.row_count() / 2).expect("fixture rows fit u32")),
         field: 1,
     };
     let mut edits = Edits::new();
-    edits.set(rows.raw(u64::from(at.row)), rows.delimiter(), at, b"EDITED");
+    edits.set(&rows, at, b"EDITED");
     let rows = rows.with_edits(&edits);
 
     let mut g = c.benchmark_group("edit");

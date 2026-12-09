@@ -1,12 +1,19 @@
-//! The edit layer (architecture.md §9, DECISIONS 035): changed cells kept on top of the
+//! The edit layer (architecture.md §9, DECISIONS 035, 037): changes kept on top of the
 //! mapped file, which is never written. Every reader goes through [`Rows`], so it sees the
 //! edited values; an empty layer costs one `is_empty` check per row.
 //!
 //! An edited row keeps the values typed per column and the whole row re-encoded as one CSV
 //! record (least quoting, no line end). Readers parse that line as they parse a mapped
 //! record, so the field parser, the field stream and the search prefilter need no change.
+//!
+//! Rows (step 21): until the first insert or delete the rows are the file's, in its order,
+//! at no cost. Then an order list of [`RowId`]s (4 bytes a row) says which row is where;
+//! added rows keep their starting line in an append-only store. Row numbers given to
+//! readers are positions in that order ("logical" rows); changes are kept per [`RowId`],
+//! so they stay with their row when rows are added or deleted above it.
 
 mod history;
+mod order;
 mod rows;
 
 use std::collections::BTreeMap;
@@ -14,25 +21,67 @@ use std::collections::BTreeMap;
 use crate::export::push_field;
 use crate::record::{FieldParser, Record};
 
-pub use history::{CellChange, HISTORY_BYTES, History};
+pub use history::{CellChange, HISTORY_BYTES, History, Step};
+pub use order::RowsChange;
 pub use rows::Rows;
 
-/// One cell: data row (0-based, header excluded) and field number.
+/// The high bit marks a row added since the file was opened.
+const ADDED: u32 = 1 << 31;
+
+/// Files with more data rows than this can't have rows added or deleted (they can't be
+/// 1 GB or less anyway).
+pub const MAX_ROWS: u64 = ADDED as u64;
+
+/// A row of the edited file: a data row of the file (header excluded), or a row added
+/// since it was opened. It stays the same when rows are added or deleted around it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct RowId(u32);
+
+impl RowId {
+    /// Data row `row` of the file (below [`MAX_ROWS`]).
+    pub const fn file(row: u32) -> Self {
+        RowId(row & !ADDED)
+    }
+
+    /// Added row number `n` (in the order rows were added).
+    const fn added(n: u32) -> Self {
+        RowId(n | ADDED)
+    }
+
+    /// The file's data row, for a row of the file.
+    pub fn file_row(self) -> Option<u32> {
+        (self.0 & ADDED == 0).then_some(self.0)
+    }
+
+    /// The added row's number, for a row added since the file was opened.
+    fn added_index(self) -> Option<usize> {
+        (self.0 & ADDED != 0).then_some((self.0 & !ADDED) as usize)
+    }
+
+    /// `true` for a row added since the file was opened.
+    pub fn is_added(self) -> bool {
+        self.0 & ADDED != 0
+    }
+}
+
+/// One cell: its row and field number.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct CellAt {
-    /// Data row.
-    pub row: u32,
+    /// The row.
+    pub row: RowId,
     /// Field number.
     pub field: usize,
 }
 
-/// The changed cells of one data row.
+/// The changed cells of one row.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RowPatch {
     /// Field number → value as typed.
     cells: BTreeMap<usize, Box<[u8]>>,
     /// The row with its changes as one CSV record, without a line end.
     line: Box<[u8]>,
+    /// `false` while the row is deleted (kept for undo).
+    shown: bool,
 }
 
 impl RowPatch {
@@ -50,16 +99,28 @@ impl RowPatch {
     pub fn line(&self) -> &[u8] {
         &self.line
     }
+
+    fn bytes(&self) -> usize {
+        self.line.len() + self.cells.values().map(|v| v.len() + 16).sum::<usize>()
+    }
 }
 
-/// Changed cells of one file, per data row. Values are UTF-8, kept exactly as typed.
+/// The changes to one file. Values are UTF-8, kept exactly as typed.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Edits {
-    rows: BTreeMap<u32, RowPatch>,
-    /// Changed cells, all rows.
+    patches: BTreeMap<RowId, RowPatch>,
+    /// The rows in order, once a row was added or deleted (`None`: the file's order).
+    order: Option<Vec<RowId>>,
+    /// Starting line of each added row (no line end), by [`RowId::added`] number.
+    added: Vec<Box<[u8]>>,
+    /// Changed cells in rows shown.
     cells: usize,
     /// Bytes of values and lines held (for the memory shown and the history cap).
     bytes: usize,
+    /// Added rows shown.
+    rows_added: u64,
+    /// File rows deleted.
+    rows_deleted: u64,
 }
 
 /// An empty layer, for readers of a file with no edits.
@@ -69,65 +130,109 @@ impl Edits {
     /// No changes.
     pub const fn new() -> Self {
         Edits {
-            rows: BTreeMap::new(),
+            patches: BTreeMap::new(),
+            order: None,
+            added: Vec::new(),
             cells: 0,
             bytes: 0,
+            rows_added: 0,
+            rows_deleted: 0,
         }
     }
 
-    /// `true` when nothing is changed.
+    /// `true` when the rows are the file's: none changed, added or deleted.
     #[inline]
     pub fn is_empty(&self) -> bool {
-        self.rows.is_empty()
+        self.cells == 0 && self.order.is_none()
     }
 
-    /// Cells whose value differs from the file.
+    /// Cells whose value differs from the file (or was typed in an added row), in rows
+    /// shown.
     pub fn cell_count(&self) -> usize {
         self.cells
     }
 
-    /// Rows with at least one changed cell.
+    /// Rows shown with at least one changed cell.
     pub fn row_count(&self) -> usize {
-        self.rows.len()
+        self.patches().count()
+    }
+
+    /// Rows added (and not deleted again).
+    pub fn rows_added(&self) -> u64 {
+        self.rows_added
+    }
+
+    /// Rows of the file deleted.
+    pub fn rows_deleted(&self) -> u64 {
+        self.rows_deleted
     }
 
     /// Bytes of edited text held.
     pub fn bytes(&self) -> usize {
-        self.bytes
+        self.bytes + self.added.iter().map(|l| l.len()).sum::<usize>()
     }
 
-    /// The changes of data row `row`, if any.
+    /// The order list, once rows were added or deleted.
+    pub fn order(&self) -> Option<&[RowId]> {
+        self.order.as_deref()
+    }
+
+    /// The changes of row `id`, if any (also while it is deleted).
     #[inline]
-    pub fn row(&self, row: u64) -> Option<&RowPatch> {
-        if self.rows.is_empty() {
+    pub fn patch(&self, id: RowId) -> Option<&RowPatch> {
+        if self.patches.is_empty() {
             return None;
         }
-        self.rows.get(&u32::try_from(row).ok()?)
+        self.patches.get(&id)
     }
 
-    /// Edited rows in row order.
-    pub fn rows(&self) -> impl Iterator<Item = (u32, &RowPatch)> + '_ {
-        self.rows.iter().map(|(&r, p)| (r, p))
+    /// Rows shown with changes, by [`RowId`] (file rows in file order, then added rows).
+    pub fn patches(&self) -> impl Iterator<Item = (RowId, &RowPatch)> + '_ {
+        self.patches
+            .iter()
+            .filter(|(_, p)| p.shown)
+            .map(|(&r, p)| (r, p))
+    }
+
+    /// The starting line of an added row (no line end).
+    pub fn added_line(&self, id: RowId) -> Option<&[u8]> {
+        id.added_index()
+            .and_then(|i| self.added.get(i))
+            .map(|l| &l[..])
     }
 
     /// `true` if the cell's value differs from the file.
-    pub fn is_changed(&self, row: u64, field: usize) -> bool {
-        self.row(row).is_some_and(|p| p.cells.contains_key(&field))
+    pub fn is_changed(&self, at: CellAt) -> bool {
+        self.patch(at.row)
+            .is_some_and(|p| p.cells.contains_key(&at.field))
     }
 
-    /// Sets a cell to `value` and returns its value before. `original` is the row's record
-    /// as mapped (from the row index, without edits), `delimiter` the file's. A value equal
-    /// to the file's own is no longer a change. A field past the end of a short row makes
-    /// the row longer (the fields between are empty).
-    pub fn set(&mut self, original: &[u8], delimiter: u8, at: CellAt, value: &[u8]) -> Box<[u8]> {
+    /// The row's line before any cell changes: the file's record or the added row's start.
+    fn base_line(&self, file: &Rows<'_>, id: RowId) -> Vec<u8> {
+        match id.file_row() {
+            Some(r) => file.file_original(u64::from(r)).to_vec(),
+            None => self.added_line(id).unwrap_or(&[]).to_vec(),
+        }
+    }
+
+    /// Sets a cell to `value` and returns its value before. `file` gives the file's rows
+    /// (its edits aren't read). A value equal to the row's own (the file's, or an added
+    /// row's starting value) is no longer a change. A field past the end of a short row
+    /// makes the row longer (the fields between are empty).
+    pub fn set(&mut self, file: &Rows<'_>, at: CellAt, value: &[u8]) -> Box<[u8]> {
+        let base = self.base_line(file, at.row);
+        let delimiter = file.delimiter();
         let mut parser = FieldParser::new(delimiter);
         let mut record = Record::default();
-        parser.parse(original, &mut record);
+        parser.parse(&base, &mut record);
         let file_value = record.get(at.field).unwrap_or(&[]);
-        let patch = self.rows.remove(&at.row);
-        let mut cells = patch.map(|p| {
+        let old = self.patches.remove(&at.row);
+        let shown = old.as_ref().is_none_or(|p| p.shown);
+        let mut cells = old.map(|p| {
             self.bytes -= p.bytes();
-            self.cells -= p.cells.len();
+            if p.shown {
+                self.cells -= p.cells.len();
+            }
             p.cells
         });
         let before: Box<[u8]> = cells
@@ -135,21 +240,98 @@ impl Edits {
             .and_then(|c| c.get(&at.field).cloned())
             .unwrap_or_else(|| file_value.into());
         // An empty value in a field a short row lacks is no change either.
-        let same_as_file = value == file_value;
         let cells_map = cells.get_or_insert_with(BTreeMap::new);
-        if same_as_file {
+        if value == file_value {
             cells_map.remove(&at.field);
         } else {
             cells_map.insert(at.field, value.into());
         }
         if let Some(cells) = cells.filter(|c| !c.is_empty()) {
             let line = encode_line(&record, &cells, delimiter);
-            let patch = RowPatch { cells, line };
+            let patch = RowPatch { cells, line, shown };
             self.bytes += patch.bytes();
-            self.cells += patch.cells.len();
-            self.rows.insert(at.row, patch);
+            if shown {
+                self.cells += patch.cells.len();
+            }
+            self.patches.insert(at.row, patch);
         }
         before
+    }
+
+    /// Adds rows starting as `lines` (CSV records without line ends) at logical position
+    /// `at` (past the end: at the end). `file_rows`: the file's data rows.
+    pub fn insert_rows(&mut self, file_rows: u64, at: u64, lines: Vec<Box<[u8]>>) -> RowsChange {
+        let at = at.min(self.logical_rows(file_rows));
+        let added = lines
+            .into_iter()
+            .enumerate()
+            .map(|(k, line)| {
+                let id = RowId::added(self.added.len() as u32);
+                self.added.push(line);
+                (at + k as u64, id)
+            })
+            .collect();
+        let change = RowsChange {
+            removed: Vec::new(),
+            added,
+        };
+        self.change_rows(file_rows, &change, true);
+        change
+    }
+
+    /// Deletes the rows at logical positions `rows` (any order; repeats and positions past
+    /// the end ignored). Their changes are kept for undo.
+    pub fn delete_rows(&mut self, file_rows: u64, rows: &[u64]) -> RowsChange {
+        let n = self.logical_rows(file_rows);
+        let mut rows: Vec<u64> = rows.iter().copied().filter(|&r| r < n).collect();
+        rows.sort_unstable();
+        rows.dedup();
+        let removed = rows
+            .into_iter()
+            .map(|r| (r, self.id_at(file_rows, r)))
+            .collect();
+        let change = RowsChange {
+            removed,
+            added: Vec::new(),
+        };
+        self.change_rows(file_rows, &change, true);
+        change
+    }
+
+    /// Applies an undo step forward (redo) or back (undo).
+    pub fn apply(&mut self, file: &Rows<'_>, step: &Step, forward: bool) {
+        let file_rows = file.index().row_count();
+        if forward {
+            if let Some(rows) = &step.rows {
+                self.change_rows(file_rows, rows, true);
+            }
+            for c in &step.cells {
+                self.set(file, c.at, &c.after);
+            }
+        } else {
+            for c in step.cells.iter().rev() {
+                self.set(file, c.at, &c.before);
+            }
+            if let Some(rows) = &step.rows {
+                self.change_rows(file_rows, rows, false);
+            }
+        }
+    }
+
+    /// Rows shown: the file's, or the order list's.
+    pub fn logical_rows(&self, file_rows: u64) -> u64 {
+        self.order.as_ref().map_or(file_rows, |o| o.len() as u64)
+    }
+
+    /// The row at logical position `row` (which must be below [`Self::logical_rows`]).
+    fn id_at(&self, file_rows: u64, row: u64) -> RowId {
+        match &self.order {
+            Some(o) => o[row as usize],
+            None => {
+                debug_assert!(row < file_rows);
+                RowId::file(row as u32)
+            }
+        }
     }
 
     /// Removes every change.
@@ -158,10 +340,13 @@ impl Edits {
     }
 }
 
-impl RowPatch {
-    fn bytes(&self) -> usize {
-        self.line.len() + self.cells.values().map(|v| v.len() + 16).sum::<usize>()
+/// A record of `fields` empty fields with `delimiter`, as a new row starts.
+pub fn empty_line(fields: usize, delimiter: u8) -> Box<[u8]> {
+    if fields <= 1 {
+        // One empty field alone would be a blank line, which readers skip.
+        return b"\"\"".to_vec().into_boxed_slice();
     }
+    vec![delimiter; fields - 1].into_boxed_slice()
 }
 
 /// `record` with `cells` put in, as one CSV record with the least quoting.
@@ -179,6 +364,25 @@ fn encode_line(record: &Record, cells: &BTreeMap<usize, Box<[u8]>>, delimiter: u
             .or_else(|| record.get(i))
             .unwrap_or(&[]);
         push_field(&mut line, v, delimiter, false, n == 1);
+    }
+    line.into_boxed_slice()
+}
+
+/// `fields` as one CSV record with the least quoting (an added or pasted row).
+pub fn encode_fields<'f>(
+    fields: impl ExactSizeIterator<Item = &'f [u8]>,
+    delimiter: u8,
+) -> Box<[u8]> {
+    let n = fields.len();
+    let mut line = Vec::with_capacity(64);
+    for (i, v) in fields.enumerate() {
+        if i > 0 {
+            line.push(delimiter);
+        }
+        push_field(&mut line, v, delimiter, false, n == 1);
+    }
+    if n == 0 {
+        return empty_line(1, delimiter);
     }
     line.into_boxed_slice()
 }

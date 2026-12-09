@@ -6,7 +6,6 @@
 //! Cmd/Ctrl+Shift+Z and Ctrl+Y redo. Values are kept exactly as typed.
 
 use eframe::egui::{self, Key, KeyboardShortcut, Modifiers, Rect, pos2, vec2};
-use rowray_core::edit::CellAt;
 
 use super::{Col, Geometry, PAD, View};
 use crate::grid::GridState;
@@ -90,11 +89,15 @@ pub(super) fn open_at_cursor(grid: &mut GridState, view: &View<'_>, typed: Optio
         return;
     };
     let row = grid.file_row(pos);
-    if row >= view.index.row_count() {
+    if row >= grid.edit.row_count(view.index) {
         return;
     }
-    let edited = grid.edit.edits().is_changed(row, column);
-    if !edited && crate::grid::row_is_cut(view.index, row) {
+    let rows = grid.edit.rows(view.source, view.index);
+    let edited = rows.is_changed(row, column);
+    let cut = rows
+        .source_row(row)
+        .is_some_and(|r| crate::grid::row_is_cut(view.index, r));
+    if !edited && cut {
         grid.edit.note = Some("This row is too long to edit here.".into());
         return;
     }
@@ -245,17 +248,11 @@ fn commit(grid: &mut GridState, view: &View<'_>, after: After) {
     let Some(ed) = grid.edit.editor.take() else {
         return;
     };
-    let Ok(row) = u32::try_from(ed.row) else {
-        return;
-    };
-    let at = CellAt {
-        row,
-        field: ed.column,
-    };
-    if grid
-        .edit
-        .set_cells(view.source, view.index, [(at, ed.text.into_bytes())])
-    {
+    if grid.edit.set_cells(
+        view.source,
+        view.index,
+        [(ed.row, ed.column, ed.text.into_bytes())],
+    ) {
         grid.share_edits();
     }
     let total = grid.row_total(view.index);
@@ -300,11 +297,9 @@ fn clear_selection(grid: &mut GridState, view: &View<'_>) {
     let mut set = Vec::new();
     for b in &blocks {
         for pos in b.rows.clone() {
-            let Ok(row) = u32::try_from(grid.file_row(pos)) else {
-                continue;
-            };
+            let row = grid.file_row(pos);
             for &field in &b.fields {
-                set.push((CellAt { row, field }, Vec::new()));
+                set.push((row, field, Vec::new()));
             }
         }
     }
@@ -315,24 +310,26 @@ fn clear_selection(grid: &mut GridState, view: &View<'_>) {
 
 /// Undoes or redoes a step and puts the cursor on its first cell (if it is shown).
 fn undo_redo(grid: &mut GridState, view: &View<'_>, redo: bool) {
-    let cells = if redo {
+    let applied = if redo {
         grid.edit.redo(view.source, view.index)
     } else {
         grid.edit.undo(view.source, view.index)
     };
-    let Some(cells) = cells else {
+    let Some(applied) = applied else {
         return;
     };
-    grid.share_edits();
-    let Some(first) = cells.first() else {
+    match &applied.rows {
+        Some((change, forward)) => grid.follow_rows(change, *forward),
+        None => grid.share_edits(),
+    }
+    let Some((row, field)) = applied.first else {
         return;
     };
-    let pos = grid.view.position_of(u64::from(first.row));
-    let col = grid
-        .layout
-        .visible()
-        .iter()
-        .position(|&id| id == first.field);
+    let pos = grid.view.position_of(row);
+    let col = match field {
+        Some(f) => grid.layout.visible().iter().position(|&id| id == f),
+        None => Some(grid.cursor.map_or(0, |(_, c)| c)),
+    };
     if let (Some(r), Some(c)) = (pos, col) {
         move_to(grid, r, c);
     }

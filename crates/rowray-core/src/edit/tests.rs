@@ -22,9 +22,20 @@ fn fields(rows: &Rows<'_>, row: u64) -> Vec<String> {
 }
 
 fn set(edits: &mut Edits, text: &[u8], idx: &RowIndex, row: u32, field: usize, v: &str) -> String {
-    let original = Rows::new(text, idx, b',').original(u64::from(row));
-    let before = edits.set(original, b',', CellAt { row, field }, v.as_bytes());
+    let file = Rows::new(text, idx, b',');
+    let at = CellAt {
+        row: RowId::file(row),
+        field,
+    };
+    let before = edits.set(&file, at, v.as_bytes());
     String::from_utf8(before.into_vec()).unwrap()
+}
+
+fn at(row: u32, field: usize) -> CellAt {
+    CellAt {
+        row: RowId::file(row),
+        field,
+    }
 }
 
 #[test]
@@ -35,7 +46,7 @@ fn set_reads_back_and_quotes_least() {
     assert!(e.is_empty());
     assert_eq!(set(&mut e, text, &idx, 0, 2, "say \"hi\""), "x");
     assert_eq!(e.cell_count(), 1);
-    assert!(e.is_changed(0, 2) && !e.is_changed(0, 1) && !e.is_changed(1, 2));
+    assert!(e.is_changed(at(0, 2)) && !e.is_changed(at(0, 1)) && !e.is_changed(at(1, 2)));
     let rows = Rows::new(text, &idx, b',').with_edits(&e);
     assert_eq!(fields(&rows, 0), ["1", "Doe, J", "say \"hi\""]);
     assert_eq!(rows.raw(0), b"1,\"Doe, J\",\"say \"\"hi\"\"\"");
@@ -83,19 +94,18 @@ fn short_rows_grow_and_lone_empty_fields_are_quoted() {
 fn history_undoes_and_redoes_groups() {
     let mut h = History::default();
     let c = |row, before: &str, after: &str| CellChange {
-        at: CellAt { row, field: 0 },
+        at: at(row, 0),
         before: before.as_bytes().into(),
         after: after.as_bytes().into(),
     };
-    h.push(vec![c(0, "a", "b"), c(1, "x", "y")]);
-    h.push(vec![c(0, "b", "b")]); // no change: no step
+    h.push(Step::cells(vec![c(0, "a", "b"), c(1, "x", "y")]));
+    h.push(Step::cells(vec![c(0, "b", "b")])); // no change: no step
     assert!(h.can_undo() && !h.can_redo());
-    let u = h.undo().unwrap();
-    assert_eq!(u[0].at.row, 1, "undone last first");
+    assert_eq!(h.undo().unwrap().cells.len(), 2);
     assert!(!h.can_undo() && h.can_redo());
-    assert_eq!(h.redo().unwrap()[0].at.row, 0);
+    assert_eq!(h.redo().unwrap().cells[0].at, at(0, 0));
     h.undo();
-    h.push(vec![c(2, "p", "q")]);
+    h.push(Step::cells(vec![c(2, "p", "q")]));
     assert!(!h.can_redo(), "a new step clears redo");
 }
 
@@ -103,11 +113,11 @@ fn history_undoes_and_redoes_groups() {
 fn history_drops_old_steps_over_the_limit() {
     let mut h = History::with_limit(200);
     for i in 0..10u32 {
-        h.push(vec![CellChange {
-            at: CellAt { row: i, field: 0 },
+        h.push(Step::cells(vec![CellChange {
+            at: at(i, 0),
             before: vec![b'a'; 40].into(),
             after: vec![b'b'; 40].into(),
-        }]);
+        }]));
     }
     assert!(h.dropped() > 0);
     let mut n = 0;
@@ -117,91 +127,180 @@ fn history_drops_old_steps_over_the_limit() {
     assert_eq!(n as u64 + h.dropped(), 10);
     // One step larger than the limit is still kept.
     let mut h = History::with_limit(10);
-    h.push(vec![CellChange {
-        at: CellAt { row: 0, field: 0 },
+    h.push(Step::cells(vec![CellChange {
+        at: at(0, 0),
         before: vec![b'a'; 100].into(),
         after: Box::default(),
-    }]);
+    }]));
     assert!(h.can_undo());
+}
+
+#[test]
+fn rows_insert_delete_and_undo() {
+    let text = b"a,b\n1,2\n3,4\n5,6\n";
+    let idx = index(text);
+    let file = Rows::new(text, &idx, b',');
+    let mut e = Edits::new();
+    let n = idx.row_count();
+    let added = e.insert_rows(n, 1, vec![empty_line(2, b',')]);
+    assert!(!e.is_empty());
+    assert_eq!((e.rows_added(), e.rows_deleted()), (1, 0));
+    let rows = file.with_edits(&e);
+    assert_eq!(rows.row_count(), 4);
+    assert_eq!(fields(&rows, 1), ["", ""]);
+    assert_eq!(fields(&rows, 2), ["3", "4"]);
+    assert_eq!(rows.source_row(2), Some(1));
+    assert_eq!(rows.source_row(1), None);
+    // Type into the new row; delete a file row with a change.
+    let new = rows.id(1).unwrap();
+    e.set(&file, CellAt { row: new, field: 0 }, b"n");
+    e.set(&file, at(2, 1), b"X");
+    assert_eq!(e.cell_count(), 2);
+    let deleted = e.delete_rows(n, &[3, 3, 99]);
+    assert_eq!(deleted.removed, vec![(3, RowId::file(2))]);
+    assert_eq!(e.cell_count(), 1, "a deleted row's changes don't count");
+    let rows = file.with_edits(&e);
+    assert_eq!(rows.row_count(), 3);
+    assert_eq!(fields(&rows, 1), ["n", ""]);
+    assert_eq!(rows.position_of(RowId::file(2)), None);
+    assert_eq!(deleted.map_row(2), Some(2));
+    assert_eq!(deleted.map_row(3), None);
+    // Back: the row and its change return; then the added row goes.
+    let step = |rows| Step {
+        rows: Some(rows),
+        cells: Vec::new(),
+    };
+    e.apply(&file, &step(deleted), false);
+    assert_eq!(e.cell_count(), 2);
+    assert_eq!(fields(&file.with_edits(&e), 3), ["5", "X"]);
+    e.set(&file, CellAt { row: new, field: 0 }, b"");
+    e.set(&file, at(2, 1), b"6");
+    e.apply(&file, &step(added), false);
+    assert!(
+        e.is_empty(),
+        "the order list goes when rows are the file's again"
+    );
+    assert!(e.order().is_none());
+}
+
+#[test]
+fn map_row_follows_adds_and_deletes() {
+    let ch = RowsChange {
+        removed: vec![(1, RowId::file(1)), (4, RowId::file(4))],
+        added: vec![(0, RowId::added(0)), (3, RowId::added(1))],
+    };
+    // Before: 0 1 2 3 4 5 → kept 0 2 3 5 → after: A 0 2 B 3 5
+    let after: Vec<Option<u64>> = (0..6).map(|r| ch.map_row(r)).collect();
+    assert_eq!(after, [Some(1), None, Some(2), Some(4), None, Some(5)]);
 }
 
 /// Values the property tests type: delimiters, quotes, line ends, Unicode, empty.
 const VALUE: &str = "[a,\"\n\r é😀]{0,6}";
 
+/// A row as the model holds it, compared without trailing empty fields (a short row that
+/// got a field and had it emptied again keeps its length in the layer).
+fn trim(mut v: Vec<String>) -> Vec<String> {
+    while v.len() > 1 && v.last().is_some_and(String::is_empty) {
+        v.pop();
+    }
+    v
+}
+
 proptest::proptest! {
-    /// Random edits, undos and redos against a `Vec<Vec<String>>` model.
+    /// Random cell edits, row inserts, duplicates and deletes, undos and redos against a
+    /// `Vec<Vec<String>>` model.
     #[test]
     fn edits_undo_and_redo_match_the_model(
-        ops in proptest::collection::vec((0u8..4, 0u32..4, 0usize..4, VALUE), 0..40)
+        ops in proptest::collection::vec((0u8..7, 0u64..6, 0usize..4, VALUE), 0..50)
     ) {
         let text = b"h1,h2,h3\n1,\"a,b\",x\n2,,\"q\"\"\"\n3,\"l\nm\",z\n4\n";
         let idx = index(text);
-        let original: Vec<Vec<String>> =
-            (0..4).map(|r| fields(&Rows::new(text, &idx, b','), r)).collect();
-        let mut model = original.clone();
+        let file = Rows::new(text, &idx, b',');
+        let n = idx.row_count();
+        let mut model: Vec<Vec<String>> = (0..n).map(|r| fields(&file, r)).collect();
         let mut undo: Vec<Vec<Vec<String>>> = Vec::new();
         let mut redo: Vec<Vec<Vec<String>>> = Vec::new();
         let mut e = Edits::new();
         let mut h = History::default();
-        let apply = |e: &mut Edits, ch: &[CellChange], after: bool| {
-            for c in ch {
-                let v = if after { &c.after } else { &c.before };
-                let orig = Rows::new(text, &idx, b',').original(u64::from(c.at.row));
-                e.set(orig, b',', c.at, v);
-            }
-        };
         for (kind, row, field, value) in ops {
-            match kind {
-                0 | 1 => {
-                    let orig = Rows::new(text, &idx, b',').original(u64::from(row));
-                    let at = CellAt { row, field };
-                    let before = e.set(orig, b',', at, value.as_bytes());
-                    let next = {
-                        let mut m = model.clone();
-                        let r = &mut m[row as usize];
-                        if field >= r.len() && !value.is_empty() {
-                            r.resize(field + 1, String::new());
-                        }
-                        if field < r.len() {
-                            r[field].clone_from(&value);
-                        }
-                        m
-                    };
-                    if before.as_ref() != value.as_bytes() {
-                        undo.push(model.clone());
-                        redo.clear();
+            let len = model.len() as u64;
+            let step = match kind {
+                0 | 1 if row < len => {
+                    let id = file.with_edits(&e).id(row).unwrap();
+                    let at = CellAt { row: id, field };
+                    let before = e.set(&file, at, value.as_bytes());
+                    let r = &mut model[row as usize];
+                    let before_model = r.clone();
+                    if field >= r.len() && !value.is_empty() {
+                        r.resize(field + 1, String::new());
                     }
-                    h.push(vec![CellChange { at, before, after: value.as_bytes().into() }]);
-                    model = next;
+                    if field < r.len() {
+                        r[field].clone_from(&value);
+                    }
+                    let mut was = model.clone();
+                    was[row as usize] = before_model;
+                    (before.as_ref() != value.as_bytes()).then(|| {
+                        (Step::cells(vec![CellChange { at, before, after: value.as_bytes().into() }]), was)
+                    })
                 }
                 2 => {
-                    if let Some(ch) = h.undo() {
-                        apply(&mut e, &ch, false);
+                    let at = row.min(len);
+                    let was = model.clone();
+                    let ch = e.insert_rows(n, at, vec![empty_line(3, b',')]);
+                    model.insert(at as usize, vec![String::new(); 3]);
+                    Some((Step { rows: Some(ch), cells: Vec::new() }, was))
+                }
+                3 if row < len => {
+                    let was = model.clone();
+                    let line: Box<[u8]> = file.with_edits(&e).raw(row).into();
+                    let line = if line.ends_with(b"\n") { line[..line.len() - 1].into() } else { line };
+                    let ch = e.insert_rows(n, row + 1, vec![line]);
+                    model.insert(row as usize + 1, model[row as usize].clone());
+                    Some((Step { rows: Some(ch), cells: Vec::new() }, was))
+                }
+                4 if row < len => {
+                    let was = model.clone();
+                    let mut del = vec![row];
+                    if field % 2 == 0 && row + 2 < len { del.push(row + 2); }
+                    let ch = e.delete_rows(n, &del);
+                    for &d in del.iter().rev() { model.remove(d as usize); }
+                    Some((Step { rows: Some(ch), cells: Vec::new() }, was))
+                }
+                5 => {
+                    if let Some(st) = h.undo() {
+                        e.apply(&file, st, false);
                         redo.push(model.clone());
                         model = undo.pop().unwrap();
                     }
+                    None
                 }
-                _ => {
-                    if let Some(ch) = h.redo() {
-                        apply(&mut e, &ch, true);
+                6 => {
+                    if let Some(st) = h.redo() {
+                        e.apply(&file, st, true);
                         undo.push(model.clone());
                         model = redo.pop().unwrap();
                     }
+                    None
                 }
+                _ => None,
+            };
+            if let Some((st, was)) = step {
+                undo.push(was);
+                redo.clear();
+                h.push(st);
             }
-            let rows = Rows::new(text, &idx, b',').with_edits(&e);
-            for r in 0..4u64 {
-                // A short row that got a field and then had it emptied again keeps its
-                // length in the layer; compare without trailing empty fields.
-                let trim = |mut v: Vec<String>| {
-                    while v.len() > 1 && v.last().is_some_and(String::is_empty) { v.pop(); }
-                    v
-                };
+            let rows = file.with_edits(&e);
+            proptest::prop_assert_eq!(rows.row_count(), model.len() as u64);
+            for r in 0..model.len() as u64 {
                 proptest::prop_assert_eq!(trim(fields(&rows, r)), trim(model[r as usize].clone()));
             }
+            proptest::prop_assert_eq!(
+                e.rows_added() as i64 - e.rows_deleted() as i64,
+                model.len() as i64 - n as i64
+            );
         }
-        while let Some(ch) = h.undo() {
-            apply(&mut e, &ch, false);
+        while let Some(st) = h.undo() {
+            e.apply(&file, st, false);
         }
         proptest::prop_assert!(e.is_empty(), "undo of all returns the original");
     }

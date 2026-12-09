@@ -6,6 +6,7 @@
 
 mod date;
 mod filter;
+mod follow;
 mod sort;
 
 use rayon::prelude::*;
@@ -99,7 +100,7 @@ impl RowView {
 }
 
 /// Builds the view of `hay`'s rows that pass `filter`, sorted by `sort` (both optional;
-/// `hay.rows` is ignored: views start from the whole file). `formats` gives each field's
+/// `hay.view` is ignored: views start from the whole file). `formats` gives each field's
 /// number format (missing: dot decimal). Progress counts rows.
 ///
 /// # Errors
@@ -112,7 +113,7 @@ pub fn build_view(
     cancel: &CancelToken,
     progress: &Progress,
 ) -> Result<RowView, Error> {
-    let n = hay.index.row_count();
+    let n = hay.rows.row_count();
     let n32 = u32::try_from(n).map_err(|_| Error::TooManyRows)?;
     let filter = filter.filter(|f| !f.is_empty());
     let phases = u64::from(filter.is_some()) + u64::from(!sort.is_empty());
@@ -171,7 +172,7 @@ fn filter_rows(
     let parts: Vec<Result<(Vec<u32>, FilterCounts), Error>> = units(m)
         .into_par_iter()
         .map_init(
-            || (FieldParser::new(hay.delimiter), Record::default()),
+            || (FieldParser::new(hay.delimiter()), Record::default()),
             |(parser, record), unit| {
                 cancel.check()?;
                 let mut kept = Vec::new();
@@ -212,7 +213,7 @@ fn sort_rows(
     progress: &Progress,
 ) -> Result<(Vec<u32>, Vec<SortInfo>), Error> {
     let format = |f: usize| formats.get(f).copied().unwrap_or_default();
-    let mut parser = FieldParser::new(hay.delimiter);
+    let mut parser = FieldParser::new(hay.delimiter());
     let mut record = Record::default();
     // Auto: the kind is guessed from the first rows shown.
     let mut sample: Vec<Record> = Vec::new();
@@ -242,7 +243,7 @@ fn sort_rows(
         .into_par_iter()
         .enumerate()
         .map_init(
-            || (FieldParser::new(hay.delimiter), Record::default()),
+            || (FieldParser::new(hay.delimiter()), Record::default()),
             |(parser, record), (id, unit)| {
                 cancel.check()?;
                 let mut keys = ChunkKeys::new(columns.len(), unit.len());
@@ -285,9 +286,9 @@ fn sort_rows(
 }
 
 fn broken_positions(hay: &Haystack<'_>, rows: &[u32]) -> Vec<u32> {
-    let header = u64::from(hay.index.has_header());
-    let broken: Vec<u64> = hay
-        .index
+    let index = hay.rows.index();
+    let header = u64::from(index.has_header());
+    let broken: Vec<u64> = index
         .broken()
         .iter()
         .filter_map(|b| b.record.checked_sub(header))
@@ -297,7 +298,11 @@ fn broken_positions(hay: &Haystack<'_>, rows: &[u32]) -> Vec<u32> {
     }
     rows.par_iter()
         .enumerate()
-        .filter(|(_, r)| broken.binary_search(&u64::from(**r)).is_ok())
+        .filter(|(_, r)| {
+            hay.rows
+                .source_row(u64::from(**r))
+                .is_some_and(|s| broken.binary_search(&s).is_ok())
+        })
         // Positions are below `rows.len()`, which fits in `u32`.
         .map(|(p, _)| p as u32)
         .collect()

@@ -20,13 +20,7 @@ fuzz_target!(|data: &[u8]| {
     };
     let index = RowIndex::build(text, &dialect, &CancelToken::new(), &Progress::default())
         .expect("a known delimiter is accepted");
-    let hay = Haystack {
-        text,
-        delimiter,
-        index: &index,
-        rows: None,
-        edits: &rowray_core::edit::NO_EDITS,
-    };
+    let hay = Haystack::of_rows(rowray_core::Rows::new(text, &index, delimiter));
     let check = check_file(
         &hay,
         first & 0x40 != 0,

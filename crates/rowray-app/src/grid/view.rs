@@ -108,9 +108,23 @@ impl ViewState {
         self.generation
     }
 
-    /// Rows shown.
+    /// Rows shown (with no view: the file's rows, plus rows added, less rows deleted).
     pub fn len(&self, index: &RowIndex) -> u64 {
-        self.current.as_ref().map_or(index.row_count(), |v| v.len())
+        self.current.as_ref().map_or_else(
+            || self.edits.edits.logical_rows(index.row_count()),
+            |v| v.len(),
+        )
+    }
+
+    /// Rows were added or deleted: the view shown follows (deleted rows leave it, added
+    /// rows show next to their neighbour) until it is run again. A job still running would
+    /// bring rows numbered before the change: it is stopped.
+    pub fn follow(&mut self, change: &rowray_core::edit::RowsChange, forward: bool) {
+        self.stop();
+        if let Some(v) = &mut self.current {
+            Arc::make_mut(v).follow(change, forward);
+            self.generation += 1;
+        }
     }
 
     /// The data row shown at position `pos` (`u64::MAX` past the end of the view).

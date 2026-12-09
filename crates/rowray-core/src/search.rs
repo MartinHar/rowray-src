@@ -17,7 +17,7 @@ use std::ops::Range;
 use rayon::prelude::*;
 use regex::bytes::{Regex, RegexBuilder};
 
-use crate::edit::{Edits, NO_EDITS, Rows};
+use crate::edit::{Edits, Rows};
 use crate::error::Error;
 use crate::job::{CancelToken, Progress};
 use crate::record::{FieldParser, Record};
@@ -163,74 +163,60 @@ fn syntax_reason(text: &str) -> String {
 /// The text to search and how it is split.
 #[derive(Debug, Clone, Copy)]
 pub struct Haystack<'a> {
-    /// The whole text (UTF-8, as mapped).
-    pub text: &'a [u8],
-    /// Field delimiter.
-    pub delimiter: u8,
-    /// Its full row index.
-    pub index: &'a RowIndex,
+    /// The file's rows with their edits (row numbers are logical).
+    pub rows: Rows<'a>,
     /// The rows to search, in this order (a [`RowView`](crate::view::RowView)'s rows), or
-    /// `None` for every data row in file order. Results are positions in this list.
-    pub rows: Option<&'a [u32]>,
-    /// Edited cells, read instead of the file's ([`NO_EDITS`] for none).
-    pub edits: &'a Edits,
+    /// `None` for every row in order. Results are positions in this list.
+    pub view: Option<&'a [u32]>,
 }
 
 impl<'a> Haystack<'a> {
     /// The text of an opened file.
     pub fn of(source: &'a CsvSource, index: &'a RowIndex) -> Self {
-        Haystack {
-            text: source.bytes(),
-            delimiter: source.dialect().delimiter,
-            index,
-            rows: None,
-            edits: &NO_EDITS,
-        }
+        Haystack::of_rows(Rows::of(source, index))
     }
 
     /// The same text with `edits` on top.
     #[must_use]
     pub fn with_edits(self, edits: &'a Edits) -> Self {
-        Haystack { edits, ..self }
-    }
-
-    /// The text of `rows`' file with its edits.
-    pub fn of_rows(rows: Rows<'a>) -> Self {
         Haystack {
-            text: rows.text(),
-            delimiter: rows.delimiter(),
-            index: rows.index(),
-            rows: None,
-            edits: rows.edits(),
+            rows: self.rows.with_edits(edits),
+            ..self
         }
     }
 
-    /// Data row `row` as a record to parse, with its edits. Empty past the end.
+    /// Every row of `rows`.
+    pub fn of_rows(rows: Rows<'a>) -> Self {
+        Haystack { rows, view: None }
+    }
+
+    /// Field delimiter.
+    #[inline]
+    pub fn delimiter(&self) -> u8 {
+        self.rows.delimiter()
+    }
+
+    /// Row `row` (logical) as a record to parse, with its edits. Empty past the end.
     #[inline]
     pub fn raw(&self, row: u64) -> &'a [u8] {
-        if let Some(p) = self.edits.row(row) {
-            return p.line();
-        }
-        self.original(row)
+        self.rows.raw(row)
     }
 
-    /// Data row `row` as mapped (with its line end), without edits. Empty past the end.
+    /// Row `row` without cell changes (a file row with its line end). Empty past the end.
     #[inline]
     pub fn original(&self, row: u64) -> &'a [u8] {
-        self.index
-            .row_range(row)
-            .and_then(|r| self.text.get(r))
-            .unwrap_or(&[])
+        self.rows.original(row)
     }
 
-    /// Searches only `rows`, in their order (positions in `rows` become the result rows).
-    pub fn with_rows(self, rows: Option<&'a [u32]>) -> Self {
-        Haystack { rows, ..self }
+    /// Searches only `view`, in its order (positions in it become the result rows).
+    pub fn with_rows(self, view: Option<&'a [u32]>) -> Self {
+        Haystack { view, ..self }
     }
 
     /// Rows searched.
     pub fn len(&self) -> u64 {
-        self.rows.map_or(self.index.row_count(), |r| r.len() as u64)
+        self.view
+            .map_or_else(|| self.rows.row_count(), |r| r.len() as u64)
     }
 
     /// No rows to search.
@@ -238,9 +224,9 @@ impl<'a> Haystack<'a> {
         self.len() == 0
     }
 
-    /// The data row at position `pos`.
+    /// The (logical) row at position `pos`.
     pub fn file_row(&self, pos: u64) -> u64 {
-        match self.rows {
+        match self.view {
             Some(r) => usize::try_from(pos)
                 .ok()
                 .and_then(|i| r.get(i))
@@ -268,7 +254,7 @@ pub struct SearchSummary {
     pub kept: usize,
 }
 
-/// Searches every data row (header excluded), or the rows of `hay.rows` in their order
+/// Searches every data row (header excluded), or the rows of `hay.view` in their order
 /// (then a result's row is its position in that list). Matching cells are handed to `on_batch` in
 /// file order as each batch finishes; only the first `keep` are listed, the rest counted.
 /// Runs on all cores; progress counts rows.
@@ -297,7 +283,7 @@ pub fn search(
         let parts: Vec<Result<SearchBatch, Error>> = group
             .par_iter()
             .map_init(
-                || (FieldParser::new(hay.delimiter), Record::default()),
+                || (FieldParser::new(hay.delimiter()), Record::default()),
                 |(parser, record), unit| {
                     cancel.check()?;
                     let b = scan(hay, matcher, unit.clone(), room, parser, record);

@@ -197,3 +197,5 @@ fn is_locked(e: &io::Error) -> bool {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_rows;

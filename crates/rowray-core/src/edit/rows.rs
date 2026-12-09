@@ -2,13 +2,14 @@
 
 use std::ops::Range;
 
-use crate::edit::{Edits, NO_EDITS, RowPatch};
+use crate::edit::{Edits, NO_EDITS, RowId, RowPatch};
 use crate::index::RowIndex;
 use crate::record::{FieldParser, Record};
 use crate::source::CsvSource;
 
 /// A file's rows as the user sees them: the mapped text through its row index, with the
-/// edit layer on top. Cheap to copy; hand it to every reader.
+/// edit layer on top. Row numbers are logical (positions once rows were added or
+/// deleted; the file's data rows before). Cheap to copy; hand it to every reader.
 #[derive(Debug, Clone, Copy)]
 pub struct Rows<'a> {
     text: &'a [u8],
@@ -59,39 +60,112 @@ impl<'a> Rows<'a> {
         self.edits
     }
 
-    /// Data rows (header excluded).
+    /// Data rows shown (header excluded): the file's, plus rows added, less rows deleted.
+    #[inline]
     pub fn row_count(&self) -> u64 {
-        self.index.row_count()
+        self.edits.logical_rows(self.index.row_count())
     }
 
-    /// Data row `row` as one record to parse: the edited line, or the mapped record (which
-    /// may end with line ends). Empty past the end.
+    /// `true` once rows were added or deleted: row numbers are no longer the file's.
+    #[inline]
+    pub fn is_reordered(&self) -> bool {
+        self.edits.order().is_some()
+    }
+
+    /// The row at logical position `row`, if there is one.
+    #[inline]
+    pub fn id(&self, row: u64) -> Option<RowId> {
+        match self.edits.order() {
+            Some(o) => usize::try_from(row).ok().and_then(|i| o.get(i)).copied(),
+            None => (row < self.index.row_count()).then(|| RowId::file(row as u32)),
+        }
+    }
+
+    /// The logical position of row `id`, if it is shown (a search through the order list
+    /// once rows were added or deleted).
+    pub fn position_of(&self, id: RowId) -> Option<u64> {
+        match self.edits.order() {
+            Some(o) => o.iter().position(|&r| r == id).map(|p| p as u64),
+            None => id
+                .file_row()
+                .map(u64::from)
+                .filter(|&r| r < self.index.row_count()),
+        }
+    }
+
+    /// The file's data row shown at logical position `row` (`None` for an added row).
+    #[inline]
+    pub fn source_row(&self, row: u64) -> Option<u64> {
+        if self.edits.order().is_none() {
+            return (row < self.index.row_count()).then_some(row);
+        }
+        self.id(row)?.file_row().map(u64::from)
+    }
+
+    /// Row `row` as one record to parse: the edited line, the mapped record (which may end
+    /// with line ends), or an added row's line. Empty past the end.
     #[inline]
     pub fn raw(&self, row: u64) -> &'a [u8] {
-        if let Some(p) = self.edits.row(row) {
-            return p.line();
+        if self.edits.is_empty() {
+            return self.file_original(row);
         }
-        self.original(row)
+        match self.id(row) {
+            Some(id) => self.raw_id(id),
+            None => &[],
+        }
     }
 
-    /// Data row `row` as mapped, without edits. Empty past the end.
+    /// Row `id` as one record to parse, with its changes.
+    pub fn raw_id(&self, id: RowId) -> &'a [u8] {
+        if let Some(p) = self.edits.patch(id) {
+            return p.line();
+        }
+        self.original_id(id)
+    }
+
+    /// Row `row` without cell changes: as mapped (with its line end) for a file row, the
+    /// starting line for an added row. Empty past the end.
     #[inline]
     pub fn original(&self, row: u64) -> &'a [u8] {
+        if self.edits.order().is_none() {
+            return self.file_original(row);
+        }
+        self.id(row).map_or(&[], |id| self.original_id(id))
+    }
+
+    fn original_id(&self, id: RowId) -> &'a [u8] {
+        match id.file_row() {
+            Some(r) => self.file_original(u64::from(r)),
+            None => self.edits.added_line(id).unwrap_or(&[]),
+        }
+    }
+
+    /// The file's data row `row` as mapped (with its line end). Empty past the end.
+    #[inline]
+    pub fn file_original(&self, row: u64) -> &'a [u8] {
         self.index
             .row_range(row)
             .and_then(|r| self.text.get(r))
             .unwrap_or(&[])
     }
 
-    /// The changes of data row `row`, if any.
+    /// The changes of the row at logical position `row`, if any.
     #[inline]
     pub fn patch(&self, row: u64) -> Option<&'a RowPatch> {
-        self.edits.row(row)
+        if self.edits.is_empty() {
+            return None;
+        }
+        self.edits.patch(self.id(row)?)
     }
 
-    /// Byte range of data row `row` in the mapped text (without edits).
+    /// `true` if the cell at logical row `row` was changed.
+    pub fn is_changed(&self, row: u64, field: usize) -> bool {
+        self.patch(row).is_some_and(|p| p.get(field).is_some())
+    }
+
+    /// Byte range in the mapped text of the file row at logical position `row`.
     pub fn range(&self, row: u64) -> Option<Range<usize>> {
-        self.index.row_range(row)
+        self.index.row_range(self.source_row(row)?)
     }
 
     /// The header record (headers are not edited in this step). Empty without one.
@@ -102,7 +176,7 @@ impl<'a> Rows<'a> {
             .unwrap_or(&[])
     }
 
-    /// Parses data row `row` (with its edits) into `record`.
+    /// Parses row `row` (with its edits) into `record`.
     #[inline]
     pub fn read(&self, row: u64, parser: &mut FieldParser, record: &mut Record) {
         parser.parse(self.raw(row), record);

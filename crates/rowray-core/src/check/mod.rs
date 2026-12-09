@@ -15,12 +15,13 @@ use rayon::prelude::*;
 pub use distinct::DistinctCount;
 pub use profile::ColumnProfile;
 
+use crate::BrokenKind;
+use crate::edit::Rows;
 use crate::error::Error;
 use crate::job::{CancelToken, Progress};
 use crate::number::NumberFormat;
 use crate::record::{FieldParser, Record};
 use crate::search::Haystack;
-use crate::{BrokenKind, RowIndex};
 use scan::{Part, ending};
 
 /// Distinct hashes all unique counters may keep at once (8 bytes each, kept twice over
@@ -215,8 +216,8 @@ pub fn check_file(
     cancel: &CancelToken,
     progress: &Progress,
 ) -> Result<FileCheck, Error> {
-    let index = hay.index;
-    let n = index.row_count();
+    let index = hay.rows.index();
+    let n = hay.rows.row_count();
     let n32 = u32::try_from(n).map_err(|_| Error::TooManyRows)?;
     progress.reset(n.max(1));
     let expected = index.expected_fields();
@@ -243,7 +244,7 @@ pub fn check_file(
         .into_par_iter()
         .map(|range| {
             let mut part = Part::new(&formats, unique_limit);
-            let mut parser = FieldParser::new(hay.delimiter);
+            let mut parser = FieldParser::new(hay.delimiter());
             let mut record = Record::default();
             let mut start = range.start;
             while start < range.end {
@@ -270,13 +271,13 @@ pub fn check_file(
     let mut line_ends = all.line_ends;
     let mut blank_lines = all.blank_lines;
     if let Some(range) = index.header_range() {
-        let (end, blanks) = ending(&hay.text[range]);
+        let (end, blanks) = ending(&hay.rows.text()[range]);
         line_ends.add(end);
         blank_lines += blanks;
     }
     blank_lines += leading_blank_lines(hay);
 
-    let mut findings = broken_findings(index);
+    let mut findings = broken_findings(&hay.rows);
     let mut push = |kind, rows: Vec<u32>, count| {
         if count > 0 {
             findings.push(Finding {
@@ -335,15 +336,36 @@ fn raw<'a>(hay: &Haystack<'a>, row: u64) -> &'a [u8] {
     hay.original(row)
 }
 
-/// Wrong field counts (one finding per count) and unclosed quotes, from the index.
-fn broken_findings(index: &RowIndex) -> Vec<Finding> {
+/// Wrong field counts (one finding per count) and unclosed quotes, from the index, at
+/// their logical rows (deleted rows left out; added rows are written whole, so never
+/// broken).
+fn broken_findings(rows: &Rows<'_>) -> Vec<Finding> {
+    let index = rows.index();
     let header = u64::from(index.has_header());
+    // Once rows were added or deleted: each file row's logical position. Rows never move,
+    // so positions stay ascending.
+    let positions: Option<Vec<u32>> = rows.edits().order().map(|order| {
+        let mut pos = vec![u32::MAX; index.row_count() as usize];
+        for (p, id) in order.iter().enumerate() {
+            if let Some(r) = id.file_row() {
+                pos[r as usize] = p as u32;
+            }
+        }
+        pos
+    });
     let mut by_count: Vec<(u64, Vec<u32>)> = Vec::new();
     let mut quote = Vec::new();
     for b in index.broken() {
         // Data rows fit in `u32`: checked before the pass.
         let Some(row) = b.record.checked_sub(header).map(|r| r as u32) else {
             continue;
+        };
+        let row = match &positions {
+            Some(p) => match p.get(row as usize) {
+                Some(&p) if p != u32::MAX => p,
+                _ => continue,
+            },
+            None => row,
         };
         match b.kind {
             BrokenKind::UnterminatedQuote => quote.push(row),
@@ -378,11 +400,12 @@ fn broken_findings(index: &RowIndex) -> Vec<Finding> {
 
 /// Blank lines before the first record.
 fn leading_blank_lines(hay: &Haystack<'_>) -> u64 {
-    let Some(first) = hay.index.record_range(0) else {
+    let text = hay.rows.text();
+    let Some(first) = hay.rows.index().record_range(0) else {
         return 0;
     };
-    scan::count_breaks(&hay.text[..first.start]) + {
-        let raw = &hay.text[first];
+    scan::count_breaks(&text[..first.start]) + {
+        let raw = &text[first];
         let lead = raw
             .iter()
             .position(|&b| b != b'\n' && b != b'\r')
@@ -422,9 +445,9 @@ fn odd_line_ends(
 
 /// Duplicate and empty header names; returns the number of names.
 fn header_findings(hay: &Haystack<'_>, findings: &mut Vec<Finding>) -> Option<usize> {
-    let range = hay.index.header_range()?;
+    let range = hay.rows.index().header_range()?;
     let mut record = Record::default();
-    FieldParser::new(hay.delimiter).parse(&hay.text[range], &mut record);
+    FieldParser::new(hay.delimiter()).parse(&hay.rows.text()[range], &mut record);
     let names: Vec<&[u8]> = record.iter().collect();
     let mut empty = Vec::new();
     let mut seen: Vec<(&[u8], Vec<usize>)> = Vec::new();

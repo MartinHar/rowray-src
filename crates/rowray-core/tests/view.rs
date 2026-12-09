@@ -324,13 +324,7 @@ proptest! {
         sort in prop::collection::vec(sort_key(), 0..3),
     ) {
         let index = index_of(text.as_bytes());
-        let hay = Haystack {
-            text: text.as_bytes(),
-            delimiter: b',',
-            index: &index,
-            rows: None,
-            edits: &rowray_core::edit::NO_EDITS,
-        };
+        let hay = Haystack::of_rows(rowray_core::Rows::new(text.as_bytes(), &index, b','));
         let filter = Filter {
             conditions: conds,
             combine: if any_of { Combine::Any } else { Combine::All },

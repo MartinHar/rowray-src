@@ -90,8 +90,12 @@ impl Paint<'_, '_> {
             let top = g.body.top() + k as f32 * row_h - offset;
             let row_rect =
                 Rect::from_min_size(pos2(g.body.left(), top), vec2(g.body.width(), row_h));
-            let broken = broken_row(index, file_row);
-            let patch = self.edits.row(file_row);
+            // Broken and long rows are the file's: through the row it shows (none for an
+            // added row).
+            let rows = rowray_core::Rows::of(self.view.source, index).with_edits(self.edits);
+            let source_row = rows.source_row(file_row);
+            let broken = source_row.and_then(|r| broken_row(index, r));
+            let patch = rows.patch(file_row);
             if broken.is_some() {
                 painter.rect_filled(row_rect, 0.0, t.warn_bg);
             } else if self.view.calm && row % 2 == 1 {
@@ -142,7 +146,7 @@ impl Paint<'_, '_> {
                     index.expected_fields()
                 ));
             }
-            let cut_row = row_is_cut(index, file_row);
+            let cut_row = source_row.is_some_and(|r| row_is_cut(index, r));
             for c in cols {
                 let clip = if c.frozen { frozen_clip } else { scroll_clip };
                 let cell_rect = Rect::from_min_size(pos2(c.x, top), vec2(c.w, row_h));

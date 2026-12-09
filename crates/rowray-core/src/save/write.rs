@@ -3,14 +3,21 @@
 //! The text between edited records is copied as it is (encoded back for a converted file);
 //! an edited record is its re-encoded line plus the original record's own line end, so a
 //! diff of the saved file shows only the edited lines.
+//!
+//! Once rows were added or deleted (step 21) the rows are written in their new order: runs
+//! of file rows still next to each other are copied as one piece; an added row gets the
+//! file's line end; a file row that had none (the last one) gets it when rows follow;
+//! a row with an unclosed quote that is no longer last is written as a normal record (it
+//! would take the rows after it), counted as a broken row rewritten.
 
 use std::io::{self, Write};
 
-use crate::edit::Rows;
+use crate::edit::{RowId, Rows, encode_fields};
 use crate::encoding::TextEncoding;
 use crate::error::Error;
 use crate::index::BrokenKind;
 use crate::job::{CancelToken, Progress};
+use crate::record::{FieldParser, Record};
 
 /// Bytes copied between checks for cancel (and progress updates).
 const COPY_STEP: usize = 4 << 20;
@@ -41,6 +48,13 @@ pub struct SaveStats {
     pub rows_changed: u64,
     /// Changed cells.
     pub cells_changed: u64,
+    /// Rows added.
+    pub rows_added: u64,
+    /// File rows left out (deleted).
+    pub rows_deleted: u64,
+    /// Rows the index found broken (wrong field count, unclosed quote) that were written
+    /// from their cells as shown.
+    pub broken_rewritten: u64,
     /// Bytes written.
     pub bytes: u64,
 }
@@ -55,11 +69,13 @@ pub fn check_encodable(rows: &Rows<'_>, format: SaveFormat) -> Result<(), Error>
     }
     let mut cells = 0u64;
     let mut first = None;
-    for (row, patch) in rows.edits().rows() {
+    for (id, patch) in rows.edits().patches() {
         for (field, value) in patch.cells() {
             if !fits_windows_1252(value) {
                 cells += 1;
-                first.get_or_insert((u64::from(row), field));
+                if first.is_none() {
+                    first = rows.position_of(id).map(|row| (row, field));
+                }
             }
         }
     }
@@ -93,9 +109,7 @@ pub fn write_rows<W: Write>(
     cancel: &CancelToken,
     progress: &Progress,
 ) -> Result<SaveStats, Error> {
-    let text = rows.text();
-    let index = rows.index();
-    progress.reset(text.len() as u64);
+    progress.reset(rows.text().len() as u64);
     let mut sink = Sink {
         out,
         encoding: format.encoding,
@@ -105,38 +119,207 @@ pub fn write_rows<W: Write>(
     if format.bom {
         sink.raw(format.encoding.bom())?;
     }
-    let header = u64::from(index.has_header());
+    if rows.is_reordered() {
+        write_reordered(&rows, &mut sink, cancel, progress)?;
+    } else {
+        write_in_place(&rows, &mut sink, cancel, progress)?;
+    }
+    sink.stats.rows_added = rows.edits().rows_added();
+    sink.stats.rows_deleted = rows.edits().rows_deleted();
+    sink.out.flush().map_err(write_error)?;
+    Ok(sink.stats)
+}
+
+/// Rows in the file's order: the text between edited rows is copied as it is.
+fn write_in_place<W: Write>(
+    rows: &Rows<'_>,
+    sink: &mut Sink<'_, W>,
+    cancel: &CancelToken,
+    progress: &Progress,
+) -> Result<(), Error> {
+    let text = rows.text();
+    let index = rows.index();
     let mut pos = 0usize;
-    for (row, patch) in rows.edits().rows() {
-        let Some(range) = index.row_range(u64::from(row)) else {
+    for (id, patch) in rows.edits().patches() {
+        // Without an order list every row shown is a file row.
+        let Some(row) = id.file_row().map(u64::from) else {
+            continue;
+        };
+        let Some(range) = index.row_range(row) else {
             continue; // Edits are only made on indexed rows.
         };
         sink.copy(&text[pos..range.start], cancel, progress)?;
         let raw = &text[range.clone()];
-        let unterminated = index
-            .broken()
-            .binary_search_by_key(&(u64::from(row) + header), |b| b.record)
-            .is_ok_and(|i| index.broken()[i].kind == BrokenKind::UnterminatedQuote);
-        let content = if unterminated {
-            raw.len()
-        } else {
-            raw.len()
-                - raw
-                    .iter()
-                    .rev()
-                    .take_while(|&&b| matches!(b, b'\r' | b'\n'))
-                    .count()
-        };
+        let broken = broken_kind(rows, row);
         sink.text(patch.line())?;
-        sink.text(&raw[content..])?;
+        sink.text(tail(raw, broken))?;
         progress.add(raw.len() as u64);
         sink.stats.rows_changed += 1;
         sink.stats.cells_changed += patch.cells().count() as u64;
+        sink.stats.broken_rewritten += u64::from(broken.is_some());
         pos = range.end;
     }
-    sink.copy(&text[pos..], cancel, progress)?;
-    sink.out.flush().map_err(write_error)?;
-    Ok(sink.stats)
+    sink.copy(&text[pos..], cancel, progress)
+}
+
+/// Rows in their new order (rows were added or deleted).
+fn write_reordered<W: Write>(
+    rows: &Rows<'_>,
+    sink: &mut Sink<'_, W>,
+    cancel: &CancelToken,
+    progress: &Progress,
+) -> Result<(), Error> {
+    let text = rows.text();
+    let index = rows.index();
+    let edits = rows.edits();
+    let n = rows.row_count();
+    let eol = line_end(rows);
+    // The header and anything before the first data row, as it is; a header with an
+    // unclosed quote and no rows after it is written from its cells when rows are added
+    // (it would take them).
+    let head = index.row_range(0).map_or(text.len(), |r| r.start);
+    let open_header = index.has_header()
+        && index.row_count() == 0
+        && n > 0
+        && index
+            .broken()
+            .first()
+            .is_some_and(|b| b.record == 0 && b.kind == BrokenKind::UnterminatedQuote);
+    let mut ended = if open_header {
+        let mut record = Record::default();
+        FieldParser::new(rows.delimiter()).parse(&text[..head], &mut record);
+        sink.text(&encode_fields(record.iter(), rows.delimiter()))?;
+        sink.stats.broken_rewritten += 1;
+        false
+    } else if index.has_header() && index.header_range().is_none() && n > 0 {
+        // Read with a header but the file has none (it was empty): an empty header line,
+        // so the rows added stay data rows.
+        sink.copy(&text[..head], cancel, progress)?;
+        sink.text(&crate::edit::empty_line(1, rows.delimiter()))?;
+        false
+    } else {
+        sink.copy(&text[..head], cancel, progress)?;
+        head == 0 || ends_with_break(&text[..head])
+    };
+    let file_ended = text.is_empty() || ends_with_break(text);
+    let unterminated = |row: u64, at: u64| {
+        broken_kind(rows, row) == Some(BrokenKind::UnterminatedQuote) && at + 1 < n
+    };
+    let mut at = 0u64;
+    let (mut parser, mut record) = (FieldParser::new(rows.delimiter()), Record::default());
+    while at < n {
+        cancel.check()?;
+        let Some(id) = rows.id(at) else { break };
+        if !ended {
+            sink.text(eol)?;
+        }
+        let patch = edits.patch(id);
+        match id.file_row().map(u64::from) {
+            Some(first) if patch.is_none() && !unterminated(first, at) => {
+                // A run of file rows still next to each other, none changed.
+                let mut last = first;
+                let mut next = at + 1;
+                while next < n
+                    && rows.id(next) == Some(RowId::file(last as u32 + 1))
+                    && edits.patch(RowId::file(last as u32 + 1)).is_none()
+                    && !unterminated(last + 1, next)
+                {
+                    last += 1;
+                    next += 1;
+                }
+                let start = index.row_range(first).map_or(0, |r| r.start);
+                let end = index.row_range(last).map_or(start, |r| r.end);
+                sink.copy(&text[start..end], cancel, progress)?;
+                ended = ends_with_break(&text[start..end]);
+                at = next;
+                continue;
+            }
+            Some(row) => {
+                let raw = rows.file_original(row);
+                let broken = broken_kind(rows, row);
+                match patch {
+                    Some(p) => {
+                        sink.text(p.line())?;
+                        sink.stats.rows_changed += 1;
+                        sink.stats.cells_changed += p.cells().count() as u64;
+                    }
+                    None => {
+                        // An unclosed quote, no longer last: its cells as one record.
+                        parser.parse(raw, &mut record);
+                        sink.text(&encode_fields(record.iter(), rows.delimiter()))?;
+                    }
+                }
+                let end = if unterminated(row, at) {
+                    &[][..]
+                } else {
+                    tail(raw, broken)
+                };
+                sink.text(end)?;
+                ended = !end.is_empty();
+                progress.add(raw.len() as u64);
+                sink.stats.broken_rewritten += u64::from(broken.is_some());
+            }
+            None => {
+                match patch {
+                    Some(p) => {
+                        sink.text(p.line())?;
+                        sink.stats.cells_changed += p.cells().count() as u64;
+                    }
+                    None => sink.text(edits.added_line(id).unwrap_or(&[]))?,
+                }
+                ended = false;
+            }
+        }
+        at += 1;
+    }
+    if !ended && file_ended && n > 0 {
+        sink.text(eol)?;
+    }
+    Ok(())
+}
+
+/// How data row `row` of the file is broken, if it is.
+fn broken_kind(rows: &Rows<'_>, row: u64) -> Option<BrokenKind> {
+    let index = rows.index();
+    let record = row + u64::from(index.has_header());
+    let broken = index.broken();
+    broken
+        .binary_search_by_key(&record, |b| b.record)
+        .ok()
+        .map(|i| broken[i].kind)
+}
+
+/// The line ends (and blank lines) at the end of a mapped record; none for an unclosed
+/// quote, whose line ends are inside its last field.
+fn tail(raw: &[u8], broken: Option<BrokenKind>) -> &[u8] {
+    if broken == Some(BrokenKind::UnterminatedQuote) {
+        return &[];
+    }
+    let content = raw.len()
+        - raw
+            .iter()
+            .rev()
+            .take_while(|&&b| matches!(b, b'\r' | b'\n'))
+            .count();
+    &raw[content..]
+}
+
+fn ends_with_break(text: &[u8]) -> bool {
+    matches!(text.last(), Some(b'\r' | b'\n'))
+}
+
+/// The file's line end, from its first record (CRLF when it has none, as RFC 4180).
+fn line_end(rows: &Rows<'_>) -> &'static [u8] {
+    let index = rows.index();
+    let first = index.header_range().or_else(|| index.row_range(0));
+    let raw = first.and_then(|r| rows.text().get(r)).unwrap_or(&[]);
+    let end = tail(raw, None);
+    match end {
+        [b'\r', b'\n', ..] => b"\r\n",
+        [b'\n', ..] => b"\n",
+        [b'\r', ..] => b"\r",
+        _ => b"\r\n",
+    }
 }
 
 fn write_error(source: io::Error) -> Error {

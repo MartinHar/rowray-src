@@ -301,13 +301,7 @@ fn check_text(text: &[u8]) -> FileCheck {
     dialect.delimiter = b',';
     dialect.has_header = true;
     let index = RowIndex::build(text, &dialect, &CancelToken::new(), &Progress::default()).unwrap();
-    let hay = Haystack {
-        text,
-        delimiter: b',',
-        index: &index,
-        rows: None,
-        edits: &rowray_core::edit::NO_EDITS,
-    };
+    let hay = Haystack::of_rows(rowray_core::Rows::new(text, &index, b','));
     check_file(&hay, false, &[], &CancelToken::new(), &Progress::default()).unwrap()
 }
 
@@ -356,13 +350,7 @@ fn a_row_set_narrows_the_view_and_combines_with_conditions_and_sort() {
     let text = b"n,s\n5,a\n4,b\n3,a\n2,b\n1,a\n";
     let dialect = detect_dialect(text);
     let index = RowIndex::build(text, &dialect, &CancelToken::new(), &Progress::default()).unwrap();
-    let hay = Haystack {
-        text,
-        delimiter: b',',
-        index: &index,
-        rows: None,
-        edits: &rowray_core::edit::NO_EDITS,
-    };
+    let hay = Haystack::of_rows(rowray_core::Rows::new(text, &index, b','));
     let set = RowSet::new("Spaces", Arc::from(vec![0u32, 2, 3, 4, 99]));
     let mut filter = Filter {
         only: Some(set.clone()),

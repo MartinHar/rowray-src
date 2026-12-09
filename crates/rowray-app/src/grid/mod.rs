@@ -292,6 +292,15 @@ impl GridState {
         }
     }
 
+    /// Rows were added or deleted (already in the edit layer): the view follows, search
+    /// will search it, and the edits are shared with the jobs.
+    pub fn follow_rows(&mut self, change: &rowray_core::edit::RowsChange, forward: bool) {
+        self.share_edits();
+        self.view.follow(change, forward);
+        self.search.rows = self.view.current().cloned();
+        self.totals.clear();
+    }
+
     /// The kind of column `id`.
     pub fn kind(&self, id: usize) -> ColumnKind {
         self.kinds.get(id).copied().unwrap_or(ColumnKind::Empty)
@@ -311,7 +320,7 @@ impl GridState {
     /// also when the rows are sorted or filtered. `counting`: the index isn't complete.
     pub fn position_text(&self, index: &RowIndex, counting: bool) -> String {
         let total = self.row_total(index);
-        let file_total = index.row_count();
+        let file_total = self.edit.row_count(index);
         let row = self
             .cursor
             .map_or(self.scroll.floor().max(0.0) as u64, |(r, _)| r);

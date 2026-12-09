@@ -1,16 +1,11 @@
 use super::*;
 use crate::detect_dialect;
+use crate::index::RowIndex;
 
 fn run(text: &[u8], converted: bool) -> FileCheck {
     let dialect = detect_dialect(text);
     let index = RowIndex::build(text, &dialect, &CancelToken::new(), &Progress::default()).unwrap();
-    let hay = Haystack {
-        text,
-        delimiter: dialect.delimiter,
-        index: &index,
-        rows: None,
-        edits: &crate::edit::NO_EDITS,
-    };
+    let hay = Haystack::of_rows(crate::edit::Rows::new(text, &index, dialect.delimiter));
     check_file(
         &hay,
         converted,
@@ -167,13 +162,7 @@ fn cancel_stops_the_check() {
     let text = b"a\n1\n2\n";
     let dialect = detect_dialect(text);
     let index = RowIndex::build(text, &dialect, &CancelToken::new(), &Progress::default()).unwrap();
-    let hay = Haystack {
-        text,
-        delimiter: dialect.delimiter,
-        index: &index,
-        rows: None,
-        edits: &crate::edit::NO_EDITS,
-    };
+    let hay = Haystack::of_rows(crate::edit::Rows::new(text, &index, dialect.delimiter));
     let cancel = CancelToken::new();
     cancel.cancel();
     assert!(matches!(

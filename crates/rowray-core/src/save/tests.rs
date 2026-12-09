@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use super::*;
 use crate::convert::convert_to_utf8;
 use crate::dialect::detect_dialect;
-use crate::edit::{CellAt, Edits};
+use crate::edit::{CellAt, Edits, RowId};
 use crate::encoding::TextEncoding;
 use crate::index::RowIndex;
 
@@ -19,8 +19,11 @@ fn index(text: &[u8]) -> RowIndex {
 
 fn edit(text: &[u8], idx: &RowIndex, e: &mut Edits, row: u32, field: usize, v: &str) {
     let d = detect_dialect(text).delimiter;
-    let orig = Rows::new(text, idx, d).original(u64::from(row));
-    e.set(orig, d, CellAt { row, field }, v.as_bytes());
+    let at = CellAt {
+        row: RowId::file(row),
+        field,
+    };
+    e.set(&Rows::new(text, idx, d), at, v.as_bytes());
 }
 
 fn save(text: &[u8], idx: &RowIndex, e: &Edits, format: SaveFormat) -> Vec<u8> {

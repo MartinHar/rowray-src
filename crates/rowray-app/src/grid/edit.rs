@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use rowray_core::edit::{CellAt, CellChange, Edits, History, Rows};
+use rowray_core::edit::{CellAt, CellChange, Edits, History, Rows, RowsChange, Step};
 use rowray_core::{CsvSource, RowIndex};
 
 /// The edit layer as a job reads it, and its version.
@@ -19,7 +19,7 @@ pub struct EditSnap {
 /// The cell being typed in.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CellEditor {
-    /// Data row in the file.
+    /// Logical row (the file's data row until rows are added or deleted).
     pub row: u64,
     /// Field (column id).
     pub column: usize,
@@ -29,6 +29,15 @@ pub struct CellEditor {
     pub focus: bool,
     /// The editor was opened by typing a character: the caret goes to the end.
     pub typed: bool,
+}
+
+/// What an undo or redo did.
+#[derive(Debug, Clone)]
+pub struct Applied {
+    /// Rows added or deleted, and whether it was applied forward (redo) or back (undo).
+    pub rows: Option<(RowsChange, bool)>,
+    /// Where to put the cursor: logical row and field (`None`: keep the column).
+    pub first: Option<(u64, Option<usize>)>,
 }
 
 /// One file's edits.
@@ -70,6 +79,11 @@ impl EditState {
         self.version
     }
 
+    /// Rows shown: the file's, plus rows added, less rows deleted.
+    pub fn row_count(&self, index: &RowIndex) -> u64 {
+        self.edits.logical_rows(index.row_count())
+    }
+
     /// There are unsaved changes.
     pub fn is_dirty(&self) -> bool {
         !self.edits.is_empty()
@@ -80,20 +94,33 @@ impl EditState {
         base(source, index).with_edits(&self.edits)
     }
 
-    /// Sets cells, as one undo step. Values are kept exactly as typed. Returns `true` if
-    /// anything changed.
+    /// Sets cells (logical row, field, value), as one undo step. Values are kept exactly
+    /// as typed. Returns `true` if anything changed.
     pub fn set_cells(
         &mut self,
         source: &CsvSource,
         index: &RowIndex,
-        cells: impl IntoIterator<Item = (CellAt, Vec<u8>)>,
+        cells: impl IntoIterator<Item = (u64, usize, Vec<u8>)>,
     ) -> bool {
-        let rows = base(source, index);
-        let delimiter = rows.delimiter();
-        let edits = Arc::make_mut(&mut self.edits);
+        self.change(source, index, None, cells)
+    }
+
+    /// Rows added or deleted (already applied) and then cells set, as one undo step.
+    fn change(
+        &mut self,
+        source: &CsvSource,
+        index: &RowIndex,
+        rows: Option<RowsChange>,
+        cells: impl IntoIterator<Item = (u64, usize, Vec<u8>)>,
+    ) -> bool {
+        let file = base(source, index);
         let mut changes = Vec::new();
-        for (at, value) in cells {
-            let before = edits.set(rows.original(u64::from(at.row)), delimiter, at, &value);
+        for (row, field, value) in cells {
+            let Some(id) = file.with_edits(&self.edits).id(row) else {
+                continue;
+            };
+            let at = CellAt { row: id, field };
+            let before = Arc::make_mut(&mut self.edits).set(&file, at, &value);
             if *before != *value {
                 changes.push(CellChange {
                     at,
@@ -102,53 +129,92 @@ impl EditState {
                 });
             }
         }
-        if changes.is_empty() {
+        let step = Step {
+            rows: rows.filter(|r| !r.is_empty()),
+            cells: changes,
+        };
+        if step.is_empty() {
             return false;
         }
         let dropped = self.history.dropped();
-        self.history.push(changes);
+        self.history.push(step);
         self.changed(dropped);
         true
     }
 
-    /// Undoes the last step; returns the cells it put back (`None`: nothing to undo).
-    pub fn undo(&mut self, source: &CsvSource, index: &RowIndex) -> Option<Vec<CellAt>> {
-        let Some(changes) = self.history.undo() else {
-            self.note = Some("Nothing to undo.".into());
-            return None;
-        };
-        Some(self.put(source, index, &changes, false))
-    }
-
-    /// Redoes the last undone step; returns the cells it set.
-    pub fn redo(&mut self, source: &CsvSource, index: &RowIndex) -> Option<Vec<CellAt>> {
-        let Some(changes) = self.history.redo() else {
-            self.note = Some("Nothing to redo.".into());
-            return None;
-        };
-        Some(self.put(source, index, &changes, true))
-    }
-
-    fn put(
+    /// Adds rows starting as `lines` at logical position `at`, then sets `cells` (in the
+    /// new numbering), as one undo step. Returns the rows change (for views to follow).
+    pub fn insert_rows(
         &mut self,
         source: &CsvSource,
         index: &RowIndex,
-        changes: &[CellChange],
-        after: bool,
-    ) -> Vec<CellAt> {
-        let rows = base(source, index);
-        let edits = Arc::make_mut(&mut self.edits);
-        for c in changes {
-            let v = if after { &c.after } else { &c.before };
-            edits.set(
-                rows.original(u64::from(c.at.row)),
-                rows.delimiter(),
-                c.at,
-                v,
-            );
+        at: u64,
+        lines: Vec<Box<[u8]>>,
+        cells: impl IntoIterator<Item = (u64, usize, Vec<u8>)>,
+    ) -> Option<RowsChange> {
+        if lines.is_empty() {
+            return None;
         }
+        let ch = Arc::make_mut(&mut self.edits).insert_rows(index.row_count(), at, lines);
+        self.change(source, index, Some(ch.clone()), cells);
+        Some(ch)
+    }
+
+    /// Deletes the rows at logical positions `rows`, as one undo step.
+    pub fn delete_rows(
+        &mut self,
+        source: &CsvSource,
+        index: &RowIndex,
+        rows: &[u64],
+    ) -> Option<RowsChange> {
+        let ch = Arc::make_mut(&mut self.edits).delete_rows(index.row_count(), rows);
+        if ch.is_empty() {
+            return None;
+        }
+        self.change(source, index, Some(ch.clone()), []);
+        Some(ch)
+    }
+
+    /// Undoes the last step (`None`: nothing to undo).
+    pub fn undo(&mut self, source: &CsvSource, index: &RowIndex) -> Option<Applied> {
+        let Some(step) = self.history.undo() else {
+            self.note = Some("Nothing to undo.".into());
+            return None;
+        };
+        let step = step.clone();
+        Some(self.put(source, index, &step, false))
+    }
+
+    /// Redoes the last undone step.
+    pub fn redo(&mut self, source: &CsvSource, index: &RowIndex) -> Option<Applied> {
+        let Some(step) = self.history.redo() else {
+            self.note = Some("Nothing to redo.".into());
+            return None;
+        };
+        let step = step.clone();
+        Some(self.put(source, index, &step, true))
+    }
+
+    fn put(&mut self, source: &CsvSource, index: &RowIndex, step: &Step, forward: bool) -> Applied {
+        let file = base(source, index);
+        Arc::make_mut(&mut self.edits).apply(&file, step, forward);
         self.changed(self.history.dropped());
-        changes.iter().map(|c| c.at).collect()
+        let rows = file.with_edits(&self.edits);
+        let first = match step.cells.first() {
+            Some(c) => rows.position_of(c.at.row).map(|r| (r, Some(c.at.field))),
+            None => step.rows.as_ref().and_then(|ch| {
+                let shown = if forward { &ch.added } else { &ch.removed };
+                let gone = if forward { &ch.removed } else { &ch.added };
+                shown
+                    .first()
+                    .or(gone.first())
+                    .map(|&(p, _)| (p.min(rows.row_count().saturating_sub(1)), None))
+            }),
+        };
+        Applied {
+            rows: step.rows.clone().map(|ch| (ch, forward)),
+            first,
+        }
     }
 
     fn changed(&mut self, dropped_before: u64) {

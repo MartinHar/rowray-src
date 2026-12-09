@@ -1,10 +1,11 @@
-//! Undo and redo of cell changes (step 20). Each step is a group of cell changes with
-//! their values before and after, so undo puts the before values back and redo the after
-//! values. Delete on a selection (later a paste or a replace) is one step.
+//! Undo and redo (steps 20–21). Each step is rows added or deleted and a group of cell
+//! changes with their values before and after, so undo puts the before values back and
+//! the rows as they were, and redo does it again. A Delete on a selection, a paste, a
+//! fill or a replace is one step.
 
 use std::collections::VecDeque;
 
-use crate::edit::CellAt;
+use crate::edit::{CellAt, RowsChange};
 
 /// Bytes of text the history keeps before it drops its oldest steps.
 pub const HISTORY_BYTES: usize = 64 << 20;
@@ -26,18 +27,44 @@ impl CellChange {
     }
 }
 
-/// One undo step.
+/// One undo step: rows added or deleted first, then cells set (applied by
+/// [`Edits::apply`](crate::edit::Edits::apply)).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-struct Step {
-    changes: Vec<CellChange>,
+pub struct Step {
+    /// Rows added or deleted.
+    pub rows: Option<RowsChange>,
+    /// Cells set, in order.
+    pub cells: Vec<CellChange>,
+}
+
+impl Step {
+    /// Cell changes only.
+    pub fn cells(cells: Vec<CellChange>) -> Self {
+        Step { rows: None, cells }
+    }
+
+    /// `true` if it changes nothing.
+    pub fn is_empty(&self) -> bool {
+        self.cells.is_empty() && self.rows.as_ref().is_none_or(RowsChange::is_empty)
+    }
+
+    fn bytes(&self) -> usize {
+        self.cells.iter().map(CellChange::bytes).sum::<usize>()
+            + self.rows.as_ref().map_or(0, RowsChange::bytes)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Kept {
+    step: Step,
     bytes: usize,
 }
 
 /// Undo and redo steps, capped at a byte budget.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct History {
-    undo: VecDeque<Step>,
-    redo: Vec<Step>,
+    undo: VecDeque<Kept>,
+    redo: Vec<Kept>,
     bytes: usize,
     limit: usize,
     /// Steps dropped from the start to stay under the limit.
@@ -62,20 +89,17 @@ impl History {
         }
     }
 
-    /// Records a step (no step for an empty list or one that changes nothing). Clears
-    /// redo. Drops the oldest steps if over the limit; the newest step is always kept.
-    pub fn push(&mut self, changes: Vec<CellChange>) {
-        let changes: Vec<CellChange> = changes
-            .into_iter()
-            .filter(|c| c.before != c.after)
-            .collect();
-        if changes.is_empty() {
+    /// Records a step (none for one that changes nothing). Clears redo. Drops the oldest
+    /// steps if over the limit; the newest step is always kept.
+    pub fn push(&mut self, mut step: Step) {
+        step.cells.retain(|c| c.before != c.after);
+        if step.is_empty() {
             return;
         }
         self.redo.clear();
-        let bytes = changes.iter().map(CellChange::bytes).sum();
+        let bytes = step.bytes();
         self.bytes += bytes;
-        self.undo.push_back(Step { changes, bytes });
+        self.undo.push_back(Kept { step, bytes });
         while self.bytes > self.limit && self.undo.len() > 1 {
             if let Some(old) = self.undo.pop_front() {
                 self.bytes -= old.bytes;
@@ -84,22 +108,20 @@ impl History {
         }
     }
 
-    /// The changes to undo (apply each `before`, last first), moved to redo.
-    pub fn undo(&mut self) -> Option<Vec<CellChange>> {
-        let step = self.undo.pop_back()?;
-        self.bytes -= step.bytes;
-        let out = step.changes.iter().rev().cloned().collect();
-        self.redo.push(step);
-        Some(out)
+    /// The step to undo (apply it back), moved to redo.
+    pub fn undo(&mut self) -> Option<&Step> {
+        let kept = self.undo.pop_back()?;
+        self.bytes -= kept.bytes;
+        self.redo.push(kept);
+        self.redo.last().map(|k| &k.step)
     }
 
-    /// The changes to redo (apply each `after`, in order), moved back to undo.
-    pub fn redo(&mut self) -> Option<Vec<CellChange>> {
-        let step = self.redo.pop()?;
-        self.bytes += step.bytes;
-        let out = step.changes.clone();
-        self.undo.push_back(step);
-        Some(out)
+    /// The step to redo (apply it forward), moved back to undo.
+    pub fn redo(&mut self) -> Option<&Step> {
+        let kept = self.redo.pop()?;
+        self.bytes += kept.bytes;
+        self.undo.push_back(kept);
+        self.undo.back().map(|k| &k.step)
     }
 
     /// There is a step to undo.
