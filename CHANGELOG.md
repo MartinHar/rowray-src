@@ -20,6 +20,20 @@ All notable changes to Rowray. Versions follow [Semantic Versioning](https://sem
   or quitting with unsaved changes asks to save.
 - After an edit, search results, the sort/filter view and the file check say they are out
   of date, with Run again; selection totals update at once.
+- Rows, in Edit mode: insert above (Cmd/Ctrl+Shift+=) or below, duplicate
+  (Cmd/Ctrl+Shift+D) and delete (Cmd/Ctrl+−) the selected rows, from the keys or the
+  right-click menu. A sorted or filtered view keeps the new rows in sight.
+- Paste (Cmd/Ctrl+V) a value into every selected cell, or a block copied from Excel or
+  Rowray from the cursor on; past the last row it asks before adding rows, and columns
+  that don't fit are counted. Fill down (Cmd/Ctrl+D) copies the top value down.
+- Find and replace (⌘⌥F on macOS, Ctrl+H on Windows): replace in the current cell and go
+  on, or replace all after a preview of how many cells change. Regex groups (`$1`) work
+  in Regex mode.
+- Each of these is one undo step; large ones show progress and can be stopped. The status
+  bar and the save note count rows added and deleted.
+
+### Changed
+- The debug overlay moved to Cmd/Ctrl+Alt+Shift+D.
 
 ## [1.2.0] - 2026-12-09
 Search every open file at once, and no more overlapping controls in narrow windows.

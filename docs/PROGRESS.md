@@ -8,16 +8,17 @@
 ## Current status
 | Field | Value |
 |---|---|
-| **Current step** | 21 — Rows, paste and find & replace (20 built, 🧪 tests at the end) |
-| **Status** | 🟦 In progress |
-| **Current sub-task** | Core row order layer (`RowId`, logical rows in `Rows`, history row steps) |
-| **Next action** | Build the core row order layer, then paste / fill / replace, then the app. Step 20 hand tests 1–7 wait for Martin at the end |
+| **Current step** | 21 — Rows, paste and find & replace (20 and 21 built, 🧪 tests at the end) |
+| **Status** | 🧪 Waiting for Martin's test (at the end of the editing steps) |
+| **Current sub-task** | — |
+| **Next action** | Martin: answer the replace-all memory question (Blockers). Then step 22 (columns, review changes, crash recovery). Hand tests for 20 and 21 wait for Martin at the end |
 | **Last updated** | 2026-12-09 |
 | **Latest version** | v1.2.0 (2026-12-09) · https://github.com/MartinHar/rowray/releases/tag/v1.2.0 |
 | **CI on `main`** | ✅ green 2026-12-03 (run 47149808346); manual-only from now on (DECISIONS 005) |
 
 ## Blockers / questions for Martin
 <!-- - [ ] YYYY-MM-DD · Step NN · question or blocker · what you need from me -->
+- [ ] 2026-12-09 · Step 21 · Replace all keeps every changed row in memory until Save, capped at 512 MB. The step's example (≈ 5 M matches on the 1 GB file, every row changed) needs about 1.3 GB, so it is refused with "This replace would change more than 512 MB of rows… use a command-line tool (such as sed or Miller) on a copy of the file." A smaller one (1.7 M cells) takes 2 s. · keep 512 MB / raise to 2 GB (fine on 16 GB machines, risky on 8 GB) / other
 - [x] 2026-12-05 · Step 15 · May I (1) push `main` to `rowray-src`, (2) set the version to 1.0.0 and push a tag `v1.0.0-rc.1` (runs the release workflow: about 3 macOS + 1 Windows + 2 Linux jobs, macOS minutes count 10×), (3) create the public repo `MartinHar/rowray` and sync its README/docs, (4) publish the rc there as a pre-release? · yes / some / not yet → Martin: "yes … I want the 1st version be available at github" (2026-12-05). Went straight to `v1.0.0` instead of an rc: the workflow publishes to the private repo first, so the build is checked there before it is copied to the public repo.
 - [x] 2026-12-05 · Step 15 · A screenshot for the public README (`packaging/public-repo/images/screenshot.png`, synthetic data only)? I can't capture the screen. · send one / skip → Martin added one (compare of the generated 1 GB pair; synthetic data only, checked).
 - [x] 2026-12-04 · Step 08 · Search history is saved in the settings file across restarts; a search may be a value from a file (ID, name). Keep it saved / only while Rowray runs / off? · your choice → keep only while Rowray runs; done 2026-12-05 (DECISIONS 016)
@@ -41,8 +42,19 @@ then move the test out of this list. -->
 4. **1 GB.** Copy `fixtures-data/transactions_1g.csv`, open it, wait until the rows are counted, Edit, change one cell, ⌘S, Save, and click **Stop** while the progress shows. *Expected:* "Save stopped. The file is unchanged."; the file and its date unchanged, no hidden `.t.csv.rowray-….part` file left in the folder (`ls -la`), the edit still there. Save again and let it finish: a few seconds (about 1 s on the M3 here), then the grid stays where it was.
 5. **Changed on disk.** Open a copy, Edit, change a cell. In a text editor change and save that file. Back in Rowray ⌘S → Save. *Expected:* "File changed on disk — … Saving over it replaces what the other program wrote. Save As keeps both." with **Save As…**, **Overwrite**, Cancel; each does what it says.
 6. **Windows only:** open a copy in Excel and in Rowray, edit in Rowray, Save. *Expected:* a clear message to close it in Excel or use Save As; the file unchanged; Save As to a new name works.
-7. **Unsaved prompt.** With unsaved edits: (a) close the tab, (b) click Edit to turn editing off, (c) quit Rowray (⌘Q / window close). *Expected each time:* "Unsaved changes — Save the N changed cells in t.csv …?" with **Save**, **Don't save**, **Cancel**. Cancel keeps everything; Don't save closes / turns off / quits without writing; Save saves and then closes / turns off / quits. With two edited files, quitting asks for each.
+7. **Unsaved prompt.** With unsaved edits: (a) close the tab, (b) click Edit to turn editing off, (c) quit Rowray (⌘Q / window close). *Expected each time:* "Unsaved changes — Save the changes to t.csv …?" with "N cells changed" under it with **Save**, **Don't save**, **Cancel**. Cancel keeps everything; Don't save closes / turns off / quits without writing; Save saves and then closes / turns off / quits. With two edited files, quitting asks for each.
    *Also check:* Reload or changing file options with unsaved edits is refused with "Save your changes first, or turn Edit off and choose Don't save."; after an edit, an existing search, sort/filter or Health result says "Out of date after your edits" with **Run again**. A comparison tab compares the saved files, not unsaved edits (save, then run the comparison again).
+
+**Step 21 — Rows, paste and find & replace** (same build; use copies: `cp fixtures-data/transactions_10k.csv ~/Desktop/r.csv`, and for test 5 `cp fixtures-data/transactions_1g.csv ~/Desktop/big.csv`). Turn on **Edit** (⌘E) first in each.
+
+1. **Insert, duplicate, delete.** Open `r.csv`. Click a cell in row 5, press ⌘⇧= (⌘⇧+). *Expected:* an empty row 5 appears, the old row 5 is now row 6; status "1 row added". Select rows 6–8 (click 6, Shift+click 8), press ⌘⇧D. *Expected:* copies of those 3 rows appear as rows 9–11. Select row 1, press ⌘− (Cmd+minus). *Expected:* row 1 is gone (no zoom change); status "4 rows added · 1 row deleted". Right-click a cell: the menu has Insert row above / below, Duplicate rows, Delete rows, Fill down, Find and replace…. ⌘Z three times undoes each in turn; ⌘⇧Z redoes.
+2. **In a sorted and filtered view.** Sort by `amount` (header click), filter `currency` = USD. Insert a row on row 3, duplicate row 5, delete row 7. *Expected:* the new row shows right after the row it was added at, the duplicate right after its original, row numbers shift by one, nothing jumps elsewhere; ⌘Z undoes each. Select 1 500 rows (click row 1, Shift+click 1500) and ⌘−. *Expected:* "Delete 1,500 rows? Undo brings them back." with Delete / Cancel.
+3. **Paste from Excel.** In Excel, copy a 3 × 4 block (3 rows, 4 columns, one cell holding `Doe, J`, one a leading-zero `007`). In Rowray click a cell in the middle and ⌘V. *Expected:* the block lands from that cell, values exactly as in Excel (`007` kept). Copy one cell in Excel, select 10 cells in a column in Rowray, ⌘V: all 10 get the value. Click a cell in the second-to-last column, paste the 3 × 4 block: *Expected:* the first 2 columns land, and the status note says "6 pasted values past the last column were left out." Click a cell in the last row, paste the block: *Expected:* "The paste goes past the last row. Add 2 rows at the end?"; **Add rows and paste** adds them; each paste is one ⌘Z.
+4. **Fill down.** Select a cell with a value and the 5 cells below it in the same column, ⌘D. *Expected:* all 6 have the top value; one ⌘Z undoes it.
+5. **Find & replace on 1 GB.** Open `big.csv`, wait for the row count, Edit on. Press ⌘⌥F. *Expected:* "Find and replace" window, cursor in Find. Type `USD`, tick Match case and Whole word, click a `currency` cell and tick "This column only", type `US$` in Replace with. Click **Replace all…**: progress, then "N cells in N rows will change." (about 1.7 M) with the first 20 changes listed (row, column, old → new). Click **Replace all**: progress in the edit bar, then the column shows `US$`. ⌘Z undoes all of it at once. Try again and click **Stop** during "Looking for cells to change…" and during the replace: *Expected:* "Stopped. Nothing was changed." in the window, and "Replacing stopped. Nothing was changed." for the replace itself; the column unchanged.
+6. **Regex groups.** In `r.csv`, click a `trade_date` cell, open ⌘⌥F, Find `^(\d{4})-(\d{2})-(\d{2})$` with Regex on and "This column only", Replace with `$3.$2.$1`. **Find next** only moves the cursor to a match; **Replace** then changes that cell (`2021-05-19` → `19.05.2021`) and moves on to the next match. Replace all on a column with no matches: "No cell would change."
+7. **Save and open in Excel.** After tests 1–4 in `r.csv`, ⌘S → Save. *Expected:* note "Saved: N cells changed · M rows added · K rows deleted. The previous version is r.csv.bak." Open `r.csv` in Excel: rows in the order Rowray showed (file order; sort off), new rows where they were added, deleted rows gone, untouched rows byte for byte (`diff r.csv.bak r.csv` shows only the changed, added and removed lines).
+8. **Debug overlay key moved:** ⌘⌥⇧D shows the frame-time overlay (⌘⇧D now duplicates rows in Edit mode).
 
 _Earlier:_ (The 2026-12-09 list — Bug pass 2026-12-07, Padding pass, Layout pass and Search in open files (tests 1–22) — passed: Martin "all is good", 2026-12-09. Steps are in git history, commit `f0d12a6`.)
 
@@ -70,8 +82,7 @@ _Earlier:_ (The 2026-12-06 list — UX fixes after 1.0.0, 15b Native Calm, Setti
 | 15b | Native Calm layout (DECISIONS 025) | V1+ | ✅ | 2026-12-06 | 2026-12-06 | v1.1.0 / Martin ✓ 2026-12-06 |
 | 15c | Search in all open files (DECISIONS 036) | V1+ | ✅ | 2026-12-09 | 2026-12-09 | v1.2.0 / Martin ✓ 2026-12-09 |
 | 20 | Cell editing, undo & save (DECISIONS 037) | Edit | 🧪 | 2026-12-09 | | `40aa3f3` |
-| 21 | Rows, paste and find & replace | Edit | 🟦 | 2026-12-09 | | |
-| 21 | Rows, paste & find and replace | Edit | ⬜ | | | |
+| 21 | Rows, paste and find & replace (DECISIONS 038) | Edit | 🧪 | 2026-12-09 | | `accdbfb` |
 | 22 | Columns, review changes & crash recovery | Edit | ⬜ | | | |
 | 16 | Validation rules | V2 | ⬜ | | | |
 | 17 | Group by with totals | V2 | ⬜ | | | |
@@ -522,27 +533,36 @@ Martin (2026-12-06): "can we please have the 1st Native Calm option as well?" �
 - [ ] Close tab / quit with unsaved changes: prompt, each choice works.
 
 ### Step 21 — Rows, paste and find & replace
-**Status:** 🟦 · **Started:** 2026-12-09
+**Status:** 🧪 (built; Martin tests at the end) · **Started:** 2026-12-09
 **Plan**
-- [ ] Core: `RowId` (u32, high bit = new row; 4 bytes a row), `Edits` order list built on the first insert/delete, append-only new-row store (a new row starts as the file's column count of empty fields, a duplicate as the row's current line), cell patches keyed by `RowId`. `Rows` reads logical rows (`row_count`, `raw`, `original`, `id`, `source_row`); no order list = file order at no cost.
-- [ ] Core: history steps = row change (removed / added rows with positions) + cell changes, one undo step each; `insert_rows`, `delete_rows`, `duplicate_rows`.
-- [ ] Core readers on logical rows: `Haystack` built on `Rows`; check (line ends per row once reordered), totals segments, save writer (rows in logical order; moved file rows keep their bytes; a row that had no line end gets the file's when not last; new rows get the file's line end; broken rows edited are rewritten and counted).
-- [ ] Core: paste parser (TSV or CSV as Copy writes it, quotes, `\r\n`, one value as is, 50 MB cap), fill down, find & replace on a worker (search engine and options, `$1` in regex mode, preview count + first 20, 512 MB cap, Stop).
-- [ ] App: insert above/below (context menu, Cmd/Ctrl+Shift+=), delete rows (Cmd/Ctrl+−, confirm over 1 000), duplicate (Cmd/Ctrl+Shift+D); sorted/filtered view keeps the new rows shown and shifts its row numbers; paste (Cmd/Ctrl+V; "Add N rows?"; columns cut and counted), fill down (Cmd/Ctrl+D), find & replace window (Cmd/Ctrl+H: current cell / next / all, preview); status "N cells changed · M rows added · K rows deleted"; save note counts rewritten broken rows.
-- [ ] Tests: model property test with row ops + paste/fill/replace + undo/redo, saved file read back; paste parser; regex groups; UI tests; fuzz `fuzz_edit_save` with row ops; benches (order build on 1 GB, replace-all on 1 GB, empty layer).
+- [x] Core: `RowId` (u32, high bit = new row; 4 bytes a row), `Edits` order list built on the first insert/delete, append-only new-row store (a new row starts as the file's column count of empty fields, a duplicate as the row's current line), cell patches keyed by `RowId`. `Rows` reads logical rows (`row_count`, `raw`, `original`, `id`, `source_row`); no order list = file order at no cost.
+- [x] Core: history steps = row change (removed / added rows with positions) + cell changes, one undo step each; `insert_rows`, `delete_rows`, `duplicate_rows`.
+- [x] Core readers on logical rows: `Haystack` built on `Rows`; check (line ends per row once reordered), totals segments, save writer (rows in logical order; moved file rows keep their bytes; a row that had no line end gets the file's when not last; new rows get the file's line end; broken rows edited are rewritten and counted).
+- [x] Core: paste parser (TSV or CSV as Copy writes it, quotes, `\r\n`, one value as is, 50 MB cap), fill down, find & replace on a worker (search engine and options, `$1` in regex mode, preview count + first 20, 512 MB cap, Stop).
+- [x] App: insert above/below (context menu, Cmd/Ctrl+Shift+=), delete rows (Cmd/Ctrl+−, confirm over 1 000), duplicate (Cmd/Ctrl+Shift+D); sorted/filtered view keeps the new rows shown and shifts its row numbers; paste (Cmd/Ctrl+V; "Add N rows?"; columns cut and counted), fill down (Cmd/Ctrl+D), find & replace window (Cmd/Ctrl+H: current cell / next / all, preview); status "N cells changed · M rows added · K rows deleted"; save note counts rewritten broken rows.
+- [x] Tests: model property test with row ops + paste/fill/replace + undo/redo, saved file read back; paste parser; regex groups; UI tests; fuzz `fuzz_edit_save` with row ops; benches (order build on 1 GB, replace-all on 1 GB, empty layer).
 **Acceptance criteria** (copied from the step file)
-- [ ] Random sequences of insert / delete / duplicate / paste / fill / replace / undo / redo match the model; saved files read back equal to the model; untouched lines are byte-identical.
-- [ ] Building the row order layer for the 1 GB fixture: under 1 s; memory as stated.
-- [ ] Replace-all on the 1 GB fixture (a value in one column, ~5 M matches): within the search target + 50 %, cancellable, one undo step.
-- [ ] Paste over the edge counts what was cut; nothing is left out silently.
-- [ ] Benchmarks with an empty layer unchanged (within 3 %).
+- [x] Random sequences of insert / delete / duplicate / paste / fill / replace / undo / redo match the model; saved files read back equal to the model; untouched lines are byte-identical. (`edit::tests` model proptest with block sets and replace-all, 2 000 cases; `tests/save.rs` row changes read back; fuzz `fuzz_edit_save` with row ops, 880 081 runs clean)
+- [x] Building the row order layer for the 1 GB fixture: under 1 s; memory as stated. (0.42 ms for 5.1 M rows; 4 bytes a row = 20 MB, half the step file's 8)
+- [ ] Replace-all on the 1 GB fixture (a value in one column, ~5 M matches): within the search target + 50 %, cancellable, one undo step. (1.7 M cells: 2.0 s, cancellable, one step ✓; ≈ 5 M is refused by the 512 MB cap — question for Martin in Blockers)
+- [x] Paste over the edge counts what was cut; nothing is left out silently. (columns cut: note with the count; rows past the end: "Add N rows?"; UI test `tests/rows_edit.rs`)
+- [ ] Benchmarks with an empty layer unchanged (within 3 %). (A/B under load 7–20 inconclusive at 3 %: no consistent direction, scan loop unchanged; PERF.md. Re-check on a quiet machine)
 **Martin tests by hand** (exact steps in "Manual tests for Martin" once built; he runs them at the end)
 - [ ] Insert, duplicate and delete rows in a sorted and filtered view; undo each.
 - [ ] Copy a block from Excel and paste it into Rowray (inside the grid and over the edge).
 - [ ] Find & replace with and without regex on a 1 GB file; Stop part-way; undo.
 - [ ] Save and open in Excel: rows are where expected.
+**Quality gates (last run):** 2026-12-09 · fmt ✓ · clippy ✓ · tests 370 passed ✓ · deny ✓ · benches: see PERF.md (step 21 rows)
 
 ## Session log
+
+### 2026-12-09 · Step 21 Rows, paste and find & replace (built)
+- Core: row order layer (`RowId` 4 bytes, order list on first insert/delete, logical rows in `Rows`, `Haystack`, views, check, save writer for reordered rows) (`51b2dcb`); paste parser, replace planner, bulk `set_cells` with one parser (12× faster) (`9f9fec5`).
+- App: insert / duplicate / delete rows, paste (value, block, past the end), fill down, find & replace window with plan preview, bulk changes on a worker with Stop; status bar and save note count rows; unsaved prompt no longer says "cells" only (`accdbfb`).
+- Key clashes found by the UI tests: Cmd+F matched ⌘⌥F (egui ignores the extra Alt), so search checks the replace shortcut first; Cmd/Ctrl+Shift+D was the debug overlay, which moved to Cmd/Ctrl+Alt+Shift+D. The test font has no "→": the replace preview draws it in monospace, as compare does.
+- Model proptest now covers block sets and replace-all. Gates ✓ (370 tests). Benches in PERF.md; the empty-layer A/B was too noisy (load 7–20 from other apps) to confirm 3 %, no consistent slowdown.
+- DECISIONS 038. Question for Martin: replace-all memory cap (Blockers).
+- Next: step 22, or Martin's answer first. Hand tests for 20 and 21 at the end.
 
 ### 2026-12-09 · Step 20 Cell editing, undo & save (built)
 - Core: `edit` (Edits with re-encoded row lines, History 64 MB cap, `Rows` view), `save` (byte-for-byte writer for UTF-8/UTF-16/Windows-1252, encodability and lossy-open checks, TempSave with `.bak` and rename), every cell reader moved onto `Rows` (`ae9f0e5`, `7decc02`). Security review on the way: temp file permissions now set at creation; the copy step's char-boundary backoff could loop on invalid UTF-8 (capped, tested).
