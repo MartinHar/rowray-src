@@ -13,7 +13,7 @@
 | **Current sub-task** | — |
 | **Next action** | Start step 20 — Cell editing, undo & save (DECISIONS 035) |
 | **Last updated** | 2026-12-09 |
-| **Latest version** | v1.1.1 (2026-12-07) · https://github.com/MartinHar/rowray/releases/tag/v1.1.1 |
+| **Latest version** | v1.2.0 (2026-12-09) · https://github.com/MartinHar/rowray/releases/tag/v1.2.0 |
 | **CI on `main`** | ✅ green 2026-12-03 (run 47149808346); manual-only from now on (DECISIONS 005) |
 
 ## Blockers / questions for Martin
@@ -478,6 +478,12 @@ Martin (2026-12-06): "can we please have the 1st Native Calm option as well?" �
 **Known limitations:** no saved compare profiles and no report export yet (step 13). The key check and results read cell text from the files only for visible rows and the warning examples.
 
 ## Session log
+
+### 2026-12-09 · Release v1.2.0
+- Martin: hand tests 1–22 "all is good"; release it (version 1.2.0 chosen over 1.2.1: new feature, nothing skipped). Version bumped, CHANGELOG `[1.2.0]`, bug report placeholder 1.2.0; gates pass (326 tests).
+- Auto mode blocked my `git push`; Martin pushed `main` and tag `v1.2.0` himself. Release run 48340926155 green (macOS universal dmg 12 MB, Windows x64 zip 6 MB, SHA256SUMS).
+- `scripts/publish-release.sh v1.2.0` checked the sums and published https://github.com/MartinHar/rowray/releases/tag/v1.2.0 (latest). Public README updated (search in all open files, ⌘⇧F, "Coming next: editing", marked as not in 1.2.0) and synced with `scripts/sync-public-repo.sh`. Public repo checked: no code files.
+- Next: step 20 (cell editing).
 
 ### 2026-12-09 · Step 15c Search in all open files (built)
 - Martin asked for a search across all open tabs before editing; chose its own window (⌘⇧F) and the search filled into every tab.
