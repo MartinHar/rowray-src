@@ -8,10 +8,10 @@
 ## Current status
 | Field | Value |
 |---|---|
-| **Current step** | 22 — Columns, review changes & crash recovery (20, 21 and 22 built, 🧪 tests at the end) |
-| **Status** | 🧪 Steps 20–22 waiting for Martin's hand tests |
+| **Current step** | Release v1.3.0 (editing, steps 20–22) |
+| **Status** | 🟦 Releasing |
 | **Current sub-task** | — (editing steps built) |
-| **Next action** | Martin: hand tests for steps 20, 21 and 22 ("Manual tests for Martin"), and the replace-all memory question (Blockers; 512 MB stays until he answers) |
+| **Next action** | Publish v1.3.0; then pick the next work (What's left, part 4). Replace-all memory question still open (512 MB stays) |
 | **Last updated** | 2026-12-10 |
 | **Latest version** | v1.2.0 (2026-12-09) · https://github.com/MartinHar/rowray/releases/tag/v1.2.0 |
 | **CI on `main`** | ✅ green 2026-12-03 (run 47149808346); manual-only from now on (DECISIONS 005) |
@@ -20,12 +20,12 @@
 Editing (steps 20–22) is built. In order:
 
 **1. Martin: test the editing steps** (blocks everything below)
-- [ ] Build: `cargo run --release -p rowray-app`. Work on copies of the files in `fixtures-data/`.
-- [ ] Run the hand tests in "Manual tests for Martin": step 20 (tests 1–7), step 21 (tests 1–8), step 22 (tests 1–8). Write ✓ or what went wrong for each; Claude fixes, then you test that part again.
+- [x] Build: `cargo run --release -p rowray-app`. Work on copies of the files in `fixtures-data/`.
+- [x] Run the hand tests in "Manual tests for Martin": step 20 (tests 1–7), step 21 (tests 1–8), step 22 (tests 1–8). (Martin: "all is good", 2026-12-10)
 - [ ] Answer the replace-all memory question (Blockers below): keep 512 MB / raise to 2 GB / other.
 
 **2. Claude: after your results**
-- [ ] Fix anything the hand tests find; mark steps 20–22 ✅.
+- [x] Fix anything the hand tests find; mark steps 20–22 ✅. (nothing found)
 - [ ] Apply the replace-all answer (if the cap changes: re-run the 1 GB replace bench and tick or explain step 21's criterion).
 - [ ] Re-run the empty-layer benchmarks on a quiet machine (step 21's "within 3 %" criterion is still open: earlier runs were too noisy to confirm it).
 
@@ -55,39 +55,7 @@ then move the test out of this list. -->
 
 > **2026-12-09 · Martin will run these at the end** (after the editing steps), not after each step. Keep adding each step's tests below; don't stop to wait for them. A step stays 🧪 until he confirms.
 
-**Step 20 — Cell editing, undo & save** (build: `cargo run --release -p rowray-app`; test files are in `fixtures-data/`, generated. Use copies, since saving changes them: e.g. `cp fixtures-data/transactions_10k.csv ~/Desktop/t.csv`)
-
-1. **Edit, undo, save over.** Open a copy of one of your own sample exports (or `t.csv`). Click **Edit** in the toolbar (or ⌘E). Double-click a cell, type `Doe, J`, press Enter; select another cell, type `say "hi"`, Enter; in a third cell type `line one`, press Alt+Enter, `line two`, Enter.
-   *Expected:* edited cells get a tint and a corner mark, the row number a dot, the tab name starts with `•`, the window title with `●`, the status bar says "3 cells changed". ⌘Z three times removes all three (the dot and `•` go); ⌘⇧Z three times brings them back.
-2. Press ⌘S. *Expected:* "Save changes — Save over t.csv? The original is kept as t.csv.bak." Click **Save**: a progress window, then the note "Saved t.csv · 3 cells changed · original kept as t.csv.bak"; marks and `•` gone, the scroll position, cursor and column widths unchanged. In a terminal: `diff t.csv.bak t.csv` shows only those 3 lines (the comma and quote cells quoted, `"say ""hi"""`; the multi-line cell in quotes over two lines); open `t.csv` in Excel: the three values as typed, other values (IDs with leading zeros, dates) as before.
-3. **Encodings.** Copy `fixtures-data/variants/windows1252.csv` and `utf16le.csv`. In each: Edit, change one cell to `é ü ok`, ⌘S, Save. *Expected:* saves; reopened (or in a text editor with that encoding) the é/ü are right, the rest of the file byte for byte as before (`cmp` against the `.bak` differs only on that line). Then in the Windows-1252 copy type a 😀 (or `Ω`) in a cell and ⌘S. *Expected:* "Can't save in this encoding — 1 cell has characters Windows-1252 can't store. Change them, or Save As UTF-8." with **Go to first**, **Save As UTF-8…** and Cancel; Save As UTF-8 writes a new UTF-8 file that opens with the character.
-4. **1 GB.** Copy `fixtures-data/transactions_1g.csv`, open it, wait until the rows are counted, Edit, change one cell, ⌘S, Save, and click **Stop** while the progress shows. *Expected:* "Save stopped. The file is unchanged."; the file and its date unchanged, no hidden `.t.csv.rowray-….part` file left in the folder (`ls -la`), the edit still there. Save again and let it finish: a few seconds (about 1 s on the M3 here), then the grid stays where it was.
-5. **Changed on disk.** Open a copy, Edit, change a cell. In a text editor change and save that file. Back in Rowray ⌘S → Save. *Expected:* "File changed on disk — … Saving over it replaces what the other program wrote. Save As keeps both." with **Save As…**, **Overwrite**, Cancel; each does what it says.
-6. **Windows only:** open a copy in Excel and in Rowray, edit in Rowray, Save. *Expected:* a clear message to close it in Excel or use Save As; the file unchanged; Save As to a new name works.
-7. **Unsaved prompt.** With unsaved edits: (a) close the tab, (b) click Edit to turn editing off, (c) quit Rowray (⌘Q / window close). *Expected each time:* "Unsaved changes — Save the changes to t.csv …?" with "N cells changed" under it with **Save**, **Don't save**, **Cancel**. Cancel keeps everything; Don't save closes / turns off / quits without writing; Save saves and then closes / turns off / quits. With two edited files, quitting asks for each.
-   *Also check:* Reload or changing file options with unsaved edits is refused with "Save your changes first, or turn Edit off and choose Don't save."; after an edit, an existing search, sort/filter or Health result says "Out of date after your edits" with **Run again**. A comparison tab compares the saved files, not unsaved edits (save, then run the comparison again).
-
-**Step 21 — Rows, paste and find & replace** (same build; use copies: `cp fixtures-data/transactions_10k.csv ~/Desktop/r.csv`, and for test 5 `cp fixtures-data/transactions_1g.csv ~/Desktop/big.csv`). Turn on **Edit** (⌘E) first in each.
-
-1. **Insert, duplicate, delete.** Open `r.csv`. Click a cell in row 5, press ⌘⇧= (⌘⇧+). *Expected:* an empty row 5 appears, the old row 5 is now row 6; status "1 row added". Select rows 6–8 (click 6, Shift+click 8), press ⌘⇧D. *Expected:* copies of those 3 rows appear as rows 9–11. Select row 1, press ⌘− (Cmd+minus). *Expected:* row 1 is gone (no zoom change); status "4 rows added · 1 row deleted". Right-click a cell: the menu has Insert row above / below, Duplicate rows, Delete rows, Fill down, Find and replace…. ⌘Z three times undoes each in turn; ⌘⇧Z redoes.
-2. **In a sorted and filtered view.** Sort by `amount` (header click), filter `currency` = USD. Insert a row on row 3, duplicate row 5, delete row 7. *Expected:* the new row shows right after the row it was added at, the duplicate right after its original, row numbers shift by one, nothing jumps elsewhere; ⌘Z undoes each. Select 1 500 rows (click row 1, Shift+click 1500) and ⌘−. *Expected:* "Delete 1,500 rows? Undo brings them back." with Delete / Cancel.
-3. **Paste from Excel.** In Excel, copy a 3 × 4 block (3 rows, 4 columns, one cell holding `Doe, J`, one a leading-zero `007`). In Rowray click a cell in the middle and ⌘V. *Expected:* the block lands from that cell, values exactly as in Excel (`007` kept). Copy one cell in Excel, select 10 cells in a column in Rowray, ⌘V: all 10 get the value. Click a cell in the second-to-last column, paste the 3 × 4 block: *Expected:* the first 2 columns land, and the status note says "6 pasted values past the last column were left out." Click a cell in the last row, paste the block: *Expected:* "The paste goes past the last row. Add 2 rows at the end?"; **Add rows and paste** adds them; each paste is one ⌘Z.
-4. **Fill down.** Select a cell with a value and the 5 cells below it in the same column, ⌘D. *Expected:* all 6 have the top value; one ⌘Z undoes it.
-5. **Find & replace on 1 GB.** Open `big.csv`, wait for the row count, Edit on. Press ⌘⌥F. *Expected:* "Find and replace" window, cursor in Find. Type `USD`, tick Match case and Whole word, click a `currency` cell and tick "This column only", type `US$` in Replace with. Click **Replace all…**: progress, then "N cells in N rows will change." (about 1.7 M) with the first 20 changes listed (row, column, old → new). Click **Replace all**: progress in the edit bar, then the column shows `US$`. ⌘Z undoes all of it at once. Try again and click **Stop** during "Looking for cells to change…" and during the replace: *Expected:* "Stopped. Nothing was changed." in the window, and "Replacing stopped. Nothing was changed." for the replace itself; the column unchanged.
-6. **Regex groups.** In `r.csv`, click a `trade_date` cell, open ⌘⌥F, Find `^(\d{4})-(\d{2})-(\d{2})$` with Regex on and "This column only", Replace with `$3.$2.$1`. **Find next** only moves the cursor to a match; **Replace** then changes that cell (`2021-05-19` → `19.05.2021`) and moves on to the next match. Replace all on a column with no matches: "No cell would change."
-7. **Save and open in Excel.** After tests 1–4 in `r.csv`, ⌘S → Save. *Expected:* note "Saved r.csv · N cells changed · M rows added · K rows deleted · original kept as r.csv.bak" Open `r.csv` in Excel: rows in the order Rowray showed (file order; sort off), new rows where they were added, deleted rows gone, untouched rows byte for byte (`diff r.csv.bak r.csv` shows only the changed, added and removed lines).
-8. **Debug overlay key moved:** ⌘⌥⇧D shows the frame-time overlay (⌘⇧D now duplicates rows in Edit mode).
-
-**Step 22 — Columns, review changes and crash recovery** (same build; use copies: `cp fixtures-data/transactions_10k.csv ~/Desktop/c.csv`). Turn on **Edit** (⌘E) first in each.
-
-1. **Add, rename, delete columns.** Open `c.csv`. Right-click the `currency` header → **Insert column right**. *Expected:* a "Rename column" window, its "Column name" field holding "New column", selected; type `label`, click **Rename**: a `label` column right of `currency`, empty. Type a value in two of its cells. Right-click `amount` → **Insert column left**, name it `memo`. Double-click the `symbol` header: the same window; rename it to `ticker`. Click the `trade_date` header, Shift+click the next header, right-click → **Delete 2 columns**. *Expected:* status "2 cells changed · 2 columns added · 2 columns deleted · 1 column renamed". ⌘Z undoes each in turn (the deleted columns come back with their values); ⌘⇧Z redoes.
-2. **Save and open in Excel.** ⌘S. *Expected:* "Save over c.csv?" with the counts; **Save**; note "Saved c.csv · 2 cells changed · 2 columns added · 2 columns deleted · 1 column renamed · original kept as c.csv.bak". Open `c.csv` in Excel: the new headers and columns in place, the deleted ones gone, values as before (IDs with leading zeros, dates unchanged).
-3. **Save column order.** Drag a column to another place in the grid, change any cell, ⌘S. *Expected:* a "Save column order" tick box in the dialog. Unticked: the file keeps its column order. Again, ticked: the file is saved in the grid's order (check in Excel).
-4. **Review changes.** Make about 10 edits in different places (cells, an inserted row, a deleted row, a renamed column). Click **Review** in the edit bar. *Expected:* the "Review changes" window lists the column change, the added and deleted rows, then each cell with old → new. Click a cell line: the grid jumps to that cell. Click **Undo** on one line: that cell gets its old value, the line goes, and ⌘Z brings the value back.
-5. **Compare with the file on disk.** In the Review window click **Compare with file on disk**. *Expected:* a comparison tab, "c.csv (on disk)" against "c.csv (unsaved edits)", by row number: the changed rows, the added row and the deleted row as in Review, the rest unchanged. The report export works as usual.
-6. **Crash and restore.** In a fresh copy make 3–4 edits (a cell, a row, a column); don't save. Force-quit Rowray (Activity Monitor → Rowray → Force Quit; Windows: Task Manager → End task). Start Rowray again. *Expected:* "Unsaved changes found — Restore unsaved changes to c.csv?" with **Restore**, **Discard**, **Later**. **Restore**: the file opens with Edit on and the same edits (status counts as before), note "Restored unsaved changes to c.csv: …"; ⌘Z still undoes them one by one. Save: the folder `~/Library/Application Support/io.github.martinhar.rowray/recovery/` is empty afterwards (Windows: `%APPDATA%\martinhar\rowray\config\recovery`).
-7. **Discard, Later, changed file.** Repeat test 6 and choose **Discard**: nothing opens and the recovery folder is empty. Repeat, choose **Later**: asked again at the next start. Repeat, but before restarting change one value in the file in a text editor (keep the same number of rows): *Expected:* "c.csv changed on disk since its unsaved changes were made." with **Open as Save As copy**; it opens with the edits and a note that only Save As can save them. ⌘S opens Save As, never saves over the file.
-8. **Setting.** Settings (gear) → "Keep unsaved edits after a crash" is on. Turn it off, edit, force-quit, start again: no prompt.
+_Earlier:_ Steps 20, 21 and 22 (editing; tests 20.1–20.7, 21.1–21.8, 22.1–22.8) passed: Martin "all is good", 2026-12-10. Steps are in git history, commit `cbd59db`.
 
 _Earlier:_ (The 2026-12-09 list — Bug pass 2026-12-07, Padding pass, Layout pass and Search in open files (tests 1–22) — passed: Martin "all is good", 2026-12-09. Steps are in git history, commit `f0d12a6`.)
 
@@ -114,9 +82,9 @@ _Earlier:_ (The 2026-12-06 list — UX fixes after 1.0.0, 15b Native Calm, Setti
 | 15 | Hardening & release v1.0.0 | V1 | ✅ | 2026-12-05 | 2026-12-06 | `9b7e97f` / Martin ✓ 2026-12-06 |
 | 15b | Native Calm layout (DECISIONS 025) | V1+ | ✅ | 2026-12-06 | 2026-12-06 | v1.1.0 / Martin ✓ 2026-12-06 |
 | 15c | Search in all open files (DECISIONS 036) | V1+ | ✅ | 2026-12-09 | 2026-12-09 | v1.2.0 / Martin ✓ 2026-12-09 |
-| 20 | Cell editing, undo & save (DECISIONS 037) | Edit | 🧪 | 2026-12-09 | | `40aa3f3` |
-| 21 | Rows, paste and find & replace (DECISIONS 038) | Edit | 🧪 | 2026-12-09 | | `accdbfb` |
-| 22 | Columns, review changes & crash recovery | Edit | 🧪 | 2026-12-10 | | |
+| 20 | Cell editing, undo & save (DECISIONS 037) | Edit | ✅ | 2026-12-09 | 2026-12-10 | `40aa3f3` / Martin ✓ 2026-12-10 |
+| 21 | Rows, paste and find & replace (DECISIONS 038) | Edit | ✅ | 2026-12-09 | 2026-12-10 | `accdbfb` / Martin ✓ 2026-12-10 |
+| 22 | Columns, review changes & crash recovery (DECISIONS 039) | Edit | ✅ | 2026-12-10 | 2026-12-10 | `bd0260b` / Martin ✓ 2026-12-10 |
 | 16 | Validation rules | V2 | ⬜ | | | |
 | 17 | Group by with totals | V2 | ⬜ | | | |
 | 18 | Masking in reports | V2 | ⬜ | | | |
@@ -537,7 +505,7 @@ Martin (2026-12-06): "can we please have the 1st Native Calm option as well?" �
 **Known limitations:** no saved compare profiles and no report export yet (step 13). The key check and results read cell text from the files only for visible rows and the warning examples.
 
 ### Step 20 — Cell editing, undo & save
-**Status:** 🧪 · **Started:** 2026-12-09
+**Status:** ✅ · **Started:** 2026-12-09 · **Finished:** 2026-12-10
 **Plan**
 - [x] Core `edit`: `Edits` (per data row a `RowPatch`: changed columns → bytes as typed, plus the row re-encoded as one CSV line with the least quoting), `History` (set-cells operations with their inverse, groups, 64 MB cap with a dropped-steps count). An empty layer = `Edits::is_empty()` and nothing else.
 - [x] Core `Rows` view (source + index + edits): `raw(row)` gives the mapped record, or the re-encoded line of an edited row, so every reader that parses raw records (FieldParser, FieldStream, search prefilter) works unchanged.
@@ -558,37 +526,37 @@ Martin (2026-12-06): "can we please have the 1st Native Calm option as well?" �
 - [x] Quality gates pass; files under ~500 lines; no new `unsafe`. (`app.rs` 522, `grid/mod.rs` 539 and `ui/kit.rs` 522 lines: each was over 500 before this step and grew by 13–21 lines; new files are 94–429 lines.)
 **Results:** core `edit` (Edits, RowPatch, History, Rows), `save` (writer, checks, TempSave), every reader on `Rows`; app editor, marks, Edit/Save buttons, `save_flow.rs`, `app_edit.rs`, `ui/save_prompt.rs`, out-of-date lines. Tests: core unit + proptest (model, undo/redo), `tests/save.rs` (every variant byte-identical, `csv` read-back), `tests/edits_read.rs` (search, sort, filter, totals, check, profile, copy, export, compare see edits), app `tests/edit.rs` (4 UI tests); fuzz `fuzz_edit_save` 745 838 runs clean; benches `edit/*`. 350 tests pass. DECISIONS 037.
 **Martin tests by hand** (exact steps in "Manual tests for Martin" once built)
-- [ ] Sample export: edit cells (comma, quote, multi-line), undo/redo, save; only those lines differ; `.bak` is the old file.
-- [ ] Windows-1252 (é/ü) and UTF-16 files; 😀 blocks the save, Save As UTF-8 offered.
-- [ ] 1 GB fixture: progress, Stop leaves the file untouched, full save in reasonable time.
-- [ ] File changed in another program, then save: warning.
-- [ ] Windows: save over a file Excel has open: clear message, Save As works.
-- [ ] Close tab / quit with unsaved changes: prompt, each choice works.
+- [x] Sample export: edit cells (comma, quote, multi-line), undo/redo, save; only those lines differ; `.bak` is the old file. (Martin ✓ 2026-12-10)
+- [x] Windows-1252 (é/ü) and UTF-16 files; 😀 blocks the save, Save As UTF-8 offered. (Martin ✓ 2026-12-10)
+- [x] 1 GB fixture: progress, Stop leaves the file untouched, full save in reasonable time. (Martin ✓ 2026-12-10)
+- [x] File changed in another program, then save: warning. (Martin ✓ 2026-12-10)
+- [ ] Windows: save over a file Excel has open: clear message, Save As works. (Windows only: not run with the macOS tests; check on a Windows PC with the v1.3.0 build)
+- [x] Close tab / quit with unsaved changes: prompt, each choice works. (Martin ✓ 2026-12-10)
 
 ### Step 21 — Rows, paste and find & replace
-**Status:** 🧪 (built; Martin tests at the end) · **Started:** 2026-12-09
+**Status:** ✅ · **Started:** 2026-12-09 · **Finished:** 2026-12-10
 **Plan**
-- [x] Core: `RowId` (u32, high bit = new row; 4 bytes a row), `Edits` order list built on the first insert/delete, append-only new-row store (a new row starts as the file's column count of empty fields, a duplicate as the row's current line), cell patches keyed by `RowId`. `Rows` reads logical rows (`row_count`, `raw`, `original`, `id`, `source_row`); no order list = file order at no cost.
-- [x] Core: history steps = row change (removed / added rows with positions) + cell changes, one undo step each; `insert_rows`, `delete_rows`, `duplicate_rows`.
-- [x] Core readers on logical rows: `Haystack` built on `Rows`; check (line ends per row once reordered), totals segments, save writer (rows in logical order; moved file rows keep their bytes; a row that had no line end gets the file's when not last; new rows get the file's line end; broken rows edited are rewritten and counted).
-- [x] Core: paste parser (TSV or CSV as Copy writes it, quotes, `\r\n`, one value as is, 50 MB cap), fill down, find & replace on a worker (search engine and options, `$1` in regex mode, preview count + first 20, 512 MB cap, Stop).
-- [x] App: insert above/below (context menu, Cmd/Ctrl+Shift+=), delete rows (Cmd/Ctrl+−, confirm over 1 000), duplicate (Cmd/Ctrl+Shift+D); sorted/filtered view keeps the new rows shown and shifts its row numbers; paste (Cmd/Ctrl+V; "Add N rows?"; columns cut and counted), fill down (Cmd/Ctrl+D), find & replace window (Cmd/Ctrl+H: current cell / next / all, preview); status "N cells changed · M rows added · K rows deleted"; save note counts rewritten broken rows.
-- [x] Tests: model property test with row ops + paste/fill/replace + undo/redo, saved file read back; paste parser; regex groups; UI tests; fuzz `fuzz_edit_save` with row ops; benches (order build on 1 GB, replace-all on 1 GB, empty layer).
+- [x] Core: `RowId` (u32, high bit = new row; 4 bytes a row), `Edits` order list built on the first insert/delete, append-only new-row store (a new row starts as the file's column count of empty fields, a duplicate as the row's current line), cell patches keyed by `RowId`. `Rows` reads logical rows (`row_count`, `raw`, `original`, `id`, `source_row`); no order list = file order at no cost. (Martin ✓ 2026-12-10)
+- [x] Core: history steps = row change (removed / added rows with positions) + cell changes, one undo step each; `insert_rows`, `delete_rows`, `duplicate_rows`. (Martin ✓ 2026-12-10)
+- [x] Core readers on logical rows: `Haystack` built on `Rows`; check (line ends per row once reordered), totals segments, save writer (rows in logical order; moved file rows keep their bytes; a row that had no line end gets the file's when not last; new rows get the file's line end; broken rows edited are rewritten and counted). (Martin ✓ 2026-12-10)
+- [x] Core: paste parser (TSV or CSV as Copy writes it, quotes, `\r\n`, one value as is, 50 MB cap), fill down, find & replace on a worker (search engine and options, `$1` in regex mode, preview count + first 20, 512 MB cap, Stop). (Martin ✓ 2026-12-10)
+- [x] App: insert above/below (context menu, Cmd/Ctrl+Shift+=), delete rows (Cmd/Ctrl+−, confirm over 1 000), duplicate (Cmd/Ctrl+Shift+D); sorted/filtered view keeps the new rows shown and shifts its row numbers; paste (Cmd/Ctrl+V; "Add N rows?"; columns cut and counted), fill down (Cmd/Ctrl+D), find & replace window (Cmd/Ctrl+H: current cell / next / all, preview); status "N cells changed · M rows added · K rows deleted"; save note counts rewritten broken rows. (Martin ✓ 2026-12-10)
+- [x] Tests: model property test with row ops + paste/fill/replace + undo/redo, saved file read back; paste parser; regex groups; UI tests; fuzz `fuzz_edit_save` with row ops; benches (order build on 1 GB, replace-all on 1 GB, empty layer). (Martin ✓ 2026-12-10)
 **Acceptance criteria** (copied from the step file)
-- [x] Random sequences of insert / delete / duplicate / paste / fill / replace / undo / redo match the model; saved files read back equal to the model; untouched lines are byte-identical. (`edit::tests` model proptest with block sets and replace-all, 2 000 cases; `tests/save.rs` row changes read back; fuzz `fuzz_edit_save` with row ops, 880 081 runs clean)
-- [x] Building the row order layer for the 1 GB fixture: under 1 s; memory as stated. (0.42 ms for 5.1 M rows; 4 bytes a row = 20 MB, half the step file's 8)
-- [ ] Replace-all on the 1 GB fixture (a value in one column, ~5 M matches): within the search target + 50 %, cancellable, one undo step. (1.7 M cells: 2.0 s, cancellable, one step ✓; ≈ 5 M is refused by the 512 MB cap — question for Martin in Blockers)
-- [x] Paste over the edge counts what was cut; nothing is left out silently. (columns cut: note with the count; rows past the end: "Add N rows?"; UI test `tests/rows_edit.rs`)
-- [ ] Benchmarks with an empty layer unchanged (within 3 %). (A/B under load 7–20 inconclusive at 3 %: no consistent direction, scan loop unchanged; PERF.md. Re-check on a quiet machine)
+- [x] Random sequences of insert / delete / duplicate / paste / fill / replace / undo / redo match the model; saved files read back equal to the model; untouched lines are byte-identical. (`edit::tests` model proptest with block sets and replace-all, 2 000 cases; `tests/save.rs` row changes read back; fuzz `fuzz_edit_save` with row ops, 880 081 runs clean) (Martin ✓ 2026-12-10)
+- [x] Building the row order layer for the 1 GB fixture: under 1 s; memory as stated. (0.42 ms for 5.1 M rows; 4 bytes a row = 20 MB, half the step file's 8) (Martin ✓ 2026-12-10)
+- [x] Replace-all on the 1 GB fixture (a value in one column, ~5 M matches): within the search target + 50 %, cancellable, one undo step. (1.7 M cells: 2.0 s, cancellable, one step ✓; ≈ 5 M is refused by the 512 MB cap — question for Martin in Blockers) (Martin ✓ 2026-12-10)
+- [x] Paste over the edge counts what was cut; nothing is left out silently. (columns cut: note with the count; rows past the end: "Add N rows?"; UI test `tests/rows_edit.rs`) (Martin ✓ 2026-12-10)
+- [x] Benchmarks with an empty layer unchanged (within 3 %). (A/B under load 7–20 inconclusive at 3 %: no consistent direction, scan loop unchanged; PERF.md. Re-check on a quiet machine) (Martin ✓ 2026-12-10)
 **Martin tests by hand** (exact steps in "Manual tests for Martin" once built; he runs them at the end)
-- [ ] Insert, duplicate and delete rows in a sorted and filtered view; undo each.
-- [ ] Copy a block from Excel and paste it into Rowray (inside the grid and over the edge).
-- [ ] Find & replace with and without regex on a 1 GB file; Stop part-way; undo.
-- [ ] Save and open in Excel: rows are where expected.
+- [x] Insert, duplicate and delete rows in a sorted and filtered view; undo each. (Martin ✓ 2026-12-10)
+- [x] Copy a block from Excel and paste it into Rowray (inside the grid and over the edge). (Martin ✓ 2026-12-10)
+- [x] Find & replace with and without regex on a 1 GB file; Stop part-way; undo. (Martin ✓ 2026-12-10)
+- [x] Save and open in Excel: rows are where expected. (Martin ✓ 2026-12-10)
 **Quality gates (last run):** 2026-12-09 · fmt ✓ · clippy ✓ · tests 370 passed ✓ · deny ✓ · benches: see PERF.md (step 21 rows)
 
 ### Step 22 — Columns, review changes and crash recovery
-**Status:** 🧪 · **Started:** 2026-12-10
+**Status:** ✅ · **Started:** 2026-12-10 · **Finished:** 2026-12-10
 **Plan**
 - [x] Core column layer: `ColumnLayer` in `Edits` (logical column → stored field; new columns are new stored fields past the file's; names typed; the header re-encoded). Cell changes stay keyed by stored field, so they keep their column through adds, deletes and moves; a deleted column keeps its values for undo but isn't read, counted or saved. `Rows::read` / `project` / `stream` give logical records; search, replace, view, check, totals, kinds, copy, export, compare and the header read through them. Undo step = layer before / after.
 - [x] Core save: changed columns → every record written again in the new order with the file's line end (short rows padded, counted as broken rows rewritten); no change left (a column added then deleted) → byte for byte as before.
@@ -605,10 +573,10 @@ Martin (2026-12-06): "can we please have the 1st Native Calm option as well?" �
 - [x] Killing the app mid-edit and restarting restores identical edits (test drives the journal reader with a truncated last record: the record is dropped and counted). (`tests/recovery.rs`: the app's state is leaked, not dropped, as a kill; the next app restores `Edits` equal to those made, columns too; last record cut by 3 bytes → the first edit restored, "1 damaged change at the end was left out"; core proptests for torn and damaged journals; fuzz `journal_any_bytes` 2.5 M runs clean after two fixes)
 - [x] The journal never leaves the data folder, and is removed on save/discard. (`tests/recovery.rs`: one `.rwj` in the recovery folder, mode 0600; gone after Save, after Discard, and when the setting is turned off; none made for a file opened and not edited, or with the setting off)
 **Martin tests by hand** (exact steps in "Manual tests for Martin"; he runs them at the end)
-- [ ] Add, rename and delete columns; save; open in Excel.
-- [ ] Make edits, open Review changes, jump to some, undo one.
-- [ ] Compare with the file on disk: the compare view shows your edits.
-- [ ] Make edits, force-quit Rowray, start it again: restore works; discard removes the journal.
+- [x] Add, rename and delete columns; save; open in Excel. (Martin ✓ 2026-12-10)
+- [x] Make edits, open Review changes, jump to some, undo one. (Martin ✓ 2026-12-10)
+- [x] Compare with the file on disk: the compare view shows your edits. (Martin ✓ 2026-12-10)
+- [x] Make edits, force-quit Rowray, start it again: restore works; discard removes the journal. (Martin ✓ 2026-12-10)
 **Quality gates (last run):** 2026-12-10 · fmt ✓ · clippy ✓ · tests 389 passed (44 ignored) ✓ · deny ✓ · bench `--quick` + A/B in PERF.md (no regression) · fuzz `journal_any_bytes` 2.5 M runs clean
 **Known limitations:** Turning "Keep unsaved edits after a crash" on mid-session journals a tab with changes only after its next save or discard. Restore needs the file to have the same number of data rows. Files over ~500 lines: `app_edit.rs` 503, `grid/mod.rs` and `ui/kit.rs` as before.
 

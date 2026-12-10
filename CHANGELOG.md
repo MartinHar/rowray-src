@@ -4,6 +4,9 @@ All notable changes to Rowray. Versions follow [Semantic Versioning](https://sem
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-10
+Editing: change cells, rows and columns, save safely with a `.bak`, review your changes, and get them back after a crash.
+
 ### Added
 - Columns, in Edit mode: right-click a header to insert a column left or right, delete
   the selected columns, or rename one (or double-click the header). Each is one undo

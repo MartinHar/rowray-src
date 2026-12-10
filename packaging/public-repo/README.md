@@ -2,12 +2,14 @@
 
 <img src="images/icon-128.png" alt="" width="96" align="right">
 
-**Open a CSV, find things, total them, and compare two versions.**
+**Open a CSV, find things, total them, compare two versions, and fix it safely.**
 
-Rowray is a free, read-only desktop app for Windows and macOS that opens CSV files up to 1 GB
-in a moment, adds up the cells you select with exact decimals, checks a file for problems,
-and compares two versions of a file row by row. It is made for QA work: values are shown
-exactly as stored, nothing is skipped without being counted, and your files are never changed.
+Rowray is a free desktop app for Windows and macOS that opens CSV files up to 1 GB in a
+moment, adds up the cells you select with exact decimals, checks a file for problems,
+compares two versions of a file row by row, and lets you edit it. It is made for QA work:
+values are shown exactly as stored, nothing is skipped without being counted, and files open
+read-only: a file changes only when you turn on **Edit** and save, and the previous version
+is kept as `name.bak`.
 
 **[Download Rowray for Windows or macOS](https://github.com/MartinHar/rowray/releases/latest)** ·
 free · no account · no internet connection needed
@@ -32,8 +34,12 @@ free · no account · no internet connection needed
 - **A health check for any CSV.** One click finds broken rows, unclosed quotes, invalid
   characters, spaces around values, blank lines, mixed line endings and duplicate column
   names, and profiles every column.
-- **Safe for sensitive data.** Read-only by design, no telemetry, no network access, no
-  account. Your files never leave your computer.
+- **Edit without fear.** Change cells, rows and columns with undo, then save: rows you
+  didn't touch are written back byte for byte, in the file's own encoding, and the old file
+  is kept as `name.bak`. Review every change before saving; unsaved edits come back after a
+  crash.
+- **Safe for sensitive data.** Read-only until you save, no telemetry, no network access,
+  no account. Your files never leave your computer.
 
 ## Features
 
@@ -109,38 +115,52 @@ free · no account · no internet connection needed
 Light, dark and system themes. Not planned: formulas, charts, database connections, cloud
 features, accounts, telemetry.
 
-## Coming next: editing
+## Editing
 
-Editing is planned for the next versions. **It is not in Rowray 1.2.0**: today Rowray only
-reads your files. This is how it will work:
+Files always open read-only. Turn on **Edit** for a tab (`Mod+E`) to change it; nothing is
+written until you save.
 
-- **Read-only until you say so.** Files still open read-only; an **Edit** switch per tab turns
-  editing on, so a file can't be changed by accident.
-- **Cells, rows and columns.** Edit cells with undo and redo; add, delete and duplicate rows;
-  paste blocks from Excel; fill down; find and replace (also with regex); add, rename and
-  delete columns. Edited cells are marked until you save.
-- **Safe saving.** **Save** replaces the file only after a warning and keeps the previous
-  version next to it as `name.bak`; **Save As** writes a new file. Saving writes a temporary
-  copy first, so a failed or stopped save leaves your file as it was. If the file changed on
-  disk in the meantime, Rowray asks before overwriting it.
-- **Nothing else changes.** The file keeps its encoding, delimiter, line endings and quoting;
-  rows you didn't edit are written back byte for byte, so a diff shows only your changes.
+- **Cells.** Double-click a cell, press Enter or F2, or just start typing. Enter, Tab and
+  Shift+Tab move on, Esc cancels, Alt+Enter adds a line break, Delete clears the selection.
+  Edited cells are tinted and marked; the tab shows `•` while there are unsaved changes.
   Values are saved exactly as typed: `007` stays `007`.
-- **Large files too.** Edits are kept beside the file until you save, so editing a 1 GB file
-  stays fast.
-- **See and undo your changes.** A list of every unsaved change, a compare of your edits with
-  the file on disk, and unsaved edits restored after a crash.
-
-This README will be updated when editing is released.
+- **Rows.** Insert rows above or below, duplicate and delete the selected rows (keys or the
+  right-click menu). A sorted or filtered view keeps the new rows in sight.
+- **Paste and fill.** Paste a value into every selected cell, or a block copied from Excel
+  or Rowray; past the last row Rowray asks before adding rows, and columns that don't fit
+  are counted. Fill down copies the top value down.
+- **Find and replace**, also with regex and groups (`$1`): replace one cell at a time, or
+  replace all after a preview of how many cells will change.
+- **Columns.** Right-click a header to insert a column left or right, delete columns, or
+  rename one (or double-click the header). Moved columns are saved in their new order only
+  if you tick *Save column order*.
+- **Undo everything.** Every change is one undo step (`Mod+Z`, `Mod+Shift+Z`), including a
+  large paste or replace-all. Big changes show progress and can be stopped.
+- **Review changes.** One list of every unsaved change (columns, added and deleted rows, cells
+  with old → new): click to jump there, or undo a single cell. *Compare with file on disk*
+  opens a full comparison of your edits against the saved file.
+- **Safe saving.** **Save** (`Mod+S`) replaces the file only after a warning and keeps the
+  previous version as `name.bak`; **Save As** (`Mod+Shift+S`) writes a new file. Saving writes
+  a temporary copy first, so a stopped or failed save leaves your file as it was. Rowray asks
+  first if the file changed on disk, and refuses characters the file's encoding can't store
+  (offering Save As UTF-8).
+- **Nothing else changes.** The file keeps its encoding (UTF-8, UTF-16, Windows-1252),
+  delimiter, line endings and quoting; untouched rows are written back byte for byte, so a
+  diff shows only your changes. A 1 GB file with an edit saves in about a second.
+- **Crash recovery.** Unsaved edits are kept in a private file in Rowray's data folder while
+  you work. If Rowray or the computer stops, the next start asks *Restore unsaved changes to
+  name?*. If the file changed since, your edits open as a copy you can only save with Save
+  As. The file is removed when you save or discard. Settings: *Keep unsaved edits after a
+  crash* (on).
 
 ## How Rowray compares
 
-Rowray does one job: **look at CSV files and compare them, without changing them**. Here is
-how it sits next to tools people often use for the same work.
+Rowray does one job: **look at CSV files, compare them, and fix them without surprises**.
+Here is how it sits next to tools people often use for the same work.
 
 | | **Rowray** | Excel | Modern CSV | Tad | Beyond Compare | WinMerge |
 |---|---|---|---|---|---|---|
-| Made for | Viewing, totalling, checking and comparing CSV | Spreadsheets | Editing CSV | Viewing and pivoting data (CSV, Parquet, databases) | Comparing files and folders | Comparing files and folders |
+| Made for | Viewing, totalling, checking, comparing and safely editing CSV | Spreadsheets | Editing CSV | Viewing and pivoting data (CSV, Parquet, databases) | Comparing files and folders | Comparing files and folders |
 | Price | **Free** | Paid (Microsoft 365 / Office) | Free tier; Premium $49 / year or $69 once | Free (open source) | $35 Standard, $70 Pro | Free (open source) |
 | Windows and macOS | ✓ | ✓ | ✓ (and Linux) | ✓ (and Linux) | ✓ (and Linux) | Windows only |
 | Values shown exactly as stored | ✓ | — converts leading zeros, long numbers and dates by default | ✓ | Column types are detected on load | ✓ | ✓ |
@@ -149,7 +169,7 @@ how it sits next to tools people often use for the same work.
 | Duplicate and empty keys reported before comparing | ✓ | — | — | — | — | — |
 | Offline HTML report of a comparison | ✓ | — | — | — | ✓ | ✓ |
 | File health check and column profile | ✓ | — | Column statistics (paid) | — | — | — |
-| Can change your file | **Never** (read-only) | Yes | Yes (has a read-only mode) | No | Yes | Yes |
+| Can change your file | Only after you turn on Edit and save (keeps `name.bak`) | Yes | Yes (has a read-only mode) | No | Yes | Yes |
 
 ✓ built in · — not built in, or not in the product's documentation. From each product's
 public documentation and pricing pages in December 2026; products change, so check their
@@ -161,16 +181,17 @@ will be corrected.
 - **Instead of Excel:** Rowray opens files with more rows than Excel's 1 048 576, never turns `007` into
   `7` or a long ID into `1.23457E+18`, and adds money up exactly. You don't have to import a
   file with the right column types first just to look at it.
-- **Instead of a CSV editor:** Rowray can't change the file by accident, and it adds a
-  key-based compare, a health check and exact totals.
+- **Instead of a CSV editor:** Rowray can't change the file by accident (read-only until you
+  turn on Edit and save, with a `.bak` kept), writes untouched rows back byte for byte, and
+  adds a key-based compare, a health check and exact totals.
 - **Instead of a diff tool:** Rowray understands rows and columns: it matches rows by key
   wherever they are in the file, pairs columns by name in any order, compares numbers by
   value with a tolerance, and warns about duplicate keys first. It stays fast on two 1 GB
   files.
 
 **When another tool is the better choice:**
-- You need to **edit** the data, use formulas or make charts: use a spreadsheet or a CSV
-  editor.
+- You need **formulas or charts**, or to reshape data (merge files, split columns): use a
+  spreadsheet.
 - You need **pivot tables, SQL** or Parquet files: use Tad or a database tool.
 - You compare **source code, folders or text documents**: use Beyond Compare or WinMerge.
 - You work on **Linux**: Rowray runs on Windows and macOS only.
@@ -218,7 +239,14 @@ Check a download against `SHA256SUMS.txt` from the same release:
 | `Mod+.` | Show spaces |
 | `Mod+Home` / `Mod+End` | First / last row |
 | `F7` / `Shift+F7`, `Alt+↓` / `Alt+↑` | Next / previous difference (compare) |
-| `Mod+Shift+D` | Frame-time overlay |
+| `Mod+E` | Edit on / off |
+| `Mod+S` / `Mod+Shift+S` | Save / Save As |
+| `Mod+Z` / `Mod+Shift+Z` (or `Ctrl+Y`) | Undo / redo |
+| `Enter`, `F2` or typing; `Esc` | Edit a cell; cancel |
+| `Mod+Shift+=` / `Mod+−` / `Mod+Shift+D` | Insert / delete / duplicate rows (Edit on) |
+| `Mod+V` / `Mod+D` | Paste / fill down (Edit on) |
+| `Cmd+Option+F` (macOS), `Ctrl+H` (Windows) | Find and replace |
+| `Mod+Alt+Shift+D` | Frame-time overlay |
 
 ## Performance
 
@@ -234,11 +262,14 @@ Measured on an Apple M3 Pro (12 cores, 18 GB) with a generated 1 GB file (5.1 mi
 | Compare two 1 GB files | < 60 s | 1.3–2.2 s |
 | Memory while comparing (files excluded) | < 1.5 GB | about 310 MB |
 | Scrolling | 60 fps | frames under 2 ms (p99) |
+| Save a 1 GB file with one edit | < 10 s | about 1 s |
+| Replace all in a 1 GB file (1.7 million cells) | < 4.5 s | about 2 s |
 
 ## Privacy
 
-Rowray never sends your data anywhere: no telemetry, no accounts, no network access. Files are
-opened read-only and never modified. If the app crashes, it writes a local log (without any
+Rowray never sends your data anywhere: no telemetry, no accounts, no network access. Files
+open read-only and change only when you save edits (the previous version is kept as
+`name.bak`). If the app crashes, it writes a local log (without any
 cell values) and offers to open a prefilled GitHub issue in your browser; nothing is sent
 automatically.
 
@@ -247,6 +278,9 @@ automatically.
   `~/Library/Application Support/io.github.martinhar.rowray/` (macOS),
   `%APPDATA%\martinhar\rowray\config\` (Windows). Saved comparisons hold column names and
   options, never file contents. Recent searches are kept only while Rowray runs.
+- Unsaved edits, for crash recovery: the `recovery` folder inside the folder above, readable
+  only by you. Each file there holds the edits of one file until it is saved or discarded;
+  turn this off with *Keep unsaved edits after a crash* in Settings.
 - Files that aren't UTF-8 are read through a temporary UTF-8 copy in the system temp folder
   (`rowray`), removed when the file is closed.
 
