@@ -1,6 +1,7 @@
 //! Names of the grid's columns: the header's, "Column N" without one, and "extra N" for
 //! the fields of rows wider than the header.
 
+use rowray_core::edit::Edits;
 use rowray_core::{CsvSource, FieldParser, Record, RowIndex};
 
 use super::{MAX_ROW_BYTES, cell};
@@ -24,14 +25,27 @@ impl Columns {
     /// names), plus "extra N" columns for rows with more fields than expected, so no field
     /// is out of sight.
     pub fn new(source: &CsvSource, index: &RowIndex) -> Self {
+        Columns::with_edits(source, index, &rowray_core::edit::NO_EDITS)
+    }
+
+    /// [`Self::new`] with the column changes of `edits` (added, deleted, renamed columns;
+    /// no extra columns then: every row has every column).
+    pub fn with_edits(source: &CsvSource, index: &RowIndex, edits: &Edits) -> Self {
+        let rows = rowray_core::edit::Rows::of(source, index).with_edits(edits);
         let widest = index.broken().iter().map(|b| b.fields).max().unwrap_or(0);
-        let all = index.expected_fields().max(widest);
+        let all = match edits.columns() {
+            Some(l) => l.order().len() as u64,
+            None => index.expected_fields().max(widest),
+        };
         let total = usize::try_from(all).map_or(MAX_COLUMNS, |n| n.min(MAX_COLUMNS));
-        let expected = usize::try_from(index.expected_fields()).map_or(total, |n| n.min(total));
+        let expected = match edits.columns() {
+            Some(_) => total,
+            None => usize::try_from(index.expected_fields()).map_or(total, |n| n.min(total)),
+        };
         let mut header = Vec::new();
-        if let Some(range) = index.header_range() {
+        if index.has_header() && (index.header_range().is_some() || edits.columns().is_some()) {
             let mut record = Record::default();
-            let bytes = &source.bytes()[range];
+            let bytes = rows.header();
             FieldParser::new(source.dialect().delimiter)
                 .parse(&bytes[..bytes.len().min(MAX_ROW_BYTES)], &mut record);
             header.extend(

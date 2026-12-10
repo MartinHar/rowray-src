@@ -43,6 +43,34 @@ pub struct ColumnsChange {
 }
 
 impl ColumnsChange {
+    /// Where each logical column before the change (after it, going back) is after it:
+    /// `map[old] = Some(new)`, `None` for a column deleted. Also the column count after.
+    pub fn map(&self, forward: bool) -> (Vec<Option<usize>>, usize) {
+        let (from, to) = if forward {
+            (&self.before, &self.after)
+        } else {
+            (&self.after, &self.before)
+        };
+        // Without a layer the columns are the file's: as many as the other side started
+        // from.
+        let width = from
+            .as_deref()
+            .or(to.as_deref())
+            .map_or(0, |l| l.file_fields as usize);
+        let from_len = from.as_deref().map_or(width, |l| l.order.len());
+        let to_len = to.as_deref().map_or(width, |l| l.order.len());
+        let map = (0..from_len)
+            .map(|c| {
+                let f = from.as_deref().map_or(Some(c), |l| l.field(c))?;
+                match to.as_deref() {
+                    Some(l) => l.column_of(f),
+                    None => (f < width).then_some(f),
+                }
+            })
+            .collect();
+        (map, to_len)
+    }
+
     pub(crate) fn bytes(&self) -> usize {
         let size = |l: &Option<Box<ColumnLayer>>| l.as_ref().map_or(0, |l| l.bytes());
         size(&self.before) + size(&self.after)

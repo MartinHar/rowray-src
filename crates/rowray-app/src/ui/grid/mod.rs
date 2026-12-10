@@ -5,6 +5,7 @@
 //! points, so 5 million rows scroll as precisely as fifty.
 
 pub mod calm_search;
+pub mod columns_edit;
 mod detail;
 pub mod edit_bar;
 mod editor;
@@ -212,6 +213,7 @@ pub fn show(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
     skipped::window(ui.ctx(), grid, view);
     export::dialog(ui.ctx(), grid, view);
     rows_edit::confirm(ui.ctx(), grid, view);
+    columns_edit::rename_window(ui.ctx(), grid, view);
     replace::window(ui.ctx(), grid, view);
 }
 
@@ -391,6 +393,12 @@ fn table(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
         .iter()
         .map(|c| c.column)
         .collect();
+    let selected_columns = if editor::can_edit(grid, view) {
+        columns_edit::selected_columns(grid, view)
+    } else {
+        Vec::new()
+    };
+    let edits_for_header = std::sync::Arc::clone(grid.edit.edits());
     let header = header::Header {
         layout: &layout,
         columns: &columns,
@@ -403,6 +411,12 @@ fn table(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
         sort: grid.view.sort(),
         filtered: &filtered,
         can_sort: view.shared.is_some(),
+        edits: &edits_for_header,
+        edit: columns_edit::ColumnEdit {
+            on: editor::can_edit(grid, view),
+            has_header: view.index.has_header(),
+            selected: &selected_columns,
+        },
     };
     let action = header.show(ui);
     if let Some(action) = action {

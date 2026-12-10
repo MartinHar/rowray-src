@@ -89,6 +89,12 @@ pub(super) enum HeaderAction {
     ClearSort,
     /// Add a filter condition on a column id.
     FilterColumn(usize),
+    /// Edit mode: a new column left (`false`) or right of a column id.
+    InsertColumn(usize, bool),
+    /// Edit mode: delete a column id (or the whole columns selected with it).
+    DeleteColumns(usize),
+    /// Edit mode: rename a column id.
+    Rename(usize),
 }
 
 /// What the header needs to draw.
@@ -108,6 +114,10 @@ pub(super) struct Header<'a, 'v> {
     pub(super) filtered: &'a [usize],
     /// Sort and filter can run (every row counted).
     pub(super) can_sort: bool,
+    /// Column actions of Edit mode.
+    pub(super) edit: super::columns_edit::ColumnEdit<'a>,
+    /// The edit layer (number formats are detected from edited values).
+    pub(super) edits: &'a rowray_core::edit::Edits,
 }
 
 impl Header<'_, '_> {
@@ -253,7 +263,9 @@ impl Header<'_, '_> {
             } else if gr.dragged() {
                 action = Some(HeaderAction::Resize(c.id, c.w + gr.drag_delta().x));
             }
-            if r.clicked() {
+            if r.double_clicked() && self.edit.on && self.edit.has_header {
+                action = Some(HeaderAction::Rename(c.id));
+            } else if r.clicked() {
                 let m = ui.input(|i| i.modifiers);
                 action = Some(HeaderAction::Select(
                     c.pos,
@@ -393,7 +405,7 @@ impl Header<'_, '_> {
         let chosen = self.formats.get(c.id).copied().flatten();
         // Detected from the first rows: about 200 rows, only while the menu is open.
         let detected = detect_formats(
-            rowray_core::Rows::of(self.view.source, self.view.index),
+            rowray_core::Rows::of(self.view.source, self.view.index).with_edits(self.edits),
             &[c.id],
         )
         .first()
@@ -412,6 +424,9 @@ impl Header<'_, '_> {
             if ui.radio(chosen == Some(f), label).clicked() {
                 action = Some(HeaderAction::Format(c.id, Some(f)));
             }
+        }
+        if let Some(a) = self.edit.menu(ui, c.id) {
+            action = Some(a);
         }
         if action.is_some() {
             ui.close();
@@ -483,6 +498,11 @@ pub(super) fn apply(
             grid.layout.show_all();
             grid.cursor = None;
             grid.selection.clear();
+        }
+        HeaderAction::InsertColumn(..)
+        | HeaderAction::DeleteColumns(_)
+        | HeaderAction::Rename(_) => {
+            super::columns_edit::apply(grid, view, action);
         }
     }
 }

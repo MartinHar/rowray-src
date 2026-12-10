@@ -184,10 +184,11 @@ impl HealthState {
         let spawned = std::thread::Builder::new()
             .name("rowray-check".into())
             .spawn(move || {
-                let all: Vec<usize> = (0..index.expected_fields() as usize)
+                let rows = rowray_core::Rows::of(&source, &index).with_edits(&edits);
+                let all: Vec<usize> = (0..rows.column_count())
                     .take(rowray_core::check::MAX_PROFILE_COLUMNS)
                     .collect();
-                let formats = resolve_formats(&source, &index, &formats, &all);
+                let formats = resolve_formats(rows, &formats, &all);
                 let hay = Haystack::of(&source, &index).with_edits(&edits);
                 let r = check_file(&hay, source.is_converted(), &formats, &c, &p);
                 // The receiver may be gone (the file closed); nothing to do then.

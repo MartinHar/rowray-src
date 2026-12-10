@@ -2,6 +2,8 @@
 //! cell editor. The layer is shared with worker jobs as an `Arc` snapshot; a change while a
 //! job holds one copies the layer (cheap: only edited rows are held).
 
+mod columns;
+
 use std::sync::Arc;
 
 use rowray_core::edit::{CellSet, Edits, History, Rows, RowsChange, Step};
@@ -55,11 +57,15 @@ pub struct Changed {
     pub rows: Option<RowsChange>,
 }
 
+pub use columns::ColumnMove;
+
 /// What an undo or redo did.
 #[derive(Debug, Clone)]
 pub struct Applied {
     /// Rows added or deleted, and whether it was applied forward (redo) or back (undo).
     pub rows: Option<(RowsChange, bool)>,
+    /// Where the columns went, if columns changed.
+    pub columns: Option<ColumnMove>,
     /// Where to put the cursor: logical row and field (`None`: keep the column).
     pub first: Option<(u64, Option<usize>)>,
 }
@@ -83,6 +89,30 @@ pub struct EditState {
     pub confirm: Option<Confirm>,
     /// Find & replace.
     pub replace: crate::grid::replace::ReplaceState,
+    /// The Rename column window, while open.
+    pub rename: Option<RenameColumn>,
+}
+
+/// The Rename column window.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RenameColumn {
+    /// Column id.
+    pub column: usize,
+    /// The name typed.
+    pub text: String,
+    /// Put the keyboard in the field (all selected) on the next frame.
+    pub focus: bool,
+}
+
+impl RenameColumn {
+    /// Renaming `column`, now named `name`.
+    pub fn new(column: usize, name: &str) -> Self {
+        RenameColumn {
+            column,
+            text: name.to_owned(),
+            focus: true,
+        }
+    }
 }
 
 /// A question before a change.
@@ -133,9 +163,9 @@ impl EditState {
         self.edits.logical_rows(index.row_count())
     }
 
-    /// There are unsaved changes.
+    /// There are unsaved changes (a column added and deleted again is none).
     pub fn is_dirty(&self) -> bool {
-        !self.edits.is_empty()
+        !self.edits.is_unchanged()
     }
 
     /// The file's rows with the edits on top.
@@ -257,6 +287,7 @@ impl EditState {
         };
         Applied {
             rows: step.rows.clone().map(|ch| (ch, forward)),
+            columns: step.columns.as_ref().map(|ch| ColumnMove::of(ch, forward)),
             first,
         }
     }

@@ -38,6 +38,8 @@ pub enum EditAction {
     Stop,
     /// Show this cell (data row, field), closing the prompt.
     GoTo(u64, usize),
+    /// Make the grid's column order the file's (before a save; one undo step).
+    SaveColumnOrder,
 }
 
 impl RowrayApp {
@@ -71,7 +73,7 @@ impl RowrayApp {
             EditAction::Toggle => toggle(f),
             EditAction::Save => {
                 if f.save.is_some() {
-                } else if f.grid.edit.is_dirty() {
+                } else if f.grid.edit.is_dirty() || f.grid.columns_moved() {
                     f.save = Some(SaveStep::Confirm(Then::Stay));
                 } else {
                     f.grid.edit.note = Some("No changes to save.".into());
@@ -98,6 +100,7 @@ impl RowrayApp {
                     w.cancel.cancel();
                 }
             }
+            EditAction::SaveColumnOrder => save_column_order(f),
             EditAction::GoTo(row, field) => {
                 f.save = None;
                 go_to(f, row, field);
@@ -376,6 +379,17 @@ fn save_as(
     );
 }
 
+/// Makes the grid's column order (hidden columns included) the file's.
+fn save_column_order(f: &mut OpenFile) {
+    let FileState::Ready { source, index, .. } = &f.state else {
+        return;
+    };
+    let order = f.grid.layout.order().to_vec();
+    if let Some(moved) = f.grid.edit.reorder_columns(source, index, &order) {
+        f.grid.follow_columns(&moved.map, moved.count);
+    }
+}
+
 /// Renames the written file into place and opens it again (keeping the grid).
 fn put_in_place(f: &mut OpenFile, written: save_flow::Written, then: Then) -> Option<Then> {
     let (path, bak) = (written.target.path.clone(), written.bak.clone());
@@ -383,11 +397,7 @@ fn put_in_place(f: &mut OpenFile, written: save_flow::Written, then: Then) -> Op
     match written.commit() {
         Ok(stats) => {
             f.grid.edit.saved();
-            let mut what = crate::ui::change_summary(
-                stats.cells_changed,
-                stats.rows_added,
-                stats.rows_deleted,
-            );
+            let mut what = crate::ui::change_summary(&crate::ui::ChangeCounts::saved(&stats));
             if stats.broken_rewritten > 0 {
                 let n = stats.broken_rewritten;
                 what.push_str(&format!(
@@ -400,15 +410,19 @@ fn put_in_place(f: &mut OpenFile, written: save_flow::Written, then: Then) -> Op
             let what = if what.is_empty() {
                 String::new()
             } else {
-                format!(": {what}")
+                format!(" · {what}")
+            };
+            let name = |p: &std::path::Path| {
+                p.file_name()
+                    .map_or_else(String::new, |n| n.to_string_lossy().into_owned())
             };
             f.grid.edit.note = Some(match bak {
                 Some(b) => format!(
-                    "Saved{what}. The previous version is {}.",
-                    b.file_name()
-                        .map_or_else(String::new, |n| n.to_string_lossy().into()),
+                    "Saved {}{what} · original kept as {}",
+                    name(&path),
+                    name(&b)
                 ),
-                None => format!("Saved as {}{what}.", path.display()),
+                None => format!("Saved as {}{what}", path.display()),
             });
             if then != Then::Close {
                 f.reopen_saved(&path);

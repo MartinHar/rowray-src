@@ -41,6 +41,7 @@ pub(super) fn keys(ctx: &egui::Context, grid: &mut GridState, view: &View<'_>) {
         || grid.edit.editor.is_some()
         || grid.out.dialog.is_some()
         || grid.edit.confirm.is_some()
+        || grid.edit.rename.is_some()
     {
         return;
     }
@@ -331,6 +332,9 @@ fn undo_redo(grid: &mut GridState, view: &View<'_>, redo: bool) {
     match &applied.rows {
         Some((change, forward)) => grid.follow_rows(change, *forward),
         None => grid.share_edits(),
+    }
+    if let Some(moved) = &applied.columns {
+        grid.follow_columns(&moved.map, moved.count);
     }
     let Some((row, field)) = applied.first else {
         return;

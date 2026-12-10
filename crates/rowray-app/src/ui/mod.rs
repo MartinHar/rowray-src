@@ -196,22 +196,62 @@ pub fn format_count(n: u64) -> String {
 }
 
 /// "3 cells changed · 2 rows added · 1 row deleted": the parts that aren't zero, or "".
-pub fn change_summary(cells: u64, added: u64, deleted: u64) -> String {
+pub fn change_summary(c: &ChangeCounts) -> String {
     let part = |n: u64, what: &str, done: &str| {
         (n > 0).then(|| {
             let s = if n == 1 { "" } else { "s" };
             format!("{} {what}{s} {done}", format_count(n))
         })
     };
+    let cols = &c.columns;
     [
-        part(cells, "cell", "changed"),
-        part(added, "row", "added"),
-        part(deleted, "row", "deleted"),
+        part(c.cells, "cell", "changed"),
+        part(c.rows_added, "row", "added"),
+        part(c.rows_deleted, "row", "deleted"),
+        part(cols.added as u64, "column", "added"),
+        part(cols.deleted as u64, "column", "deleted"),
+        part(cols.renamed as u64, "column", "renamed"),
+        cols.moved.then(|| "column order changed".to_owned()),
     ]
     .into_iter()
     .flatten()
     .collect::<Vec<_>>()
     .join(" · ")
+}
+
+/// What an edit layer, or a save, changed (for [`change_summary`]).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ChangeCounts {
+    /// Cells changed.
+    pub cells: u64,
+    /// Rows added.
+    pub rows_added: u64,
+    /// Rows deleted.
+    pub rows_deleted: u64,
+    /// Columns added, deleted, renamed, moved.
+    pub columns: rowray_core::edit::ColumnCounts,
+}
+
+impl ChangeCounts {
+    /// The unsaved changes of `e`.
+    pub fn of(e: &rowray_core::edit::Edits) -> Self {
+        ChangeCounts {
+            cells: e.cell_count() as u64,
+            rows_added: e.rows_added(),
+            rows_deleted: e.rows_deleted(),
+            columns: e.column_counts(),
+        }
+    }
+
+    /// What a save wrote.
+    pub fn saved(s: &rowray_core::save::SaveStats) -> Self {
+        ChangeCounts {
+            cells: s.cells_changed,
+            rows_added: s.rows_added,
+            rows_deleted: s.rows_deleted,
+            columns: s.columns,
+        }
+    }
 }
 
 /// A decimal with its whole part grouped like [`format_count`]; the decimals are shown

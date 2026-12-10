@@ -170,8 +170,9 @@ impl GridState {
             }
             return;
         }
-        let columns = Columns::new(source, index);
-        if self.columns.is_none() {
+        let columns = Columns::with_edits(source, index, self.edit.edits());
+        if self.columns.is_none() || self.edit.edits().columns().is_none() {
+            // Again after a save (the header may have changed).
             self.header_hash = header_hash(source, index);
         }
         self.layout.ensure_len(columns.len());
@@ -222,6 +223,51 @@ impl GridState {
         self.view.follow(change, forward);
         self.search.rows = self.view.current().cloned();
         self.totals.clear();
+    }
+
+    /// Columns were added, deleted, renamed or moved (already in the edit layer; `map[old
+    /// id]` = new id, `n` columns now): the layout, number formats, search column, sort
+    /// and filter follow; the names are read again; the selection is cleared.
+    pub fn follow_columns(&mut self, map: &[Option<usize>], n: usize) {
+        self.share_edits();
+        self.layout.remap(map, n);
+        let mut formats = vec![None; n];
+        for (old, new) in map.iter().enumerate() {
+            if let (Some(new), Some(f)) = (new.filter(|&c| c < n), self.formats.get(old)) {
+                formats[new] = *f;
+            }
+        }
+        self.formats = formats;
+        self.search.column = self
+            .search
+            .column
+            .and_then(|c| map.get(c).copied().flatten());
+        self.view.remap_columns(map, n);
+        self.selection.clear();
+        self.selecting = false;
+        self.totals.clear();
+        if let Some((_, c)) = &mut self.cursor {
+            *c = (*c).min(self.layout.visible().len().saturating_sub(1));
+        }
+        // Read the names again on the next sync.
+        self.columns_of = (u64::MAX, false);
+    }
+
+    /// The grid shows the columns in another order than the file's (moved by dragging).
+    pub fn columns_moved(&self) -> bool {
+        self.layout
+            .order()
+            .iter()
+            .enumerate()
+            .any(|(k, &id)| k != id)
+    }
+
+    /// Columns the file has (with column changes), for the status bar.
+    pub fn column_total(&self, index: &RowIndex) -> u64 {
+        match self.edit.edits().columns() {
+            Some(l) => l.order().len() as u64,
+            None => index.expected_fields(),
+        }
     }
 
     /// The kind of column `id`.
@@ -304,6 +350,7 @@ impl GridState {
         for (k, record) in self.records.iter_mut().take(n).enumerate() {
             let raw = rows.raw(self.view.file_row(first + k as u64));
             parser.parse(&raw[..raw.len().min(MAX_ROW_BYTES)], record);
+            rows.project(record);
         }
         &self.records[..n]
     }

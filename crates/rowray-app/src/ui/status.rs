@@ -123,7 +123,7 @@ fn left(ui: &mut egui::Ui, file: &OpenFile, calm: bool, actions: &mut Vec<Action
         FileState::Ready { index, .. } if calm => {
             // Native Calm (mockup): `5 111 750 rows · 11 columns`.
             let mut job = pair(&format_count(index.row_count()), " rows", &t, true);
-            let mut more = format!(" · {} columns", format_count(index.expected_fields()));
+            let mut more = format!(" · {} columns", format_count(file.grid.column_total(index)));
             let broken = index.broken().len() as u64;
             if broken > 0 {
                 more.push_str(&format!(" · {} broken", format_count(broken)));
@@ -138,7 +138,10 @@ fn left(ui: &mut egui::Ui, file: &OpenFile, calm: bool, actions: &mut Vec<Action
         FileState::Ready { index, .. } => {
             parts.push(pair(&format_count(index.row_count()), " rows", &t, true));
             parts.push(plain(&file.grid.position_text(index, false), t.text));
-            let mut more = vec![format!("{} columns", format_count(index.expected_fields()))];
+            let mut more = vec![format!(
+                "{} columns",
+                format_count(file.grid.column_total(index))
+            )];
             let broken = index.broken().len() as u64;
             if broken > 0 {
                 more.push(format!("{} broken", format_count(broken)));
@@ -155,8 +158,7 @@ fn left(ui: &mut egui::Ui, file: &OpenFile, calm: bool, actions: &mut Vec<Action
     let edit = &file.grid.edit;
     if edit.on || edit.is_dirty() || edit.note.is_some() {
         let e = edit.edits();
-        let summary =
-            crate::ui::change_summary(e.cell_count() as u64, e.rows_added(), e.rows_deleted());
+        let summary = crate::ui::change_summary(&crate::ui::ChangeCounts::of(e));
         let changed = !summary.is_empty();
         let mut text = if !changed && edit.on {
             "Editing".to_owned()

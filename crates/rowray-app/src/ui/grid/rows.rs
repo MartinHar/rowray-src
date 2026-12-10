@@ -120,7 +120,7 @@ impl Paint<'_, '_> {
                     t.warn,
                 );
             }
-            if patch.is_some() {
+            if patch.is_some() && rows.row_changed(file_row) {
                 // A dot before the number marks a row with changes.
                 painter.circle_filled(
                     pos2(num_rect.left() + 7.0, num_rect.center().y),
@@ -165,7 +165,7 @@ impl Paint<'_, '_> {
                     Mark::Hit => Some(t.match_bg),
                     Mark::None => None,
                 };
-                let edited = patch.is_some_and(|p| p.get(c.id).is_some());
+                let edited = patch.is_some() && rows.is_changed(file_row, c.id);
                 if edited {
                     cell_painter.rect_filled(cell_rect, 0.0, edited_fill(t));
                 }

@@ -220,9 +220,8 @@ pub fn check_file(
     let n = hay.rows.row_count();
     let n32 = u32::try_from(n).map_err(|_| Error::TooManyRows)?;
     progress.reset(n.max(1));
-    let expected = index.expected_fields();
-    let ncols =
-        usize::try_from(expected).map_or(MAX_PROFILE_COLUMNS, |n| n.min(MAX_PROFILE_COLUMNS));
+    let expected = hay.rows.column_count() as u64;
+    let ncols = hay.rows.column_count().min(MAX_PROFILE_COLUMNS);
     // Every worker keeps a counter per column: fewer workers for very wide files, so the
     // counters together stay within the budget even at their smallest.
     let workers = rayon::current_num_threads()

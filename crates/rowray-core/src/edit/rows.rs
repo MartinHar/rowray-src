@@ -163,6 +163,14 @@ impl<'a> Rows<'a> {
         self.changed(row, column).is_some()
     }
 
+    /// `true` if the row at logical position `row` has a changed cell in a column shown.
+    pub fn row_changed(&self, row: u64) -> bool {
+        self.patch(row).is_some_and(|p| match self.edits.columns() {
+            None => true,
+            Some(l) => p.cells().any(|(f, _)| l.column_of(f).is_some()),
+        })
+    }
+
     /// The value typed in the cell at logical row `row`, logical column `column`, if it
     /// was changed.
     pub fn changed(&self, row: u64, column: usize) -> Option<&'a [u8]> {

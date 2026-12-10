@@ -57,6 +57,8 @@ pub struct SaveStats {
     /// Rows the index found broken (wrong field count, unclosed quote) that were written
     /// from their cells as shown.
     pub broken_rewritten: u64,
+    /// Column changes saved.
+    pub columns: crate::edit::ColumnCounts,
     /// Bytes written.
     pub bytes: u64,
 }
@@ -147,6 +149,7 @@ pub fn write_rows<W: Write>(
     }
     sink.stats.rows_added = rows.edits().rows_added();
     sink.stats.rows_deleted = rows.edits().rows_deleted();
+    sink.stats.columns = rows.edits().column_counts();
     sink.out.flush().map_err(write_error)?;
     Ok(sink.stats)
 }

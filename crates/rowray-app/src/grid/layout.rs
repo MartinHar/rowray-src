@@ -224,6 +224,52 @@ impl ColumnLayout {
         Some(l)
     }
 
+    /// Follows a column change: `map[old id]` is the column's new id (`None`: deleted),
+    /// `n` the column count after. Columns keep their place, width and hidden state; a new
+    /// column goes right after the column left of it in the file order (first if none).
+    pub fn remap(&mut self, map: &[Option<usize>], n: usize) {
+        let mut widths = vec![DEFAULT_WIDTH; n];
+        let mut hidden = vec![false; n];
+        let mut known = vec![false; n];
+        for (old, new) in map.iter().enumerate() {
+            if let Some(new) = new.filter(|&c| c < n) {
+                widths[new] = self.widths.get(old).copied().unwrap_or(DEFAULT_WIDTH);
+                hidden[new] = self.hidden.get(old).copied().unwrap_or(false);
+                known[new] = true;
+            }
+        }
+        let frozen_ids: Vec<usize> = self.visible[..self.frozen.min(self.visible.len())]
+            .iter()
+            .filter_map(|&id| map.get(id).copied().flatten())
+            .collect();
+        let mut order: Vec<usize> = self
+            .order
+            .iter()
+            .filter_map(|&id| map.get(id).copied().flatten())
+            .filter(|&c| c < n)
+            .collect();
+        for id in (0..n).filter(|&id| !known[id]) {
+            let at = id
+                .checked_sub(1)
+                .and_then(|left| order.iter().position(|&x| x == left))
+                .map_or(0, |p| p + 1);
+            order.insert(at, id);
+        }
+        self.order = order;
+        self.widths = widths;
+        self.hidden = hidden;
+        if self.hidden.iter().all(|&h| h) {
+            self.hidden.iter_mut().for_each(|h| *h = false);
+        }
+        self.refresh();
+        let frozen = self
+            .visible
+            .iter()
+            .take_while(|id| frozen_ids.contains(id))
+            .count();
+        self.set_frozen(frozen);
+    }
+
     /// Total width of the visible columns at positions `range`.
     pub fn span_width(&self, range: std::ops::Range<usize>) -> f32 {
         self.visible
@@ -294,6 +340,17 @@ mod tests {
         assert_eq!(all_hidden.visible(), [1, 0]);
         assert_eq!(all_hidden.frozen(), 1);
         assert_eq!(all_hidden.widths(), [MIN_WIDTH, MAX_WIDTH]);
+        // A column added after id 1 (shown after 3 here), then id 0 deleted.
+        let mut r = ColumnLayout::new(4);
+        r.move_before(3, Some(2)); // 0 1 3 2
+        r.set_width(1, 77.0);
+        r.remap(&[Some(0), Some(1), Some(3), Some(4)], 5);
+        assert_eq!(r.order(), [0, 1, 2, 4, 3]);
+        assert_eq!(r.width(1), 77.0);
+        assert_eq!(r.width(2), DEFAULT_WIDTH);
+        r.remap(&[None, Some(0), Some(1), Some(2), Some(3)], 4);
+        assert_eq!(r.order(), [0, 1, 3, 2]);
+        assert_eq!(r.width(0), 77.0);
         // The last visible column stays.
         let mut one = ColumnLayout::new(1);
         one.set_hidden(0, true);

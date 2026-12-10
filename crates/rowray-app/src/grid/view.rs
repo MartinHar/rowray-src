@@ -269,6 +269,36 @@ impl ViewState {
         self.apply_filter();
     }
 
+    /// Follows a column change (`map[old] = new`, `None`: deleted): sort keys and filter
+    /// conditions on a deleted column are dropped, the rest renumbered. The rows shown
+    /// stay; they are out of date after the change like after any edit.
+    pub fn remap_columns(&mut self, map: &[Option<usize>], n: usize) {
+        let to = |c: usize| map.get(c).copied().flatten();
+        let sort = |keys: &mut Vec<SortKey>| {
+            keys.retain_mut(|k| to(k.column).map(|c| k.column = c).is_some());
+        };
+        let filter = |f: &mut Filter| {
+            f.conditions
+                .retain_mut(|k| to(k.column).map(|c| k.column = c).is_some());
+        };
+        sort(&mut self.sort);
+        filter(&mut self.draft);
+        filter(&mut self.applied);
+        if let Some(a) = &mut self.asked {
+            // What was asked is what runs now, so the change doesn't start a new job.
+            sort(&mut a.sort);
+            filter(&mut a.filter);
+            let mut formats = vec![None; n];
+            for (old, new) in map.iter().enumerate() {
+                if let (Some(new), Some(f)) = (new.filter(|&c| c < n), a.formats.get(old)) {
+                    formats[new] = *f;
+                }
+            }
+            a.formats = formats;
+        }
+        self.focus_value = None;
+    }
+
     /// No filter and no sort (the edited filter too).
     pub fn clear_all(&mut self) {
         self.draft = Filter::default();
@@ -344,7 +374,8 @@ impl ViewState {
             .map(|c| c.column)
             .chain(asked.sort.iter().map(|k| k.column))
             .collect();
-        let resolved = resolve_formats(source, index, formats, &used);
+        let rows = rowray_core::Rows::of(source, index).with_edits(&self.edits.edits);
+        let resolved = resolve_formats(rows, formats, &used);
         let filter = match RowFilter::new(&asked.filter, &resolved) {
             Ok(f) => f,
             Err(e) => {
@@ -438,8 +469,7 @@ impl ViewState {
 /// Number formats for every field up to the widest of `formats` and `used`: chosen ones as
 /// they are, the others of `used` detected from the first rows.
 pub fn resolve_formats(
-    source: &CsvSource,
-    index: &RowIndex,
+    rows: rowray_core::Rows<'_>,
     formats: &[Option<NumberFormat>],
     used: &[usize],
 ) -> Vec<NumberFormat> {
@@ -457,10 +487,7 @@ pub fn resolve_formats(
         .copied()
         .filter(|&f| formats.get(f).copied().flatten().is_none())
         .collect();
-    for (f, d) in undecided.iter().zip(detect_formats(
-        rowray_core::Rows::of(source, index),
-        &undecided,
-    )) {
+    for (f, d) in undecided.iter().zip(detect_formats(rows, &undecided)) {
         out[*f] = d;
     }
     out

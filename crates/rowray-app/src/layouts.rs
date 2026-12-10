@@ -39,7 +39,13 @@ pub(crate) fn sync(files: &mut [OpenFile], settings: &mut Settings, dragging: bo
             g.layout_saved = Some(g.layout.clone());
             continue;
         }
-        if dragging || !g.layout.is_fitted() || g.layout_saved.as_ref() == Some(&g.layout) {
+        // Not while columns are changed and unsaved: the layout no longer fits the file's
+        // header it is kept for.
+        if dragging
+            || !g.layout.is_fitted()
+            || g.layout_saved.as_ref() == Some(&g.layout)
+            || g.edit.edits().columns().is_some()
+        {
             continue;
         }
         g.layout_saved = Some(g.layout.clone());

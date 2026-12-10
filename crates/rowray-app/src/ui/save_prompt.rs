@@ -19,6 +19,7 @@ pub const CANCEL: &str = "Cancel";
 pub const STOP_SAVE: &str = "Stop";
 pub const GO_TO_FIRST: &str = "Go to first";
 pub const OK: &str = "OK";
+pub const SAVE_ORDER: &str = "Save column order";
 
 /// Width of the windows' content.
 const WIDTH: f32 = 420.0;
@@ -34,18 +35,29 @@ pub fn show(ctx: &egui::Context, app: &RowrayApp, actions: &mut Vec<Action>) {
     let id = f.id;
     let name = f.name.as_str();
     let e = f.grid.edit.edits();
-    let changes =
-        crate::ui::change_summary(e.cell_count() as u64, e.rows_added(), e.rows_deleted());
+    let changes = crate::ui::change_summary(&crate::ui::ChangeCounts::of(e));
     let mut out: Option<EditAction> = None;
     let mut closed = false;
     let wid = egui::Id::unique(("save-prompt", id));
     match step {
         SaveStep::Confirm(then) => {
             let then = *then;
+            let moved = f.grid.columns_moved();
+            let order_id = wid.with("order");
+            let mut order = ctx.data(|d| d.get_temp::<bool>(order_id)).unwrap_or(false);
             dialog::show(ctx, wid, WIDTH, |ui| {
                 dialog::header(ui, Some(kit::Icon::File), "Save changes", &mut closed);
                 ui.label(format!("Save over {name}?"));
+                if !changes.is_empty() {
+                    dialog::note(ui, &format!("{changes}."));
+                }
                 dialog::note(ui, &format!("The original is kept as {name}.bak."));
+                if moved {
+                    kit::check(ui, &mut order, SAVE_ORDER).on_hover_text(
+                        "Save the columns in the order the grid shows them. \
+                         Otherwise moving columns only changes the view.",
+                    );
+                }
                 dialog::footer(ui, "", |ui| {
                     if kit::primary(ui, None, SAVE).clicked() {
                         out = Some(EditAction::Confirmed(then));
@@ -58,6 +70,13 @@ pub fn show(ctx: &egui::Context, app: &RowrayApp, actions: &mut Vec<Action>) {
                     }
                 });
             });
+            ctx.data_mut(|d| d.insert_temp(order_id, order));
+            if order
+                && moved
+                && matches!(out, Some(EditAction::Confirmed(_) | EditAction::SaveAs(_)))
+            {
+                actions.push(Action::Edit(id, EditAction::SaveColumnOrder));
+            }
         }
         SaveStep::AskUnsaved(then) => {
             let then = *then;
