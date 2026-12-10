@@ -420,6 +420,32 @@ proptest::proptest! {
                 proptest::prop_assert_eq!(trim(fields(&rows, r)), trim(model.rows[r as usize].clone()));
             }
             proptest::prop_assert_eq!(trim(header(&rows)), trim(model.header.clone()));
+            // Review lists exactly the cells whose value differs from the row's own (the
+            // file's, or an added row's start), and every added and deleted row.
+            let items = review(&rows, &CancelToken::new()).unwrap();
+            let listed: Vec<(u64, usize)> = items
+                .iter()
+                .filter_map(|i| match *i {
+                    ReviewItem::Cell(r, c) => Some((r, c)),
+                    _ => None,
+                })
+                .collect();
+            let (mut p, mut rec) = (FieldParser::new(b','), Record::default());
+            let mut differ = Vec::new();
+            for r in 0..rows.row_count() {
+                for c in 0..rows.column_count() {
+                    let (before, _) = cell_values(&rows, r, c, &mut p, &mut rec);
+                    let now = fields(&rows, r).get(c).cloned().unwrap_or_default();
+                    if before != now.as_bytes() {
+                        differ.push((r, c));
+                    }
+                }
+            }
+            proptest::prop_assert_eq!(listed, differ);
+            let added = items.iter().filter(|i| matches!(i, ReviewItem::RowAdded(_))).count();
+            let deleted = items.iter().filter(|i| matches!(i, ReviewItem::RowDeleted(_))).count();
+            proptest::prop_assert_eq!(added as u64, e.rows_added());
+            proptest::prop_assert_eq!(deleted as u64, e.rows_deleted());
             proptest::prop_assert_eq!(
                 e.rows_added() as i64 - e.rows_deleted() as i64,
                 model.rows.len() as i64 - n as i64

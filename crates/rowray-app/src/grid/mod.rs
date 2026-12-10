@@ -11,6 +11,7 @@ pub mod health;
 pub mod layout;
 pub mod out;
 pub mod replace;
+pub mod review;
 pub mod search;
 pub mod selection;
 pub mod totals;

@@ -11,8 +11,10 @@ use crate::ui::{icon_only, kit};
 pub const EDIT_LABEL: &str = "Edit";
 /// The Save button (shown while editing).
 pub const SAVE_LABEL: &str = "Save";
+/// The Review changes button (shown while editing).
+pub const REVIEW_LABEL: &str = "Review";
 
-/// Draws Save (while editing) and the Edit switch, right to left. `narrow`: icons only.
+/// Draws Save and Review (while editing) and the Edit switch, right to left. `narrow`: icons only.
 pub fn buttons(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>, narrow: bool) {
     let shortcut = |key| {
         ui.ctx()
@@ -20,7 +22,7 @@ pub fn buttons(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>, narrow:
     };
     let (edit_keys, save_keys) = (shortcut(egui::Key::E), shortcut(egui::Key::S));
     if grid.edit.on {
-        let dirty = grid.edit.is_dirty();
+        let dirty = grid.edit.is_dirty() || grid.columns_moved();
         ui.add_enabled_ui(dirty, |ui| {
             let b = kit::primary(ui, None, SAVE_LABEL)
                 .on_hover_text(format!(
@@ -31,6 +33,21 @@ pub fn buttons(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>, narrow:
                 grid.requests.save = true;
             }
         });
+        let open = grid.edit.review.open;
+        let b = if narrow {
+            icon_only::button(ui, kit::Icon::List, super::review::TITLE, None, open)
+        } else {
+            kit::button(ui, Some(kit::Icon::List), REVIEW_LABEL, None, open)
+        };
+        if b.on_hover_text("List every unsaved change; jump to one or undo it")
+            .clicked()
+        {
+            if open {
+                grid.edit.review.close();
+            } else {
+                grid.edit.review.open = true;
+            }
+        }
     }
     let ready = view.shared.is_some();
     let tip = if ready {

@@ -1,5 +1,6 @@
-//! UI tests of step 22's column actions: insert (with the rename window), rename by
-//! double-click, delete, undo, and saving the column order; Save writes the new columns.
+//! UI tests of step 22: column actions (insert with the rename window, rename by
+//! double-click, delete, undo, saving the column order; Save writes the new columns) and
+//! the Review changes window (lists, jumps, puts a cell back).
 
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -12,6 +13,8 @@ use rowray_app::grid::selection::{Kind, Mode};
 use rowray_app::open_file::FileState;
 use rowray_app::ui::grid::GRID_LABEL;
 use rowray_app::ui::grid::columns_edit::{DELETE_COLUMN, INSERT_RIGHT, RENAME};
+use rowray_app::ui::grid::edit_bar::REVIEW_LABEL;
+use rowray_app::ui::grid::review::UNDO_THIS;
 use rowray_app::ui::save_prompt::{SAVE, SAVE_ORDER};
 use rowray_app::{AppConfig, RowrayApp};
 
@@ -235,4 +238,44 @@ fn moved_columns_are_saved_only_when_asked() {
         !grid(&h).columns_moved(),
         "the grid now shows the file's order"
     );
+}
+
+#[test]
+fn review_lists_changes_jumps_and_undoes_one() {
+    let dir = TempDir::new("review");
+    let path = dir.file("t.csv", b"id,name\n1,a\n2,b\n3,c\n");
+    let mut h = harness(path);
+    {
+        let f = &mut h.state_mut().files[0];
+        let FileState::Ready { source, index, .. } = &f.state else {
+            panic!("ready");
+        };
+        let (s, i) = (source.clone(), index.clone());
+        assert!(f.grid.edit.set_cells(&s, &i, [(2, 1, b"zed".to_vec())]));
+        f.grid.share_edits();
+    }
+    select(&mut h, 0, 0, 0, 0);
+    h.key_press_modifiers(Modifiers::COMMAND, Key::Minus); // delete row 1
+    h.run();
+    // The toolbar may show the button as an icon, labelled with the window's title.
+    match h.query_by_label(REVIEW_LABEL) {
+        Some(b) => b.click(),
+        None => h.get_by_label(rowray_app::ui::grid::review::TITLE).click(),
+    }
+    let start = Instant::now();
+    while grid(&h).edit.review.items().is_none_or(|l| l.len() < 2) {
+        assert!(start.elapsed() < Duration::from_secs(10), "listed");
+        h.step();
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    h.run_steps(3);
+    h.get_by_label("Row 1 of the file deleted");
+    // File row 3 is now row 2.
+    h.get_by_label("Row 2 · name").click();
+    h.run_steps(3);
+    assert_eq!(grid(&h).cursor, Some((1, 1)), "jumped to the cell");
+    h.get_by_label(UNDO_THIS).click();
+    h.run_steps(3);
+    assert_eq!(column(&h, 1, 2), ["b", "c"], "the cell is back");
+    assert_eq!(grid(&h).edit.edits().cell_count(), 0);
 }

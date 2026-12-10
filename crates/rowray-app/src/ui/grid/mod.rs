@@ -22,6 +22,7 @@ pub mod menu;
 mod profile;
 pub mod replace;
 mod results;
+pub mod review;
 mod rows;
 pub mod rows_edit;
 mod search;
@@ -214,6 +215,7 @@ pub fn show(ui: &mut egui::Ui, grid: &mut GridState, view: &View<'_>) {
     export::dialog(ui.ctx(), grid, view);
     rows_edit::confirm(ui.ctx(), grid, view);
     columns_edit::rename_window(ui.ctx(), grid, view);
+    review::window(ui.ctx(), grid, view);
     replace::window(ui.ctx(), grid, view);
 }
 

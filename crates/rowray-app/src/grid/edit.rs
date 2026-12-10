@@ -91,6 +91,8 @@ pub struct EditState {
     pub replace: crate::grid::replace::ReplaceState,
     /// The Rename column window, while open.
     pub rename: Option<RenameColumn>,
+    /// The Review changes window.
+    pub review: crate::grid::review::ReviewState,
 }
 
 /// The Rename column window.

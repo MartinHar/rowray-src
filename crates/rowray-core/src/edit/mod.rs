@@ -18,6 +18,7 @@ mod history;
 mod order;
 mod paste;
 mod replace;
+mod review;
 mod rows;
 
 use std::collections::BTreeMap;
@@ -31,6 +32,7 @@ pub use history::{CellChange, HISTORY_BYTES, History, Step};
 pub use order::RowsChange;
 pub use paste::{PasteFormat, Pasted, parse_paste};
 pub use replace::{CellReplace, PREVIEW, REPLACE_LIMIT, ReplacePlan, plan_replace};
+pub use review::{ReviewItem, cell_values, review};
 pub use rows::Rows;
 
 /// The high bit marks a row added since the file was opened.
