@@ -18,7 +18,7 @@ pub mod settings;
 pub mod theme;
 pub mod ui;
 
-pub use app::{Action, AppConfig, RowrayApp};
+pub use app::{Action, AppConfig, RowrayApp, recovery};
 pub use ui::EMPTY_HINT;
 
 /// Window title.

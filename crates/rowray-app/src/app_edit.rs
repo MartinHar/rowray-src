@@ -73,6 +73,17 @@ impl RowrayApp {
         };
         match action {
             EditAction::Toggle => toggle(f),
+            // Edits restored on a file that changed since are saved only as a copy.
+            EditAction::Save if f.grid.edit.save_as_only => {
+                if f.save.is_none() {
+                    choose(ctx, f, false, Then::Stay);
+                }
+            }
+            EditAction::Confirmed(then) | EditAction::SaveThen(then)
+                if f.grid.edit.save_as_only =>
+            {
+                choose(ctx, f, false, then);
+            }
             EditAction::Save => {
                 if f.save.is_some() {
                 } else if f.grid.edit.is_dirty() || f.grid.columns_moved() {

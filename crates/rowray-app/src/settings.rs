@@ -184,6 +184,8 @@ pub struct Settings {
     pub layouts: Vec<SavedLayout>,
     /// Saved comparison profiles, newest first (no paths, no cell values).
     pub profiles: Vec<Profile>,
+    /// Unsaved edits are journaled so they can be restored after a crash (step 22).
+    pub keep_unsaved_edits: bool,
 }
 
 impl Default for Settings {
@@ -200,6 +202,7 @@ impl Default for Settings {
             show_spaces: false,
             layouts: Vec::new(),
             profiles: Vec::new(),
+            keep_unsaved_edits: true,
         }
     }
 }
@@ -298,6 +301,9 @@ impl Settings {
                     s.layouts.push(l);
                 }
             }
+        }
+        if let Some(v) = field::<bool>(&map, "keep_unsaved_edits") {
+            s.keep_unsaved_edits = v;
         }
         if let Some(v) = map.get("profiles") {
             s.profiles = crate::profiles::from_json(v);

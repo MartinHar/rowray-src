@@ -238,6 +238,11 @@ impl CsvSource {
         self.stamp.len
     }
 
+    /// The source file's modified time when it was opened (`None` if the OS has none).
+    pub fn file_modified(&self) -> Option<SystemTime> {
+        self.stamp.modified
+    }
+
     /// The source file's encoding.
     pub fn encoding(&self) -> TextEncoding {
         self.encoding

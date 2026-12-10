@@ -16,6 +16,8 @@ const ROW_H: f32 = 28.0;
 /// Diameter of an accent swatch.
 const SWATCH: f32 = 18.0;
 
+/// Settings switch: journal unsaved edits for crash recovery.
+pub const KEEP_UNSAVED: &str = "Keep unsaved edits after a crash";
 /// Label of the accent swatches group.
 pub const ACCENT_LABEL: &str = "Accent";
 
@@ -115,6 +117,15 @@ pub fn items(ui: &mut egui::Ui, app: &RowrayApp, actions: &mut Vec<Action>) {
         {
             actions.push(Action::ToggleInspector);
         }
+    }
+
+    if switch_row(ui, KEEP_UNSAVED, None, s.keep_unsaved_edits)
+        .on_hover_text(
+            "Unsaved edits are kept in a private file in the app's data folder, so they can be restored if the app or the computer stops. Removed on save or discard.",
+        )
+        .clicked()
+    {
+        actions.push(Action::ToggleKeepUnsaved);
     }
 
     divider(ui);

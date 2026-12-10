@@ -8,6 +8,7 @@ pub mod cell;
 pub mod columns;
 pub mod edit;
 pub mod health;
+pub mod journal;
 pub mod layout;
 pub mod out;
 pub mod replace;

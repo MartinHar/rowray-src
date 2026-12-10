@@ -6,6 +6,7 @@ mod columns;
 
 use std::sync::Arc;
 
+use rowray_core::edit::journal::Record;
 use rowray_core::edit::{CellSet, Edits, History, Rows, RowsChange, Step};
 use rowray_core::{CancelToken, CsvSource, Progress, RowIndex};
 
@@ -93,6 +94,10 @@ pub struct EditState {
     pub rename: Option<RenameColumn>,
     /// The Review changes window.
     pub review: crate::grid::review::ReviewState,
+    /// The recovery journal, while one is kept (step 22).
+    journal: Option<crate::grid::journal::JournalWriter>,
+    /// Restored from a journal made against a file that changed since: only Save As.
+    pub save_as_only: bool,
 }
 
 /// The Rename column window.
@@ -247,6 +252,9 @@ impl EditState {
         let rows = step.rows.clone();
         let dropped = self.history.dropped();
         self.history.push(step);
+        if let (Some(j), Some(step)) = (self.journal.as_mut(), self.history.last()) {
+            j.step(&self.edits, step);
+        }
         self.changed(dropped);
         Some(Changed { rows })
     }
@@ -258,6 +266,9 @@ impl EditState {
             return None;
         };
         let step = step.clone();
+        if let Some(j) = self.journal.as_mut() {
+            j.write(&Record::Undo);
+        }
         Some(self.put(source, index, &step, false))
     }
 
@@ -268,6 +279,9 @@ impl EditState {
             return None;
         };
         let step = step.clone();
+        if let Some(j) = self.journal.as_mut() {
+            j.write(&Record::Redo);
+        }
         Some(self.put(source, index, &step, true))
     }
 
@@ -320,6 +334,8 @@ impl EditState {
         self.edits = Arc::default();
         self.history.clear();
         self.editor = None;
+        self.journal = None;
+        self.save_as_only = false;
     }
 
     /// Forgets every change (Discard). Editing stays on or off.
@@ -331,5 +347,32 @@ impl EditState {
         self.history.clear();
         self.editor = None;
         self.note = None;
+        self.journal = None;
+        self.save_as_only = false;
+    }
+
+    /// Nothing was changed yet: no edits and nothing to undo or redo (a journal started
+    /// now holds every change).
+    pub fn is_fresh(&self) -> bool {
+        self.edits.is_empty() && !self.history.can_undo() && !self.history.can_redo()
+    }
+
+    /// A journal is kept.
+    pub fn is_journaled(&self) -> bool {
+        self.journal.is_some()
+    }
+
+    /// Starts keeping a journal (only while [`is_fresh`](Self::is_fresh), or right after a
+    /// restore, so it holds every change).
+    pub fn set_journal(&mut self, journal: Option<crate::grid::journal::JournalWriter>) {
+        self.journal = journal;
+    }
+
+    /// Takes a layer and history rebuilt from a journal (all as one version).
+    pub fn restore(&mut self, edits: Edits, history: History) {
+        self.edits = Arc::new(edits);
+        self.history = history;
+        self.editor = None;
+        self.version += 1;
     }
 }

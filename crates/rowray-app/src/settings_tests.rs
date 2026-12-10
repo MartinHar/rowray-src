@@ -159,3 +159,11 @@ fn store_saves_and_loads() {
     assert_eq!(SettingsStore::new(Some(path)).load(), s);
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[test]
+fn keep_unsaved_edits_is_on_by_default_and_read_back() {
+    assert!(Settings::default().keep_unsaved_edits);
+    assert!(Settings::from_json("{}").keep_unsaved_edits);
+    assert!(!Settings::from_json(r#"{"keep_unsaved_edits": false}"#).keep_unsaved_edits);
+    assert!(Settings::from_json(r#"{"keep_unsaved_edits": "no"}"#).keep_unsaved_edits);
+}

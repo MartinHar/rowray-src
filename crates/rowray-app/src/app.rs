@@ -12,9 +12,8 @@ use rowray_core::OpenOptions;
 use crate::compare::{CompareDoc, Which};
 use crate::dialog::OpenDialog;
 use crate::open_file::{OpenEnv, OpenFile, canonical_key};
-use crate::profiles::ProfileEdit;
 use crate::search_history::SearchHistory;
-use crate::settings::{AccentChoice, LayoutChoice, Settings, SettingsStore, ThemeChoice};
+use crate::settings::{Settings, SettingsStore};
 use crate::ui::debug_overlay::{self, FrameStats};
 use crate::{open_requests, theme, ui};
 
@@ -32,6 +31,8 @@ pub struct AppConfig {
     /// Fonts to use (the system's, read before the window opens); `None`: the built-in
     /// fonts (tests).
     pub fonts: Option<egui::FontDefinitions>,
+    /// Folder of the recovery journals (step 22); `None`: no journals (tests set one).
+    pub recovery_dir: Option<PathBuf>,
 }
 
 impl AppConfig {
@@ -39,67 +40,12 @@ impl AppConfig {
     pub fn with_files(files: Vec<PathBuf>) -> Self {
         AppConfig {
             settings_path: crate::settings::default_path(),
+            recovery_dir: crate::settings::default_path()
+                .and_then(|p| p.parent().map(|d| d.join("recovery"))),
             files,
             ..AppConfig::default()
         }
     }
-}
-
-/// Something the user asked for in this frame.
-#[derive(Debug, Clone, PartialEq)]
-pub enum Action {
-    /// Show the Open dialog.
-    OpenDialog,
-    /// Open a file (or switch to it if it is open).
-    Open(PathBuf),
-    /// Show an open file.
-    Select(u64),
-    /// Show the Home tab.
-    ShowHome,
-    /// A new comparison of these files; a missing one is chosen in the Open dialog.
-    NewCompare(Option<PathBuf>, Option<PathBuf>),
-    /// Files dropped on a comparison tab.
-    DropOnCompare(u64, Vec<PathBuf>),
-    /// Show the next (or previous) tab, Home included, wrapping.
-    CycleTab(bool),
-    /// Close an open file.
-    Close(u64),
-    /// Stop opening or indexing.
-    Cancel(u64),
-    /// Open again with the same options (Reload, Retry).
-    Reload(u64),
-    /// Hide the "changed on disk" banner.
-    DismissChange(u64),
-    /// Open again with other detection overrides.
-    SetOptions(u64, OpenOptions),
-    /// Take a file off the Recent list.
-    RemoveRecent(PathBuf),
-    /// Empty the Recent list.
-    ClearRecent,
-    /// Change the theme.
-    SetTheme(ThemeChoice),
-    /// Change the accent colour.
-    SetAccent(AccentChoice),
-    /// Show or hide the columns panel.
-    ToggleColumns,
-    /// Show spaces at the start and end of values as `·` (display only).
-    ToggleSpaces,
-    /// Save, rename or delete a comparison profile.
-    Profile(ProfileEdit),
-    /// A new comparison set up by the profile of this name; its files are chosen next.
-    RunProfile(String),
-    /// Show the About Rowray window.
-    ShowAbout,
-    /// Switch the window layout (DECISIONS 025).
-    SetLayout(LayoutChoice),
-    /// Native Calm: show or hide the sidebar.
-    ToggleSidebar,
-    /// Native Calm: show or hide the column inspector.
-    ToggleInspector,
-    /// Show the search in all open files window (Cmd/Ctrl+Shift+F).
-    SearchAll,
-    /// Edit or save file `id` (step 20).
-    Edit(u64, EditAction),
 }
 
 /// The application.
@@ -134,6 +80,8 @@ pub struct RowrayApp {
     quitting: bool,
     /// Every unsaved change was dealt with: the window may close.
     quit_ok: bool,
+    /// Crash recovery: journals found at start, restores under way.
+    pub recovery: recovery::Recovery,
 }
 
 impl RowrayApp {
@@ -161,6 +109,7 @@ impl RowrayApp {
             search_all: Default::default(),
             quitting: false,
             quit_ok: false,
+            recovery: Default::default(),
         }
     }
 
@@ -210,6 +159,7 @@ impl RowrayApp {
                 self.store.save(&self.settings);
             }
         }
+        self.keep_journals();
         let open: Vec<PathBuf> = if self.compares.is_empty() {
             Vec::new()
         } else {
@@ -458,6 +408,14 @@ impl RowrayApp {
                 self.settings.show_spaces = !self.settings.show_spaces;
                 self.store.save(&self.settings);
             }
+            Action::Recovery(answer) => self.answer_recovery(ctx, answer),
+            Action::ToggleKeepUnsaved => {
+                self.settings.keep_unsaved_edits = !self.settings.keep_unsaved_edits;
+                self.store.save(&self.settings);
+                if !self.settings.keep_unsaved_edits {
+                    self.stop_journals();
+                }
+            }
             Action::Profile(edit) => {
                 match crate::profiles::edit(&mut self.settings.profiles, edit) {
                     Ok(()) => self.store.save(&self.settings),
@@ -518,6 +476,14 @@ mod tabs;
 #[path = "app_grids.rs"]
 mod grids;
 
+#[path = "app_action.rs"]
+mod action;
+pub use action::Action;
+
 #[path = "app_edit.rs"]
 mod edit;
 pub use edit::EditAction;
+
+#[path = "app_recovery.rs"]
+pub mod recovery;
+pub use recovery::RecoveryAnswer;
