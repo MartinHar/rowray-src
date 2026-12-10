@@ -16,6 +16,28 @@
 | **Latest version** | v1.2.0 (2026-12-09) · https://github.com/MartinHar/rowray/releases/tag/v1.2.0 |
 | **CI on `main`** | ✅ green 2026-12-03 (run 47149808346); manual-only from now on (DECISIONS 005) |
 
+## What's left (2026-12-10)
+Editing (steps 20–22) is built. In order:
+
+**1. Martin: test the editing steps** (blocks everything below)
+- [ ] Build: `cargo run --release -p rowray-app`. Work on copies of the files in `fixtures-data/`.
+- [ ] Run the hand tests in "Manual tests for Martin": step 20 (tests 1–7), step 21 (tests 1–8), step 22 (tests 1–8). Write ✓ or what went wrong for each; Claude fixes, then you test that part again.
+- [ ] Answer the replace-all memory question (Blockers below): keep 512 MB / raise to 2 GB / other.
+
+**2. Claude: after your results**
+- [ ] Fix anything the hand tests find; mark steps 20–22 ✅.
+- [ ] Apply the replace-all answer (if the cap changes: re-run the 1 GB replace bench and tick or explain step 21's criterion).
+- [ ] Re-run the empty-layer benchmarks on a quiet machine (step 21's "within 3 %" criterion is still open: earlier runs were too noisy to confirm it).
+
+**3. Release the editing features (needs your yes)**
+- [ ] Windows check (I-002): one manual CI run for a Windows build, since it can't be built here. Ask first (DECISIONS 005).
+- [ ] Version 1.3.0: bump the version, CHANGELOG `[1.3.0]`, update the public README (editing, crash recovery).
+- [ ] Your yes, then: push `main`, tag `v1.3.0`, publish the release (same flow as v1.2.0).
+
+**4. Later (pick what you want next)**
+- [ ] I-003: resizable result columns in the compare view (changed cells are cut off).
+- [ ] Step 16 Validation rules (V2) · Step 17 Group by with totals (V2) · Step 18 Masking in reports (V2) · Step 19 Command line (optional).
+
 ## Blockers / questions for Martin
 <!-- - [ ] YYYY-MM-DD · Step NN · question or blocker · what you need from me -->
 - [ ] 2026-12-09 · Step 21 · Replace all keeps every changed row in memory until Save, capped at 512 MB. The step's example (≈ 5 M matches on the 1 GB file, every row changed) needs about 1.3 GB, so it is refused with "This replace would change more than 512 MB of rows… use a command-line tool (such as sed or Miller) on a copy of the file." A smaller one (1.7 M cells) takes 2 s. · keep 512 MB / raise to 2 GB (fine on 16 GB machines, risky on 8 GB) / other
