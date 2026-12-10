@@ -122,6 +122,7 @@ fn plan_unit(
             continue;
         }
         parser.parse(raw, record);
+        hay.rows.project(record);
         let before = out.cells.len();
         let mut try_field = |field: usize, cell: &[u8]| {
             if let Some(new) = matcher.replace(cell, with, expand)

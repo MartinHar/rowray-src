@@ -8,11 +8,11 @@
 ## Current status
 | Field | Value |
 |---|---|
-| **Current step** | 21 — Rows, paste and find & replace (20 and 21 built, 🧪 tests at the end) |
-| **Status** | 🧪 Waiting for Martin's test (at the end of the editing steps) |
-| **Current sub-task** | — |
-| **Next action** | Martin: answer the replace-all memory question (Blockers). Then step 22 (columns, review changes, crash recovery). Hand tests for 20 and 21 wait for Martin at the end |
-| **Last updated** | 2026-12-09 |
+| **Current step** | 22 — Columns, review changes & crash recovery (20 and 21 built, 🧪 tests at the end) |
+| **Status** | 🟦 In progress (20 and 21 🧪, tests at the end) |
+| **Current sub-task** | 22: core column layer done; next the app's column actions |
+| **Next action** | Build step 22 (app column actions, Review changes, compare with disk, recovery journal). Martin: the replace-all memory question (Blockers) is still open; 512 MB stays until he answers. Hand tests for 20–22 at the end |
+| **Last updated** | 2026-12-10 |
 | **Latest version** | v1.2.0 (2026-12-09) · https://github.com/MartinHar/rowray/releases/tag/v1.2.0 |
 | **CI on `main`** | ✅ green 2026-12-03 (run 47149808346); manual-only from now on (DECISIONS 005) |
 
@@ -83,7 +83,7 @@ _Earlier:_ (The 2026-12-06 list — UX fixes after 1.0.0, 15b Native Calm, Setti
 | 15c | Search in all open files (DECISIONS 036) | V1+ | ✅ | 2026-12-09 | 2026-12-09 | v1.2.0 / Martin ✓ 2026-12-09 |
 | 20 | Cell editing, undo & save (DECISIONS 037) | Edit | 🧪 | 2026-12-09 | | `40aa3f3` |
 | 21 | Rows, paste and find & replace (DECISIONS 038) | Edit | 🧪 | 2026-12-09 | | `accdbfb` |
-| 22 | Columns, review changes & crash recovery | Edit | ⬜ | | | |
+| 22 | Columns, review changes & crash recovery | Edit | 🟦 | 2026-12-10 | | |
 | 16 | Validation rules | V2 | ⬜ | | | |
 | 17 | Group by with totals | V2 | ⬜ | | | |
 | 18 | Masking in reports | V2 | ⬜ | | | |
@@ -553,6 +553,29 @@ Martin (2026-12-06): "can we please have the 1st Native Calm option as well?" �
 - [ ] Find & replace with and without regex on a 1 GB file; Stop part-way; undo.
 - [ ] Save and open in Excel: rows are where expected.
 **Quality gates (last run):** 2026-12-09 · fmt ✓ · clippy ✓ · tests 370 passed ✓ · deny ✓ · benches: see PERF.md (step 21 rows)
+
+### Step 22 — Columns, review changes and crash recovery
+**Status:** 🟦 · **Started:** 2026-12-10
+**Plan**
+- [x] Core column layer: `ColumnLayer` in `Edits` (logical column → stored field; new columns are new stored fields past the file's; names typed; the header re-encoded). Cell changes stay keyed by stored field, so they keep their column through adds, deletes and moves; a deleted column keeps its values for undo but isn't read, counted or saved. `Rows::read` / `project` / `stream` give logical records; search, replace, view, check, totals, kinds, copy, export, compare and the header read through them. Undo step = layer before / after.
+- [x] Core save: changed columns → every record written again in the new order with the file's line end (short rows padded, counted as broken rows rewritten); no change left (a column added then deleted) → byte for byte as before.
+- [ ] App: add column left / right, delete columns, rename (double-click the header in Edit mode), all undoable; grid state (layout, formats, selection) follows; "Save column order" in the save dialog.
+- [ ] Review changes panel: cells (row, column, old → new), added / deleted rows, column changes; jump; "Undo this change" for a cell; virtualised.
+- [ ] Compare with the file on disk: compare tab of the saved file against the edited rows (`Side.edits`), by row number or key; report export as usual.
+- [ ] Recovery journal: append-only per file in the data folder (user-only permissions), size + modified time, operations; deleted on save / discard / close; restore prompt on start; torn last record dropped and counted; setting "Keep unsaved edits after a crash" (on).
+- [ ] Save note: "Saved name.csv · 12 cells, 3 rows added, 1 column renamed · original kept as name.csv.bak".
+- [ ] Tests (model with column ops, review list property, journal incl. torn write, UI tests), benches, PERF.md, DECISIONS 039.
+**Acceptance criteria** (copied from the step file)
+- [ ] Column ops with random cell and row ops match the model; saved file reads back equal. (model proptest with column insert/delete/rename/reorder ✓ 20 000 cases; save read-back test ✓; save in the model test still to add)
+- [ ] Review changes lists exactly the changes in history (property test).
+- [ ] Compare with disk shows exactly the edits (added/removed/changed counts match).
+- [ ] Killing the app mid-edit and restarting restores identical edits (test drives the journal reader with a truncated last record: the record is dropped and counted).
+- [ ] The journal never leaves the data folder, and is removed on save/discard.
+**Martin tests by hand** (exact steps in "Manual tests for Martin" once built; he runs them at the end)
+- [ ] Add, rename and delete columns; save; open in Excel.
+- [ ] Make edits, open Review changes, jump to some, undo one.
+- [ ] Compare with the file on disk: the compare view shows your edits.
+- [ ] Make edits, force-quit Rowray, start it again: restore works; discard removes the journal.
 
 ## Session log
 

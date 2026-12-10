@@ -244,3 +244,117 @@ fn checks_copy_export_and_compare_see_edits() {
     assert_eq!((c.counts.changed, c.counts.unchanged), (3, 0));
     assert_eq!(c.changed_per_pair, [0, 2, 1]);
 }
+
+#[test]
+fn readers_see_added_renamed_and_deleted_columns() {
+    let f = File::new(TEXT);
+    let file = f.rows();
+    let mut e = Edits::new();
+    e.insert_columns(&file, 1, &[b"tag"]);
+    set(&f, &mut e, 0, 1, "hello"); // logical column 1: the new one
+    e.rename_column(&file, 2, b"person");
+    set(&f, &mut e, 1, 3, "99"); // amount of bob, then the column goes
+    e.delete_columns(&file, &[3]);
+    assert_eq!(
+        e.cell_count(),
+        1,
+        "a change in a deleted column isn't counted"
+    );
+    let rows = file.with_edits(&e);
+    assert_eq!(rows.column_count(), 3);
+    assert!(rows.is_changed(0, 1) && !rows.is_changed(0, 2));
+
+    let hay = Haystack::of_rows(rows);
+    let find = |text: &str| {
+        let m = Matcher::new(&SearchQuery {
+            text: text.into(),
+            mode: SearchMode::Plain,
+            match_case: false,
+            whole_word: false,
+            column: None,
+        })
+        .unwrap();
+        let mut hits = Vec::new();
+        search(
+            &hay,
+            &m,
+            100,
+            &CancelToken::new(),
+            &Progress::default(),
+            |b| {
+                hits.extend(b.hits);
+            },
+        )
+        .unwrap();
+        hits.iter().map(|h| (h.row, h.field)).collect::<Vec<_>>()
+    };
+    assert_eq!(find("hello"), [(0, 1)]);
+    assert_eq!(find("carl"), [(2, 2)]);
+    assert!(
+        find("99").is_empty() && find("30").is_empty(),
+        "deleted column not searched"
+    );
+
+    let filter = Filter {
+        conditions: vec![Condition {
+            column: 2,
+            op: FilterOp::Contains,
+            value: "bob".into(),
+            value2: String::new(),
+        }],
+        combine: Combine::All,
+        match_case: false,
+        only: None,
+    };
+    let fmts = [NumberFormat::Dot; 3];
+    let rf = RowFilter::new(&filter, &fmts).unwrap();
+    let v = build_view(
+        &hay,
+        Some(&rf),
+        &[],
+        &fmts,
+        &CancelToken::new(),
+        &Progress::default(),
+    )
+    .unwrap();
+    assert_eq!(v.rows(), [1]);
+
+    let t = compute_totals(
+        rows,
+        &[CellBlock {
+            rows: 0..3,
+            fields: vec![0, 1],
+        }],
+        &[],
+        None,
+        &CancelToken::new(),
+        &Progress::default(),
+    )
+    .unwrap();
+    assert_eq!(
+        t.sum.to_string(),
+        "6",
+        "ids 1+2+3; the new column has one text value"
+    );
+
+    let mut out = Vec::new();
+    write_csv(
+        rows,
+        None,
+        &ExportOptions::like(f.source.as_ref().unwrap()),
+        &mut out,
+        &CancelToken::new(),
+        &Progress::default(),
+    )
+    .unwrap();
+    assert_eq!(
+        String::from_utf8(out).unwrap(),
+        "id,tag,person\n1,hello,anna\n2,,bob\n3,,carl\n"
+    );
+    assert_eq!(
+        rowray_core::compare::column_names_of(&rows),
+        ["id", "tag", "person"]
+    );
+    let check = check_file(&hay, false, &[], &CancelToken::new(), &Progress::default()).unwrap();
+    assert_eq!(check.columns.len(), 3);
+}

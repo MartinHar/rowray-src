@@ -14,7 +14,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 pub use csv::write_diff_csv;
 pub use html::{REPORT_ROWS, write_html_report};
 
-use super::{CompareKey, CompareOptions, Comparison, DiffRow, Side, Status, column_names};
+use super::{CompareKey, CompareOptions, Comparison, DiffRow, Side, Status, column_names_of};
 use crate::record::{FieldParser, Record};
 
 /// Rows between checks for cancel (and progress updates).
@@ -44,8 +44,7 @@ impl ReportInput<'_> {
 
     /// Column names of A and B.
     fn columns(&self) -> (Vec<String>, Vec<String>) {
-        let names =
-            |s: &Side| column_names(s.source.bytes(), s.index, s.source.dialect().delimiter);
+        let names = |s: &Side| column_names_of(&s.rows());
         (names(&self.a), names(&self.b))
     }
 
@@ -94,8 +93,9 @@ impl<'a> Rows<'a> {
 
     /// Data row `row` (0-based); an empty record if it isn't there.
     fn read(&mut self, row: u64) -> &Record {
-        self.parser
-            .parse(self.side.rows().raw(row), &mut self.record);
+        self.side
+            .rows()
+            .read(row, &mut self.parser, &mut self.record);
         &self.record
     }
 }

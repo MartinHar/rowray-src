@@ -253,6 +253,7 @@ pub fn check_file(
                 for row in start..end {
                     let raw = hay.raw(u64::from(row));
                     parser.parse(raw, &mut record);
+                    hay.rows.project(&mut record);
                     part.add_row(row, raw, hay.original(u64::from(row)), &record, converted);
                 }
                 progress.add(u64::from(end - start));
@@ -445,9 +446,10 @@ fn odd_line_ends(
 
 /// Duplicate and empty header names; returns the number of names.
 fn header_findings(hay: &Haystack<'_>, findings: &mut Vec<Finding>) -> Option<usize> {
-    let range = hay.rows.index().header_range()?;
+    hay.rows.index().header_range()?;
     let mut record = Record::default();
-    FieldParser::new(hay.delimiter()).parse(&hay.rows.text()[range], &mut record);
+    hay.rows
+        .read_header(&mut FieldParser::new(hay.delimiter()), &mut record);
     let names: Vec<&[u8]> = record.iter().collect();
     let mut empty = Vec::new();
     let mut seen: Vec<(&[u8], Vec<usize>)> = Vec::new();

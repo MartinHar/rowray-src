@@ -4,13 +4,23 @@ use csv_core::{ReadFieldResult, ReadRecordResult, Reader, ReaderBuilder};
 
 /// The fields of one record, unquoted (`""` read as `"`). Reuse one `Record` for many
 /// rows: its buffers keep their capacity, so parsing visible rows allocates nothing.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default)]
 pub struct Record {
     /// All field bytes, one after the other.
     data: Vec<u8>,
     /// End of each field in `data`.
     ends: Vec<usize>,
+    /// Buffers reused by [`Record::project`].
+    spare: (Vec<u8>, Vec<usize>),
 }
+
+impl PartialEq for Record {
+    fn eq(&self, other: &Self) -> bool {
+        self.data == other.data && self.ends == other.ends
+    }
+}
+
+impl Eq for Record {}
 
 impl Record {
     /// Number of fields (0 only before the first parse, or for a range with no record).
@@ -41,6 +51,23 @@ impl Record {
     fn clear(&mut self) {
         self.data.clear();
         self.ends.clear();
+    }
+
+    /// Replaces the fields with `order`'s: field `k` becomes the old field `order[k]`
+    /// (empty if the record has none there). For a file whose columns were changed.
+    pub fn project(&mut self, order: &[u32]) {
+        let (mut data, mut ends) = std::mem::take(&mut self.spare);
+        data.clear();
+        ends.clear();
+        for &f in order {
+            if let Some(v) = self.get(f as usize) {
+                data.extend_from_slice(v);
+            }
+            ends.push(data.len());
+        }
+        std::mem::swap(&mut self.data, &mut data);
+        std::mem::swap(&mut self.ends, &mut ends);
+        self.spare = (data, ends);
     }
 }
 
@@ -118,6 +145,9 @@ pub const STREAM_FIELD_BYTES: usize = 256;
 pub struct FieldStream {
     reader: Reader,
     buf: [u8; STREAM_FIELD_BYTES],
+    delimiter: u8,
+    /// A whole-record parser, for rows read through a column order.
+    full: Option<Box<(FieldParser, Record)>>,
 }
 
 impl FieldStream {
@@ -126,7 +156,35 @@ impl FieldStream {
         FieldStream {
             reader: ReaderBuilder::new().delimiter(delimiter).build(),
             buf: [0; STREAM_FIELD_BYTES],
+            delimiter,
+            full: None,
         }
+    }
+
+    /// [`Self::for_each`] with the fields put in `order` first (see [`Record::project`]),
+    /// for a file whose columns were changed; `None`: as stored.
+    pub fn for_each_in(
+        &mut self,
+        raw: &[u8],
+        order: Option<&[u32]>,
+        mut f: impl FnMut(usize, Option<&[u8]>) -> bool,
+    ) -> usize {
+        let Some(order) = order else {
+            return self.for_each(raw, f);
+        };
+        let delimiter = self.delimiter;
+        let full = self
+            .full
+            .get_or_insert_with(|| Box::new((FieldParser::new(delimiter), Record::default())));
+        let (parser, record) = &mut **full;
+        parser.parse(raw, record);
+        record.project(order);
+        for (i, v) in record.iter().enumerate() {
+            if !f(i, (v.len() < STREAM_FIELD_BYTES).then_some(v)) {
+                return i + 1;
+            }
+        }
+        record.len()
     }
 
     /// Calls `f(i, field)` for each field of the first record of `raw`, in order: the field

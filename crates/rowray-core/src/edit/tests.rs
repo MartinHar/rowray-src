@@ -168,7 +168,7 @@ fn rows_insert_delete_and_undo() {
     // Back: the row and its change return; then the added row goes.
     let step = |rows| Step {
         rows: Some(rows),
-        cells: Vec::new(),
+        ..Step::default()
     };
     e.apply(&file, &step(deleted), false);
     assert_eq!(e.cell_count(), 2);
@@ -206,69 +206,107 @@ fn trim(mut v: Vec<String>) -> Vec<String> {
     v
 }
 
+/// The model: rows, header and column count (`None` before a column change: the rows keep
+/// their own lengths).
+#[derive(Clone)]
+struct Model {
+    rows: Vec<Vec<String>>,
+    header: Vec<String>,
+    width: Option<usize>,
+}
+
+impl Model {
+    /// Columns a cell can be set in.
+    fn columns(&self) -> usize {
+        self.width.unwrap_or(3)
+    }
+
+    /// Starts the column layer: every row gets the full column count.
+    fn widen(&mut self) -> usize {
+        let w = self.columns();
+        for r in &mut self.rows {
+            r.resize(w.max(r.len()), String::new());
+        }
+        self.width = Some(w);
+        w
+    }
+
+    fn set(&mut self, row: usize, field: usize, value: &str) {
+        let r = &mut self.rows[row];
+        if field >= r.len() && !value.is_empty() {
+            r.resize(field + 1, String::new());
+        }
+        if field < r.len() {
+            r[field] = value.to_owned();
+        }
+    }
+}
+
+fn header(rows: &Rows<'_>) -> Vec<String> {
+    let mut r = Record::default();
+    rows.read_header(&mut FieldParser::new(b','), &mut r);
+    r.iter()
+        .map(|f| String::from_utf8_lossy(f).into_owned())
+        .collect()
+}
+
 proptest::proptest! {
     /// Random cell edits, row inserts, duplicates and deletes, block sets (paste, fill),
-    /// replace-all, undos and redos against a `Vec<Vec<String>>` model.
+    /// replace-all, column inserts, deletes, renames and reorders, undos and redos against
+    /// a `Vec<Vec<String>>` model.
     #[test]
     fn edits_undo_and_redo_match_the_model(
-        ops in proptest::collection::vec((0u8..9, 0u64..6, 0usize..4, VALUE), 0..50)
+        ops in proptest::collection::vec((0u8..13, 0u64..6, 0usize..4, VALUE), 0..50)
     ) {
         let text = b"h1,h2,h3\n1,\"a,b\",x\n2,,\"q\"\"\"\n3,\"l\nm\",z\n4\n";
         let idx = index(text);
         let file = Rows::new(text, &idx, b',');
         let n = idx.row_count();
-        let mut model: Vec<Vec<String>> = (0..n).map(|r| fields(&file, r)).collect();
-        let mut undo: Vec<Vec<Vec<String>>> = Vec::new();
-        let mut redo: Vec<Vec<Vec<String>>> = Vec::new();
+        let mut model = Model {
+            rows: (0..n).map(|r| fields(&file, r)).collect(),
+            header: header(&file),
+            width: None,
+        };
+        let mut undo: Vec<Model> = Vec::new();
+        let mut redo: Vec<Model> = Vec::new();
         let mut e = Edits::new();
         let mut h = History::default();
         for (kind, row, field, value) in ops {
-            let len = model.len() as u64;
+            let len = model.rows.len() as u64;
+            let field = field % model.columns();
+            let was = model.clone();
             let step = match kind {
                 0 | 1 if row < len => {
                     let id = file.with_edits(&e).id(row).unwrap();
                     let at = CellAt { row: id, field };
                     let before = e.set(&file, at, value.as_bytes());
-                    let r = &mut model[row as usize];
-                    let before_model = r.clone();
-                    if field >= r.len() && !value.is_empty() {
-                        r.resize(field + 1, String::new());
-                    }
-                    if field < r.len() {
-                        r[field].clone_from(&value);
-                    }
-                    let mut was = model.clone();
-                    was[row as usize] = before_model;
+                    model.set(row as usize, field, &value);
                     (before.as_ref() != value.as_bytes()).then(|| {
-                        (Step::cells(vec![CellChange { at, before, after: value.as_bytes().into() }]), was)
+                        Step::cells(vec![CellChange { at, before, after: value.as_bytes().into() }])
                     })
                 }
                 2 => {
                     let at = row.min(len);
-                    let was = model.clone();
                     let ch = e.insert_rows(n, at, vec![empty_line(3, b',')]);
-                    model.insert(at as usize, vec![String::new(); 3]);
-                    Some((Step { rows: Some(ch), cells: Vec::new() }, was))
+                    model.rows.insert(at as usize, vec![String::new(); model.columns()]);
+                    Some(Step { rows: Some(ch), ..Step::default() })
                 }
                 3 if row < len => {
-                    let was = model.clone();
                     let line: Box<[u8]> = file.with_edits(&e).raw(row).into();
                     let line = if line.ends_with(b"\n") { line[..line.len() - 1].into() } else { line };
                     let ch = e.insert_rows(n, row + 1, vec![line]);
-                    model.insert(row as usize + 1, model[row as usize].clone());
-                    Some((Step { rows: Some(ch), cells: Vec::new() }, was))
+                    model.rows.insert(row as usize + 1, model.rows[row as usize].clone());
+                    Some(Step { rows: Some(ch), ..Step::default() })
                 }
                 4 if row < len => {
-                    let was = model.clone();
                     let mut del = vec![row];
-                    if field % 2 == 0 && row + 2 < len { del.push(row + 2); }
+                    if field.is_multiple_of(2) && row + 2 < len { del.push(row + 2); }
                     let ch = e.delete_rows(n, &del);
-                    for &d in del.iter().rev() { model.remove(d as usize); }
-                    Some((Step { rows: Some(ch), cells: Vec::new() }, was))
+                    for &d in del.iter().rev() { model.rows.remove(d as usize); }
+                    Some(Step { rows: Some(ch), ..Step::default() })
                 }
                 7 if row < len => {
                     // A block: the same value in up to 3 rows of one column (paste, fill).
-                    let was = model.clone();
                     let end = (row + 3).min(len);
                     let cells: Vec<CellSet> = (row..end)
                         .map(|r| (r, field, value.as_bytes().into()))
@@ -276,19 +314,13 @@ proptest::proptest! {
                     let changes = e
                         .set_cells(&file, &cells, &CancelToken::new(), &Progress::default())
                         .unwrap();
-                    for r in &mut model[row as usize..end as usize] {
-                        if field >= r.len() && !value.is_empty() {
-                            r.resize(field + 1, String::new());
-                        }
-                        if field < r.len() {
-                            r[field].clone_from(&value);
-                        }
+                    for r in row as usize..end as usize {
+                        model.set(r, field, &value);
                     }
-                    (!changes.is_empty()).then(|| (Step::cells(changes), was))
+                    (!changes.is_empty()).then(|| Step::cells(changes))
                 }
                 8 => {
                     // Replace every "a" by the value, all columns, as the app does.
-                    let was = model.clone();
                     let m = crate::search::Matcher::new(&crate::search::SearchQuery {
                         text: "a".into(),
                         mode: crate::search::SearchMode::Plain,
@@ -308,12 +340,53 @@ proptest::proptest! {
                     let changes = e
                         .set_cells(&file, &cells, &CancelToken::new(), &Progress::default())
                         .unwrap();
-                    for r in &mut model {
+                    for r in &mut model.rows {
                         for f in r.iter_mut() {
                             *f = f.replace('a', &value);
                         }
                     }
-                    (!changes.is_empty()).then(|| (Step::cells(changes), was))
+                    (!changes.is_empty()).then(|| Step::cells(changes))
+                }
+                9 => {
+                    // A new column, named `value`, before column `field` (or at the end).
+                    let w = model.widen();
+                    let at = (row as usize) % (w + 1);
+                    let ch = e.insert_columns(&file, at, &[value.as_bytes()]);
+                    for r in &mut model.rows {
+                        r.insert(at, String::new());
+                    }
+                    model.header.insert(at, value.clone());
+                    model.width = Some(w + 1);
+                    Some(Step::columns(ch))
+                }
+                10 => {
+                    let w = model.widen();
+                    let ch = e.delete_columns(&file, &[field]);
+                    if w > 1 {
+                        for r in &mut model.rows {
+                            r.remove(field);
+                        }
+                        model.header.remove(field);
+                        model.width = Some(w - 1);
+                    }
+                    Some(Step::columns(ch))
+                }
+                11 => {
+                    model.widen();
+                    let ch = e.rename_column(&file, field, value.as_bytes());
+                    model.header[field].clone_from(&value);
+                    Some(Step::columns(ch))
+                }
+                12 => {
+                    // Save the column order: last column first.
+                    let w = model.widen();
+                    let order: Vec<usize> = std::iter::once(w - 1).chain(0..w - 1).collect();
+                    let ch = e.reorder_columns(&file, &order);
+                    for r in &mut model.rows {
+                        r.rotate_right(1);
+                    }
+                    model.header.rotate_right(1);
+                    Some(Step::columns(ch))
                 }
                 5 => {
                     if let Some(st) = h.undo() {
@@ -333,19 +406,23 @@ proptest::proptest! {
                 }
                 _ => None,
             };
-            if let Some((st, was)) = step {
+            if let Some(st) = step.filter(|st| !st.is_empty()) {
                 undo.push(was);
                 redo.clear();
                 h.push(st);
+            } else if kind != 5 && kind != 6 {
+                // Nothing changed in the layer, so nothing in the model either.
+                model = was;
             }
             let rows = file.with_edits(&e);
-            proptest::prop_assert_eq!(rows.row_count(), model.len() as u64);
-            for r in 0..model.len() as u64 {
-                proptest::prop_assert_eq!(trim(fields(&rows, r)), trim(model[r as usize].clone()));
+            proptest::prop_assert_eq!(rows.row_count(), model.rows.len() as u64);
+            for r in 0..model.rows.len() as u64 {
+                proptest::prop_assert_eq!(trim(fields(&rows, r)), trim(model.rows[r as usize].clone()));
             }
+            proptest::prop_assert_eq!(trim(header(&rows)), trim(model.header.clone()));
             proptest::prop_assert_eq!(
                 e.rows_added() as i64 - e.rows_deleted() as i64,
-                model.len() as i64 - n as i64
+                model.rows.len() as i64 - n as i64
             );
         }
         while let Some(st) = h.undo() {

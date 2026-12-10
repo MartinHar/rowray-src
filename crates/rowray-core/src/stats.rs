@@ -234,7 +234,7 @@ pub fn detect_formats(rows: Rows<'_>, fields: &[usize]) -> Vec<NumberFormat> {
     let mut votes = vec![FormatVote::default(); fields.len()];
     let mut stream = FieldStream::new(rows.delimiter());
     for row in 0..rows.row_count().min(SAMPLE_ROWS) {
-        stream.for_each(rows.raw(row), |i, field| {
+        rows.stream(row, &mut stream, |i, field| {
             if let (Some(f), Some(&k)) = (field, slot.get(i))
                 && k != usize::MAX
             {
@@ -332,9 +332,8 @@ fn chunk(
                 .map_or(u64::MAX, |&r| u64::from(r)),
             None => row,
         };
-        let raw = data.raw(file_row);
         let mut next = 0; // position in seg.fields
-        stream.for_each(raw, |i, field| {
+        data.stream(file_row, stream, |i, field| {
             if seg.fields.get(next) != Some(&i) {
                 return i < last;
             }

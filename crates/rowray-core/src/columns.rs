@@ -211,7 +211,7 @@ pub fn column_kinds(
     let mut votes = vec![Votes::default(); fields.len()];
     let mut stream = FieldStream::new(rows.delimiter());
     for row in 0..rows.row_count().min(SAMPLE_ROWS) {
-        stream.for_each(rows.raw(row), |i, field| {
+        rows.stream(row, &mut stream, |i, field| {
             if let Some(&k) = slot.get(i)
                 && k != usize::MAX
             {

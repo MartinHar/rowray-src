@@ -120,7 +120,14 @@ pub fn apply(
             .insert
             .map(|(at, lines)| e.insert_rows(index.row_count(), at, lines));
         let cells = e.set_cells(&file, &change.cells, cancel, progress)?;
-        Ok((e, Step { rows, cells }))
+        Ok((
+            e,
+            Step {
+                rows,
+                cells,
+                ..Step::default()
+            },
+        ))
     });
     grid.edit.bulk = Some(BulkJob {
         what,

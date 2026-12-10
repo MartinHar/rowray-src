@@ -10,6 +10,8 @@
 //! a row with an unclosed quote that is no longer last is written as a normal record (it
 //! would take the rows after it), counted as a broken row rewritten.
 
+mod columns;
+
 use std::io::{self, Write};
 
 use crate::edit::{RowId, Rows, encode_fields};
@@ -69,13 +71,30 @@ pub fn check_encodable(rows: &Rows<'_>, format: SaveFormat) -> Result<(), Error>
     }
     let mut cells = 0u64;
     let mut first = None;
+    let layer = rows.edits().columns();
     for (id, patch) in rows.edits().patches() {
         for (field, value) in patch.cells() {
+            let column = match layer {
+                Some(l) => match l.column_of(field) {
+                    Some(c) => c,
+                    None => continue, // A deleted column isn't saved.
+                },
+                None => field,
+            };
             if !fits_windows_1252(value) {
                 cells += 1;
                 if first.is_none() {
-                    first = rows.position_of(id).map(|row| (row, field));
+                    first = rows.position_of(id).map(|row| (row, column));
                 }
+            }
+        }
+    }
+    // Names typed for columns (shown in the header).
+    if let Some(l) = layer.filter(|_| rows.has_header()) {
+        for c in 0..l.order().len() {
+            if l.name(c).is_some_and(|n| !fits_windows_1252(n)) {
+                cells += 1;
+                first.get_or_insert((0, c));
             }
         }
     }
@@ -119,7 +138,9 @@ pub fn write_rows<W: Write>(
     if format.bom {
         sink.raw(format.encoding.bom())?;
     }
-    if rows.is_reordered() {
+    if let Some(layer) = rows.edits().columns_to_write() {
+        columns::write_columns(&rows, layer, &mut sink, cancel, progress)?;
+    } else if rows.is_reordered() {
         write_reordered(&rows, &mut sink, cancel, progress)?;
     } else {
         write_in_place(&rows, &mut sink, cancel, progress)?;

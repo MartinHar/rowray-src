@@ -337,6 +337,7 @@ fn scan(
             continue;
         }
         parser.parse(raw, record);
+        hay.rows.project(record);
         let mut found = |field: usize| {
             out.count += 1;
             if out.hits.len() < room {

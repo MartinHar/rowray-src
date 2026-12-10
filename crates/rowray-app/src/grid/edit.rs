@@ -184,7 +184,11 @@ impl EditState {
                 &Progress::default(),
             )
             .unwrap_or_default();
-        self.record(Step { rows, cells })
+        self.record(Step {
+            rows,
+            cells,
+            ..Step::default()
+        })
     }
 
     /// Takes the layer a bulk job made from this one (same version) and its step.
@@ -198,7 +202,7 @@ impl EditState {
         let ch = Arc::make_mut(&mut self.edits).delete_rows(index.row_count(), rows);
         self.record(Step {
             rows: Some(ch),
-            cells: Vec::new(),
+            ..Step::default()
         })
     }
 

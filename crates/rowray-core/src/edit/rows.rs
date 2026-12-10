@@ -4,7 +4,7 @@ use std::ops::Range;
 
 use crate::edit::{Edits, NO_EDITS, RowId, RowPatch};
 use crate::index::RowIndex;
-use crate::record::{FieldParser, Record};
+use crate::record::{FieldParser, FieldStream, Record};
 use crate::source::CsvSource;
 
 /// A file's rows as the user sees them: the mapped text through its row index, with the
@@ -158,9 +158,49 @@ impl<'a> Rows<'a> {
         self.edits.patch(self.id(row)?)
     }
 
-    /// `true` if the cell at logical row `row` was changed.
-    pub fn is_changed(&self, row: u64, field: usize) -> bool {
-        self.patch(row).is_some_and(|p| p.get(field).is_some())
+    /// `true` if the cell at logical row `row`, logical column `column` was changed.
+    pub fn is_changed(&self, row: u64, column: usize) -> bool {
+        self.changed(row, column).is_some()
+    }
+
+    /// The value typed in the cell at logical row `row`, logical column `column`, if it
+    /// was changed.
+    pub fn changed(&self, row: u64, column: usize) -> Option<&'a [u8]> {
+        self.patch(row)?.get(self.edits.field_of(column))
+    }
+
+    /// Columns shown: the file's fields (header and widest row), or the column layer's.
+    pub fn column_count(&self) -> usize {
+        match self.edits.columns() {
+            Some(l) => l.order().len(),
+            None => self.file_fields(),
+        }
+    }
+
+    /// The file's own field count: its header's or widest row's.
+    pub fn file_fields(&self) -> usize {
+        let widest = self
+            .index
+            .broken()
+            .iter()
+            .map(|b| b.fields)
+            .max()
+            .unwrap_or(0);
+        usize::try_from(self.index.expected_fields().max(widest)).unwrap_or(usize::MAX)
+    }
+
+    /// `true` if the file is read with a header row.
+    pub fn has_header(&self) -> bool {
+        self.index.has_header()
+    }
+
+    /// Puts `record` (a row parsed from [`Self::raw`]) in logical column order, once
+    /// columns were changed. Nothing to do before.
+    #[inline]
+    pub fn project(&self, record: &mut Record) {
+        if let Some(l) = self.edits.columns() {
+            record.project(l.order());
+        }
     }
 
     /// Byte range in the mapped text of the file row at logical position `row`.
@@ -168,17 +208,44 @@ impl<'a> Rows<'a> {
         self.index.row_range(self.source_row(row)?)
     }
 
-    /// The header record (headers are not edited in this step). Empty without one.
+    /// The header record, with column changes (in logical order, without a line end).
+    /// Empty without one.
     pub fn header(&self) -> &'a [u8] {
+        match self.edits.columns() {
+            Some(l) => l.header(),
+            None => self.file_header(),
+        }
+    }
+
+    /// The file's own header record as mapped. Empty without one.
+    pub fn file_header(&self) -> &'a [u8] {
         self.index
             .header_range()
             .and_then(|r| self.text.get(r))
             .unwrap_or(&[])
     }
 
-    /// Parses row `row` (with its edits) into `record`.
+    /// Parses row `row` (with its edits) into `record`, in logical column order.
     #[inline]
     pub fn read(&self, row: u64, parser: &mut FieldParser, record: &mut Record) {
         parser.parse(self.raw(row), record);
+        self.project(record);
+    }
+
+    /// Calls `f(column, field)` for each field of row `row` in logical column order, as
+    /// [`FieldStream::for_each`] does.
+    #[inline]
+    pub fn stream(
+        &self,
+        row: u64,
+        stream: &mut FieldStream,
+        f: impl FnMut(usize, Option<&[u8]>) -> bool,
+    ) -> usize {
+        stream.for_each_in(self.raw(row), self.edits.columns().map(|l| l.order()), f)
+    }
+
+    /// Parses the header (with column changes) into `record`.
+    pub fn read_header(&self, parser: &mut FieldParser, record: &mut Record) {
+        parser.parse(self.header(), record);
     }
 }

@@ -149,10 +149,6 @@ fn units(n: usize) -> Vec<std::ops::Range<usize>> {
         .collect()
 }
 
-fn raw<'a>(hay: &Haystack<'a>, row: u64) -> &'a [u8] {
-    hay.raw(row)
-}
-
 fn filter_rows(
     hay: &Haystack<'_>,
     filter: &RowFilter,
@@ -184,7 +180,7 @@ fn filter_rows(
                         kept.push(row);
                         continue;
                     }
-                    parser.parse(raw(hay, u64::from(row)), record);
+                    hay.rows.read(u64::from(row), parser, record);
                     if filter.test(record, &mut c) {
                         kept.push(row);
                     }
@@ -219,7 +215,7 @@ fn sort_rows(
     let mut sample: Vec<Record> = Vec::new();
     if sort.iter().any(|k| k.sort_as == SortAs::Auto) {
         for &row in rows.iter().take(200) {
-            parser.parse(raw(hay, u64::from(row)), &mut record);
+            hay.rows.read(u64::from(row), &mut parser, &mut record);
             sample.push(record.clone());
         }
     }
@@ -248,7 +244,7 @@ fn sort_rows(
                 cancel.check()?;
                 let mut keys = ChunkKeys::new(columns.len(), unit.len());
                 for &row in &rows[unit.clone()] {
-                    parser.parse(raw(hay, u64::from(row)), record);
+                    hay.rows.read(u64::from(row), parser, record);
                     // Chunk ids are below `m / CHUNK_ROWS`, far below `u32::MAX`.
                     keys.push(record, &columns, id as u32);
                 }

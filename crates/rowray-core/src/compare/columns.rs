@@ -3,6 +3,7 @@
 
 use std::collections::{HashMap, VecDeque};
 
+use crate::edit::Rows;
 use crate::index::RowIndex;
 use crate::record::{FieldParser, Record};
 
@@ -107,17 +108,25 @@ impl ColumnPlan {
 /// `Column 1`, `Column 2`… without a header. As many names as the header or the usual
 /// field count has, whichever is more.
 pub fn column_names(bytes: &[u8], index: &RowIndex, delimiter: u8) -> Vec<String> {
+    column_names_of(&Rows::new(bytes, index, delimiter))
+}
+
+/// [`column_names`] of `rows`, with its column changes (added, deleted, renamed).
+pub fn column_names_of(rows: &Rows<'_>) -> Vec<String> {
     let mut names = Vec::new();
-    if let Some(range) = index.header_range() {
-        let mut record = Record::default();
-        FieldParser::new(delimiter).parse(bytes.get(range).unwrap_or(&[]), &mut record);
+    let mut record = Record::default();
+    if rows.has_header() {
+        rows.read_header(&mut FieldParser::new(rows.delimiter()), &mut record);
         names.extend(
             record
                 .iter()
                 .map(|f| String::from_utf8_lossy(f).into_owned()),
         );
     }
-    let width = usize::try_from(index.expected_fields()).unwrap_or(usize::MAX);
+    let width = match rows.edits().columns() {
+        Some(l) => l.order().len(),
+        None => usize::try_from(rows.index().expected_fields()).unwrap_or(usize::MAX),
+    };
     while names.len() < width {
         names.push(format!("Column {}", names.len() + 1));
     }

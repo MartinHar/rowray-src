@@ -86,3 +86,60 @@ fn headers_with_no_line_end_or_no_header_at_all() {
     e.insert_rows(0, 0, vec![b"x".to_vec().into()]);
     assert_eq!(save(b"", &idx, &e).0, b"\"\"\r\nx\r\n");
 }
+
+#[test]
+fn changed_columns_rewrite_every_row_in_the_new_order() {
+    let text = b"id,name,note\r\n1,\"Doe, J\",x\r\n2,b\r\n3,c,z\r\n";
+    let idx = index(text, true);
+    let file = Rows::new(text, &idx, b',');
+    let mut e = Edits::new();
+    e.set(
+        &file,
+        crate::edit::CellAt {
+            row: crate::edit::RowId::file(0),
+            field: 2,
+        },
+        b"typed",
+    );
+    e.insert_columns(&file, 1, &[b"new, col"]);
+    e.rename_column(&file, 0, b"key");
+    e.delete_columns(&file, &[3]); // note (with the change in it)
+    e.set(
+        &file,
+        crate::edit::CellAt {
+            row: crate::edit::RowId::file(2),
+            field: 1,
+        },
+        b"v",
+    );
+    let (out, stats) = save(text, &idx, &e);
+    assert_eq!(
+        out,
+        b"key,\"new, col\",name\r\n1,,\"Doe, J\"\r\n2,,b\r\n3,v,c\r\n".as_slice()
+    );
+    // The short row is written with every column, and counted.
+    assert_eq!(stats.broken_rewritten, 1);
+    assert_eq!(
+        stats.cells_changed, 1,
+        "a change in a deleted column isn't saved"
+    );
+    // Read back with the `csv` crate.
+    let mut r = csv::ReaderBuilder::new().from_reader(&out[..]);
+    let head: Vec<String> = r.headers().unwrap().iter().map(str::to_owned).collect();
+    assert_eq!(head, ["key", "new, col", "name"]);
+    assert_eq!(r.records().count(), 3);
+}
+
+#[test]
+fn saved_column_order_and_no_final_line_end() {
+    let text = b"a,b,c\n1,2,3\n4,5,6";
+    let idx = index(text, true);
+    let file = Rows::new(text, &idx, b',');
+    let mut e = Edits::new();
+    e.reorder_columns(&file, &[2, 0, 1]);
+    assert_eq!(save(text, &idx, &e).0, b"c,a,b\n3,1,2\n6,4,5");
+    // Back to the file's order: nothing to save, read as the file.
+    e.reorder_columns(&file, &[1, 2, 0]);
+    assert!(e.is_unchanged());
+    assert_eq!(save(text, &idx, &e).0, text);
+}

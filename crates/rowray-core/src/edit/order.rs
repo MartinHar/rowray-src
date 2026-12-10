@@ -97,13 +97,16 @@ impl Edits {
             (false, true) => self.rows_deleted -= 1,
             (false, false) => self.rows_deleted += 1,
         }
+        let Some(cells) = self.patches.get(&id).map(|p| self.shown_cells(&p.cells)) else {
+            return;
+        };
         if let Some(p) = self.patches.get_mut(&id) {
             p.shown = shown;
-            if shown {
-                self.cells += p.cells.len();
-            } else {
-                self.cells -= p.cells.len();
-            }
+        }
+        if shown {
+            self.cells += cells;
+        } else {
+            self.cells -= cells;
         }
     }
 }

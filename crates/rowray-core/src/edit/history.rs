@@ -5,7 +5,7 @@
 
 use std::collections::VecDeque;
 
-use crate::edit::{CellAt, RowsChange};
+use crate::edit::{CellAt, ColumnsChange, RowsChange};
 
 /// Bytes of text the history keeps before it drops its oldest steps.
 pub const HISTORY_BYTES: usize = 64 << 20;
@@ -27,30 +27,46 @@ impl CellChange {
     }
 }
 
-/// One undo step: rows added or deleted first, then cells set (applied by
-/// [`Edits::apply`](crate::edit::Edits::apply)).
+/// One undo step: rows added or deleted first, then columns changed, then cells set
+/// (applied by [`Edits::apply`](crate::edit::Edits::apply); undone the other way round).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Step {
     /// Rows added or deleted.
     pub rows: Option<RowsChange>,
-    /// Cells set, in order.
+    /// Columns added, deleted, renamed or moved.
+    pub columns: Option<ColumnsChange>,
+    /// Cells set, in order (logical columns as they were when the step was made).
     pub cells: Vec<CellChange>,
 }
 
 impl Step {
     /// Cell changes only.
     pub fn cells(cells: Vec<CellChange>) -> Self {
-        Step { rows: None, cells }
+        Step {
+            cells,
+            ..Step::default()
+        }
+    }
+
+    /// A column change only.
+    pub fn columns(change: ColumnsChange) -> Self {
+        Step {
+            columns: Some(change),
+            ..Step::default()
+        }
     }
 
     /// `true` if it changes nothing.
     pub fn is_empty(&self) -> bool {
-        self.cells.is_empty() && self.rows.as_ref().is_none_or(RowsChange::is_empty)
+        self.cells.is_empty()
+            && self.rows.as_ref().is_none_or(RowsChange::is_empty)
+            && self.columns.as_ref().is_none_or(|c| c.before == c.after)
     }
 
     fn bytes(&self) -> usize {
         self.cells.iter().map(CellChange::bytes).sum::<usize>()
             + self.rows.as_ref().map_or(0, RowsChange::bytes)
+            + self.columns.as_ref().map_or(0, ColumnsChange::bytes)
     }
 }
 

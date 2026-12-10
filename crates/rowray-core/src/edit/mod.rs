@@ -13,6 +13,7 @@
 //! so they stay with their row when rows are added or deleted above it.
 
 mod bulk;
+mod columns;
 mod history;
 mod order;
 mod paste;
@@ -25,6 +26,7 @@ use crate::export::push_field;
 use crate::record::{FieldParser, Record};
 
 pub use bulk::CellSet;
+pub use columns::{ColumnCounts, ColumnLayer, ColumnsChange, MAX_FIELDS};
 pub use history::{CellChange, HISTORY_BYTES, History, Step};
 pub use order::RowsChange;
 pub use paste::{PasteFormat, Pasted, parse_paste};
@@ -127,6 +129,9 @@ pub struct Edits {
     rows_added: u64,
     /// File rows deleted.
     rows_deleted: u64,
+    /// The columns, once a column was added, deleted, renamed or moved (`None`: the
+    /// file's).
+    columns: Option<Box<ColumnLayer>>,
 }
 
 /// An empty layer, for readers of a file with no edits.
@@ -143,17 +148,27 @@ impl Edits {
             bytes: 0,
             rows_added: 0,
             rows_deleted: 0,
+            columns: None,
         }
     }
 
-    /// `true` when the rows are the file's: none changed, added or deleted.
+    /// `true` when the rows and columns are the file's: none changed, added or deleted.
+    /// (Readers then read the file as it is.)
     #[inline]
     pub fn is_empty(&self) -> bool {
-        self.cells == 0 && self.order.is_none()
+        self.cells == 0 && self.order.is_none() && self.columns.is_none()
+    }
+
+    /// `true` if saving would change nothing: no cell, row or column change shown.
+    pub fn is_unchanged(&self) -> bool {
+        self.cells == 0
+            && self.rows_added == 0
+            && self.rows_deleted == 0
+            && self.column_counts().is_empty()
     }
 
     /// Cells whose value differs from the file (or was typed in an added row), in rows
-    /// shown.
+    /// and columns shown.
     pub fn cell_count(&self) -> usize {
         self.cells
     }
@@ -207,10 +222,29 @@ impl Edits {
             .map(|l| &l[..])
     }
 
-    /// `true` if the cell's value differs from the file.
+    /// `true` if the cell (logical column) differs from the file.
     pub fn is_changed(&self, at: CellAt) -> bool {
+        let field = self.field_of(at.field);
         self.patch(at.row)
-            .is_some_and(|p| p.cells.contains_key(&at.field))
+            .is_some_and(|p| p.cells.contains_key(&field))
+    }
+
+    /// Changed cells of `cells` in columns shown.
+    fn shown_cells(&self, cells: &BTreeMap<usize, Box<[u8]>>) -> usize {
+        match &self.columns {
+            None => cells.len(),
+            Some(l) => cells.keys().filter(|&&f| l.column_of(f).is_some()).count(),
+        }
+    }
+
+    /// Counts the changed cells shown again (after a column change).
+    fn recount(&mut self) {
+        self.cells = self
+            .patches
+            .values()
+            .filter(|p| p.shown)
+            .map(|p| self.shown_cells(&p.cells))
+            .sum();
     }
 
     /// Sets a cell to `value` and returns its value before. `file` gives the file's rows
@@ -233,6 +267,13 @@ impl Edits {
         record: &mut Record,
     ) -> Box<[u8]> {
         let delimiter = file.delimiter();
+        let at = CellAt {
+            row: at.row,
+            field: self.field_of(at.field),
+        };
+        if at.field == usize::MAX {
+            return Box::default(); // No such column.
+        }
         match at.row.file_row() {
             Some(r) => parser.parse(file.file_original(u64::from(r)), record),
             None => parser.parse(self.added_line(at.row).unwrap_or(&[]), record),
@@ -244,7 +285,7 @@ impl Edits {
         let mut cells = old.map(|p| {
             self.bytes -= p.bytes();
             if p.shown {
-                self.cells -= p.cells.len();
+                self.cells -= self.shown_cells(&p.cells);
             }
             p.cells
         });
@@ -264,7 +305,7 @@ impl Edits {
             let patch = RowPatch { cells, line, shown };
             self.bytes += patch.bytes();
             if shown {
-                self.cells += patch.cells.len();
+                self.cells += self.shown_cells(&patch.cells);
             }
             self.patches.insert(at.row, patch);
         }
@@ -318,12 +359,18 @@ impl Edits {
             if let Some(rows) = &step.rows {
                 self.change_rows(file_rows, rows, true);
             }
+            if let Some(c) = &step.columns {
+                self.set_columns(c.after.clone());
+            }
             for c in &step.cells {
                 self.set(file, c.at, &c.after);
             }
         } else {
             for c in step.cells.iter().rev() {
                 self.set(file, c.at, &c.before);
+            }
+            if let Some(c) = &step.columns {
+                self.set_columns(c.before.clone());
             }
             if let Some(rows) = &step.rows {
                 self.change_rows(file_rows, rows, false);

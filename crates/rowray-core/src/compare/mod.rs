@@ -16,7 +16,7 @@ use rayon::prelude::*;
 use rust_decimal::Decimal;
 
 pub use check::{KeyCheck, SUGGEST_SAMPLE, check_keys, suggest_key};
-pub use columns::{ColumnPair, ColumnPlan, Rename, column_names};
+pub use columns::{ColumnPair, ColumnPlan, Rename, column_names, column_names_of};
 
 use crate::edit::{Edits, Rows};
 use crate::error::Error;
@@ -291,7 +291,7 @@ impl<'a> Text<'a> {
     }
 
     fn parse(&self, row: u32, parser: &mut FieldParser, record: &mut Record) {
-        parser.parse(self.data.raw(u64::from(row)), record);
+        self.data.read(u64::from(row), parser, record);
     }
 
     fn broken_rows(&self) -> u64 {
