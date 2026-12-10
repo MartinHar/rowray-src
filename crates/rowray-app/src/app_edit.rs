@@ -40,6 +40,8 @@ pub enum EditAction {
     GoTo(u64, usize),
     /// Make the grid's column order the file's (before a save; one undo step).
     SaveColumnOrder,
+    /// Compare the edited file with the file on disk, in a new comparison tab.
+    CompareWithDisk,
 }
 
 impl RowrayApp {
@@ -101,12 +103,43 @@ impl RowrayApp {
                 }
             }
             EditAction::SaveColumnOrder => save_column_order(f),
+            EditAction::CompareWithDisk => self.compare_with_disk(ctx, id),
             EditAction::GoTo(row, field) => {
                 f.save = None;
                 go_to(f, row, field);
                 self.quitting = false;
             }
         }
+    }
+
+    /// Opens a comparison of file `id` as saved (A) with its unsaved edits (B).
+    fn compare_with_disk(&mut self, ctx: &egui::Context, id: u64) {
+        let next = self.next_id;
+        let env = self.env(ctx);
+        let Some(f) = self.file_mut(id) else {
+            return;
+        };
+        let FileState::Ready { source, index, .. } = &f.state else {
+            return;
+        };
+        if f.change.is_some() {
+            f.grid.edit.note = Some(
+                "The file changed on disk since it was opened: Save As a copy, then compare."
+                    .into(),
+            );
+            return;
+        }
+        if f.grid.edit.edits().is_unchanged() {
+            f.grid.edit.note = Some("No unsaved changes to compare.".into());
+            return;
+        }
+        let expect = (source.bytes().len(), index.row_count());
+        let edits = std::sync::Arc::clone(f.grid.edit.edits());
+        let doc =
+            crate::compare::CompareDoc::with_disk(next, &f.path, &f.options, edits, expect, env);
+        self.next_id += 1;
+        self.compares.push(doc);
+        self.active = Some(next);
     }
 
     /// Every frame: the save dialogs, the writers, putting written files in place.

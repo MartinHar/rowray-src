@@ -1,6 +1,7 @@
 //! UI tests of step 22: column actions (insert with the rename window, rename by
 //! double-click, delete, undo, saving the column order; Save writes the new columns) and
-//! the Review changes window (lists, jumps, puts a cell back).
+//! the Review changes window (lists, jumps, puts a cell back), and Compare with the file
+//! on disk.
 
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -11,9 +12,11 @@ use egui_kittest::kittest::Queryable as _;
 use rowray_app::grid::GridState;
 use rowray_app::grid::selection::{Kind, Mode};
 use rowray_app::open_file::FileState;
+use rowray_app::ui::compare::COMPARE_BUTTON;
 use rowray_app::ui::grid::GRID_LABEL;
 use rowray_app::ui::grid::columns_edit::{DELETE_COLUMN, INSERT_RIGHT, RENAME};
 use rowray_app::ui::grid::edit_bar::REVIEW_LABEL;
+use rowray_app::ui::grid::review::COMPARE_DISK;
 use rowray_app::ui::grid::review::UNDO_THIS;
 use rowray_app::ui::save_prompt::{SAVE, SAVE_ORDER};
 use rowray_app::{AppConfig, RowrayApp};
@@ -278,4 +281,53 @@ fn review_lists_changes_jumps_and_undoes_one() {
     h.run_steps(3);
     assert_eq!(column(&h, 1, 2), ["b", "c"], "the cell is back");
     assert_eq!(grid(&h).edit.edits().cell_count(), 0);
+}
+
+#[test]
+fn compare_with_the_file_on_disk_shows_the_edits() {
+    let dir = TempDir::new("disk");
+    let path = dir.file("t.csv", b"id,name\n1,a\n2,b\n3,c\n");
+    let mut h = harness(path);
+    {
+        let f = &mut h.state_mut().files[0];
+        let FileState::Ready { source, index, .. } = &f.state else {
+            panic!("ready");
+        };
+        let (s, i) = (source.clone(), index.clone());
+        // 2,b → 2,zed (changed); a new row 9,new (added); row 1,a deleted (removed).
+        assert!(f.grid.edit.set_cells(&s, &i, [(1, 1, b"zed".to_vec())]));
+        let line = rowray_core::edit::encode_fields([&b"9"[..], b"new"].into_iter(), b',');
+        let change = rowray_app::grid::edit::Change {
+            insert: Some((3, vec![line])),
+            cells: Vec::new(),
+        };
+        assert!(f.grid.edit.apply(&s, &i, change).is_some());
+        assert!(f.grid.edit.delete_rows(&i, &[0]).is_some());
+        f.grid.share_edits();
+        f.grid.edit.review.open = true;
+    }
+    h.run_steps(3);
+    h.get_by_label(COMPARE_DISK).click();
+    h.run_steps(2);
+    assert_eq!(h.state().compares.len(), 1, "a comparison tab opened");
+    let start = Instant::now();
+    while h.state().compares[0].ready().is_none() {
+        assert!(start.elapsed() < Duration::from_secs(20), "files ready");
+        h.step();
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    h.state_mut().compares[0].setup.keys = vec![0];
+    h.run_steps(3);
+    h.get_by_role_and_label(egui::Role::Button, COMPARE_BUTTON)
+        .click();
+    let start = Instant::now();
+    while h.state().compares[0].done.is_none() {
+        assert!(start.elapsed() < Duration::from_secs(20), "compared");
+        h.step();
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let done = h.state().compares[0].done.as_ref().unwrap();
+    let c = &done.comparison.counts;
+    assert_eq!((c.changed, c.removed, c.added, c.unchanged), (1, 1, 1, 1));
+    assert!(h.state().compares[0].error.is_none());
 }

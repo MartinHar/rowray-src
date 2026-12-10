@@ -17,6 +17,8 @@ use crate::ui::{dialog, format_count, kit};
 pub const TITLE: &str = "Review changes";
 /// A cell line's button.
 pub const UNDO_THIS: &str = "Undo";
+/// Opens a comparison of the file on disk with the edited rows.
+pub const COMPARE_DISK: &str = "Compare with file on disk";
 
 /// Height of one line.
 const LINE: f32 = 22.0;
@@ -74,7 +76,18 @@ pub(super) fn window(ctx: &egui::Context, grid: &mut GridState, view: &View<'_>)
             } else {
                 summary
             };
-            ui.label(RichText::new(line).color(t.muted));
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(line).color(t.muted));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    let b = kit::small_button(ui, Some(kit::Icon::Compare), COMPARE_DISK)
+                        .on_hover_text(
+                            "Open a comparison of the file as saved with your unsaved edits",
+                        );
+                    if b.clicked() {
+                        grid.requests.compare_disk = true;
+                    }
+                });
+            });
             if let Some(f) = &grid.edit.review.failed {
                 ui.label(RichText::new(f).color(t.warn));
             }

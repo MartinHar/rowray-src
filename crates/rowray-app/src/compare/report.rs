@@ -7,12 +7,12 @@ use std::sync::Arc;
 use std::time::{Instant, SystemTime};
 
 use eframe::egui;
+use rowray_core::CsvSource;
 use rowray_core::compare::report::{
     REPORT_ROWS, ReportInput, utc_stamp, write_diff_csv, write_html_report,
 };
-use rowray_core::compare::{CompareOptions, Comparison, Side};
+use rowray_core::compare::{CompareOptions, Comparison};
 use rowray_core::export::write_new_file;
-use rowray_core::{CsvSource, RowIndex};
 
 use super::{Done, Work};
 use crate::dialog::SaveDialog;
@@ -150,8 +150,8 @@ impl ReportState {
         self.work = Some(Work::start(ctx, "report", move |cancel, progress| {
             let refuse: Vec<&Path> = refuse.iter().map(PathBuf::as_path).collect();
             let input = ReportInput {
-                a: Side::new(&job.a.0, &job.a.1),
-                b: Side::new(&job.b.0, &job.b.1),
+                a: super::side(&job.a),
+                b: super::side(&job.b),
                 options: &job.options,
                 comparison: &job.comparison,
             };
@@ -198,8 +198,8 @@ impl ReportState {
 struct Job {
     comparison: Arc<Comparison>,
     options: CompareOptions,
-    a: (Arc<CsvSource>, Arc<RowIndex>),
-    b: (Arc<CsvSource>, Arc<RowIndex>),
+    a: super::FileSide,
+    b: super::FileSide,
     kind: ReportKind,
     protect: bool,
 }

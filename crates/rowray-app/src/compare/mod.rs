@@ -13,9 +13,9 @@ use std::time::Duration;
 
 use eframe::egui;
 use rowray_core::compare::{
-    CompareOptions, Comparison, KeyCheck, Side, check_keys, column_names, compare, suggest_key,
+    CompareOptions, Comparison, KeyCheck, Side, check_keys, column_names_of, compare, suggest_key,
 };
-use rowray_core::edit::Rows;
+use rowray_core::edit::Edits;
 use rowray_core::{CsvSource, OpenOptions, RowIndex};
 
 use crate::dialog::OpenDialog;
@@ -41,6 +41,19 @@ pub enum KeyState {
     Failed(String),
 }
 
+/// A file of a comparison: its text, index and the edits compared (none for a file as
+/// saved; a copy of a tab's unsaved edits for "Compare with the file on disk").
+pub type FileSide = (Arc<CsvSource>, Arc<RowIndex>, Arc<Edits>);
+
+/// The core's view of a [`FileSide`].
+pub fn side(f: &FileSide) -> Side<'_> {
+    Side {
+        source: &f.0,
+        index: &f.1,
+        edits: &f.2,
+    }
+}
+
 /// A finished comparison.
 pub struct Done {
     pub comparison: Arc<Comparison>,
@@ -48,8 +61,8 @@ pub struct Done {
     pub options: CompareOptions,
     pub setup: Setup,
     /// The files it read (cells are read from them when shown).
-    pub a: (Arc<CsvSource>, Arc<RowIndex>),
-    pub b: (Arc<CsvSource>, Arc<RowIndex>),
+    pub a: FileSide,
+    pub b: FileSide,
     pub took: Duration,
     pub view: DiffView,
     /// The warnings' details are open.
@@ -97,6 +110,10 @@ pub struct CompareDoc {
     dialog: Option<(Which, OpenDialog)>,
     next_file: u64,
     env: OpenEnv,
+    /// Unsaved edits compared on side A and B ("Compare with the file on disk").
+    pub edits: [Option<Arc<Edits>>; 2],
+    /// The text length and row count the edited side must have (the tab's).
+    expect: Option<(usize, u64)>,
 }
 
 impl CompareDoc {
@@ -120,6 +137,8 @@ impl CompareDoc {
             dialog: None,
             next_file: 0,
             env,
+            edits: [None, None],
+            expect: None,
         };
         if let Some(p) = a {
             doc.set_file(Which::A, p);
@@ -145,15 +164,44 @@ impl CompareDoc {
     }
 
     /// Opens `path` as file A or B (its own copy: open tabs aren't shared).
+    /// The file on disk (A) against the same file with `edits` (B): "Compare with the file
+    /// on disk". `options` are the tab's (encoding, delimiter, header); `expect` its text
+    /// length and row count, which B must have for the edits to fit it.
+    pub fn with_disk(
+        id: u64,
+        path: &Path,
+        options: &OpenOptions,
+        edits: Arc<Edits>,
+        expect: (usize, u64),
+        env: OpenEnv,
+    ) -> Self {
+        let mut doc = CompareDoc::new(id, None, None, env);
+        doc.set_file_with(Which::A, path, options.clone());
+        doc.set_file_with(Which::B, path, options.clone());
+        doc.edits[1] = Some(edits);
+        doc.expect = Some(expect);
+        for (f, what) in [(&mut doc.a, "on disk"), (&mut doc.b, "unsaved edits")] {
+            if let Some(f) = f {
+                f.name = format!("{} ({what})", f.name);
+            }
+        }
+        doc
+    }
+
     pub fn set_file(&mut self, side: Which, path: &Path) {
+        self.set_file_with(side, path, OpenOptions::default());
+        self.expect = None;
+    }
+
+    fn set_file_with(&mut self, side: Which, path: &Path, options: OpenOptions) {
         // File ids of a comparison never meet a tab's id: they only name widgets.
         self.next_file += 1;
         let id = (1 << 48) + self.id * 1024 + self.next_file;
         let path = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
-        let file = OpenFile::open(id, &path, OpenOptions::default(), self.env.clone());
+        let file = OpenFile::open(id, &path, options, self.env.clone());
         match side {
-            Which::A => self.a = Some(file),
-            Which::B => self.b = Some(file),
+            Which::A => (self.a, self.edits[0]) = (Some(file), None),
+            Which::B => (self.b, self.edits[1]) = (Some(file), None),
         }
         self.run = None;
         self.key = None;
@@ -162,6 +210,7 @@ impl CompareDoc {
     /// Swaps A and B.
     pub fn swap(&mut self) {
         std::mem::swap(&mut self.a, &mut self.b);
+        self.edits.swap(0, 1);
         self.setup_for = None;
         self.key = None;
         self.run = None;
@@ -187,21 +236,34 @@ impl CompareDoc {
 
     /// Both files, once fully indexed.
     pub fn ready(&self) -> Option<(Side<'_>, Side<'_>)> {
-        fn side(f: Option<&OpenFile>) -> Option<Side<'_>> {
+        fn side<'a>(f: Option<&'a OpenFile>, edits: &'a Option<Arc<Edits>>) -> Option<Side<'a>> {
             match &f?.state {
-                FileState::Ready { source, index, .. } => Some(Side::new(source, index)),
+                FileState::Ready { source, index, .. } => Some(Side {
+                    edits: edits.as_deref().unwrap_or(&rowray_core::edit::NO_EDITS),
+                    ..Side::new(source, index)
+                }),
                 _ => None,
             }
         }
-        Some((side(self.a.as_ref())?, side(self.b.as_ref())?))
+        Some((
+            side(self.a.as_ref(), &self.edits[0])?,
+            side(self.b.as_ref(), &self.edits[1])?,
+        ))
     }
 
-    fn ready_arcs(&self) -> Option<[(Arc<CsvSource>, Arc<RowIndex>); 2]> {
-        let arcs = |f: &Option<OpenFile>| match &f.as_ref()?.state {
-            FileState::Ready { source, index, .. } => Some((Arc::clone(source), Arc::clone(index))),
+    fn ready_arcs(&self) -> Option<[FileSide; 2]> {
+        let arcs = |f: &Option<OpenFile>, edits: &Option<Arc<Edits>>| match &f.as_ref()?.state {
+            FileState::Ready { source, index, .. } => Some((
+                Arc::clone(source),
+                Arc::clone(index),
+                edits.clone().unwrap_or_default(),
+            )),
             _ => None,
         };
-        Some([arcs(&self.a)?, arcs(&self.b)?])
+        Some([
+            arcs(&self.a, &self.edits[0])?,
+            arcs(&self.b, &self.edits[1])?,
+        ])
     }
 
     /// Advances the files, the dialog and the jobs; returns paths opened (for Recent).
@@ -230,12 +292,37 @@ impl CompareDoc {
                 self.set_file(other, &p);
             }
         }
+        self.check_edited_side();
         self.refresh_setup();
         self.poll_key_check();
         self.poll_run();
         let ctx = self.env.ctx.clone();
         self.report.poll(&ctx, self.done.as_ref(), open);
         opened
+    }
+
+    /// The edits compared fit the file read again only if it is the same: else they are
+    /// dropped with a message (the file changed on disk meanwhile).
+    fn check_edited_side(&mut self) {
+        let Some(expect) = self.expect else {
+            return;
+        };
+        for (k, f) in [&self.a, &self.b].into_iter().enumerate() {
+            if self.edits[k].is_none() {
+                continue;
+            }
+            if let Some(FileState::Ready { source, index, .. }) = f.as_ref().map(|f| &f.state)
+                && (source.bytes().len(), index.row_count()) != expect
+            {
+                self.edits[k] = None;
+                self.expect = None;
+                self.error = Some(
+                    "The file changed on disk since it was opened, so the edits can't be \
+                     compared with it. Save As a copy, then compare."
+                        .into(),
+                );
+            }
+        }
     }
 
     /// Loads `profile` into the setup (now if the columns are known, else when they are).
@@ -267,8 +354,8 @@ impl CompareDoc {
         let Some([a, b]) = self.ready_arcs() else {
             return;
         };
-        let names_a = column_names(a.0.bytes(), &a.1, a.0.dialect().delimiter);
-        let names_b = column_names(b.0.bytes(), &b.1, b.0.dialect().delimiter);
+        let names_a = column_names_of(&side(&a).rows());
+        let names_b = column_names_of(&side(&b).rows());
         let same_a = names_a == self.setup.names_a;
         let s = &mut self.setup;
         s.names_a = names_a;
@@ -285,8 +372,7 @@ impl CompareDoc {
         let s = &mut self.setup;
         if s.keys.is_empty() {
             let plan = s.plan();
-            let delimiter = a.0.dialect().delimiter;
-            s.keys = suggest_key(Rows::new(a.0.bytes(), &a.1, delimiter), &plan, &s.names_a)
+            s.keys = suggest_key(side(&a).rows(), &plan, &s.names_a)
                 .map(|k| vec![plan.pairs[k].a])
                 .unwrap_or_default();
         }
@@ -308,7 +394,7 @@ impl CompareDoc {
             };
             let o = sig.clone();
             let work = Work::start(&self.env.ctx, "key-check", move |cancel, progress| {
-                let (sa, sb) = (Side::new(&a.0, &a.1), Side::new(&b.0, &b.1));
+                let (sa, sb) = (side(&a), side(&b));
                 check_keys(sa, sb, &o, cancel, progress)
             });
             self.key = Some((sig, KeyState::Running(work)));
@@ -335,7 +421,7 @@ impl CompareDoc {
         self.error = None;
         let o = options;
         let work = Work::start(&self.env.ctx, "compare", move |cancel, progress| {
-            let (sa, sb) = (Side::new(&a.0, &a.1), Side::new(&b.0, &b.1));
+            let (sa, sb) = (side(&a), side(&b));
             let c = compare(sa, sb, &o, cancel, progress)?;
             // The list of differences, for the table's filters (off the UI thread).
             let diffs = view::differences(&c);

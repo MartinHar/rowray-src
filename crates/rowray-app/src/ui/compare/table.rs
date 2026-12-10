@@ -177,11 +177,11 @@ pub(super) fn draw(ui: &mut egui::Ui, t: &Tokens, done: &mut Done, id: u64, side
         }
         body.hline(row_rect.x_range(), row_rect.bottom() - 0.5, (1.0, t.gline));
         match row.a() {
-            Some(r) => read_row(&done.a.0, &done.a.1, r, &mut ra),
+            Some(r) => read_row(&done.a, r, &mut ra),
             None => ra = Record::default(),
         }
         match row.b() {
-            Some(r) => read_row(&done.b.0, &done.b.1, r, &mut rb),
+            Some(r) => read_row(&done.b, r, &mut rb),
             None => rb = Record::default(),
         }
         // Frozen: Row A, Row B, Status.

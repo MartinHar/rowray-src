@@ -14,7 +14,7 @@ mod table_parts;
 
 use eframe::egui::{self, Color32};
 use rowray_core::compare::Status;
-use rowray_core::{CsvSource, FieldParser, Record, RowIndex};
+use rowray_core::{FieldParser, Record};
 
 use crate::app::{Action, RowrayApp};
 use crate::theme::Tokens;
@@ -78,19 +78,16 @@ fn status_colors(t: &Tokens, s: Status) -> (Color32, Color32) {
 }
 
 /// The cells of data row `row` (empty if out of range).
-fn read_row(source: &CsvSource, index: &RowIndex, row: u64, out: &mut Record) {
-    let raw = index
-        .row_range(row)
-        .and_then(|r| source.bytes().get(r))
-        .unwrap_or(&[]);
-    FieldParser::new(source.dialect().delimiter).parse(raw, out);
+fn read_row(file: &crate::compare::FileSide, row: u64, out: &mut Record) {
+    let rows = crate::compare::side(file).rows();
+    rows.read(row, &mut FieldParser::new(rows.delimiter()), out);
 }
 
 /// The values of `fields` in data row `row`, joined with `, ` (at most 60 characters
 /// each): to name a key on screen.
-fn key_text(source: &CsvSource, index: &RowIndex, row: u64, fields: &[usize]) -> String {
+fn key_text(rows: rowray_core::Rows<'_>, row: u64, fields: &[usize]) -> String {
     let mut rec = Record::default();
-    read_row(source, index, row, &mut rec);
+    rows.read(row, &mut FieldParser::new(rows.delimiter()), &mut rec);
     fields
         .iter()
         .map(|&f| crate::grid::cell::grid_text(rec.get(f).unwrap_or_default(), 60).text)

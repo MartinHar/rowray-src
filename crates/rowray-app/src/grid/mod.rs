@@ -92,6 +92,8 @@ pub struct ShellRequests {
     pub toggle_edit: bool,
     /// Save the file.
     pub save: bool,
+    /// Compare the edited file with the file on disk.
+    pub compare_disk: bool,
 }
 
 /// One file's grid.

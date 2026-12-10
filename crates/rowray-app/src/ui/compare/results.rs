@@ -334,7 +334,7 @@ pub(super) fn warning_details(ui: &mut egui::Ui, t: &Tokens, done: &Done) {
                     ui.label(crate::fonts::bold(format!("Duplicate keys in {name}")));
                     let fields = key_fields(side_b);
                     for d in dups.iter().take(LISTED) {
-                        let key = super::key_text(&file.0, &file.1, u64::from(d.first_row), &fields);
+                        let key = super::key_text(crate::compare::side(file).rows(), u64::from(d.first_row), &fields);
                         ui.label(format!(
                             "{key}: {} rows, first at row {}",
                             d.count,

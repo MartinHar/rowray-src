@@ -190,11 +190,11 @@ pub(super) fn fit_widths(done: &Done, char_w: f32, first: u64) -> Vec<f32> {
             break;
         };
         match row.a() {
-            Some(r) => read_row(&done.a.0, &done.a.1, r, &mut ra),
+            Some(r) => read_row(&done.a, r, &mut ra),
             None => ra = Record::default(),
         }
         match row.b() {
-            Some(r) => read_row(&done.b.0, &done.b.1, r, &mut rb),
+            Some(r) => read_row(&done.b, r, &mut rb),
             None => rb = Record::default(),
         }
         for (k, p) in pairs.iter().enumerate() {

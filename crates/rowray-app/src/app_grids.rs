@@ -41,6 +41,9 @@ impl RowrayApp {
             if r.save {
                 actions.push(Action::Edit(file.id, super::EditAction::Save));
             }
+            if r.compare_disk {
+                actions.push(Action::Edit(file.id, super::EditAction::CompareWithDisk));
+            }
             if std::mem::take(&mut file.grid.search.search_all) {
                 actions.push(Action::SearchAll);
             }

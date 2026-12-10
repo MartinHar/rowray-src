@@ -2,10 +2,8 @@
 //! and why no row of the other file was paired with it (its key is not there, or the key
 //! has fewer rows there; with row numbers, the other file is shorter).
 
-use std::sync::Arc;
-
+use rowray_core::Record;
 use rowray_core::compare::{CompareKey, DiffRow, Status};
-use rowray_core::{CsvSource, Record, RowIndex};
 
 use super::read_row;
 use crate::compare::Done;
@@ -16,7 +14,7 @@ use crate::ui::format_count;
 const KEY_CHARS: usize = 60;
 
 /// One compared file.
-type File = (Arc<CsvSource>, Arc<RowIndex>);
+type File = crate::compare::FileSide;
 
 /// The explanation for an added or removed row (`None` for the others), and `true` when
 /// it holds marks only the monospace font has (from a key value).
@@ -51,7 +49,7 @@ pub(super) fn unmatched(done: &Done, row: &DiffRow) -> Option<(String, bool)> {
 /// holds marks (line breaks, tabs, control characters).
 fn key_shown(done: &Done, file: &File, row: u64, keys: &[usize], side_b: bool) -> (String, bool) {
     let mut rec = Record::default();
-    read_row(&file.0, &file.1, row, &mut rec);
+    read_row(file, row, &mut rec);
     let pairs = &done.options.columns.pairs;
     let names = if side_b {
         &done.setup.names_b

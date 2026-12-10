@@ -126,7 +126,7 @@ pub(super) fn warnings(ui: &mut egui::Ui, t: &Tokens, doc: &CompareDoc) {
             let examples: Vec<String> = dups
                 .iter()
                 .take(3)
-                .map(|d| super::key_text(side.source, side.index, u64::from(d.first_row), fields))
+                .map(|d| super::key_text(side.rows(), u64::from(d.first_row), fields))
                 .collect();
             let more = if dups.len() > 3 { ", …" } else { "" };
             lines.push(format!(
