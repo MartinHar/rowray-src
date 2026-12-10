@@ -8,10 +8,10 @@
 ## Current status
 | Field | Value |
 |---|---|
-| **Current step** | 22 — Columns, review changes & crash recovery (20 and 21 built, 🧪 tests at the end) |
-| **Status** | 🟦 In progress (20 and 21 🧪, tests at the end) |
-| **Current sub-task** | 22: core column layer done; next the app's column actions |
-| **Next action** | Build step 22 (app column actions, Review changes, compare with disk, recovery journal). Martin: the replace-all memory question (Blockers) is still open; 512 MB stays until he answers. Hand tests for 20–22 at the end |
+| **Current step** | 22 — Columns, review changes & crash recovery (20, 21 and 22 built, 🧪 tests at the end) |
+| **Status** | 🧪 Steps 20–22 waiting for Martin's hand tests |
+| **Current sub-task** | — (editing steps built) |
+| **Next action** | Martin: hand tests for steps 20, 21 and 22 ("Manual tests for Martin"), and the replace-all memory question (Blockers; 512 MB stays until he answers) |
 | **Last updated** | 2026-12-10 |
 | **Latest version** | v1.2.0 (2026-12-09) · https://github.com/MartinHar/rowray/releases/tag/v1.2.0 |
 | **CI on `main`** | ✅ green 2026-12-03 (run 47149808346); manual-only from now on (DECISIONS 005) |
@@ -37,7 +37,7 @@ then move the test out of this list. -->
 
 1. **Edit, undo, save over.** Open a copy of one of your own sample exports (or `t.csv`). Click **Edit** in the toolbar (or ⌘E). Double-click a cell, type `Doe, J`, press Enter; select another cell, type `say "hi"`, Enter; in a third cell type `line one`, press Alt+Enter, `line two`, Enter.
    *Expected:* edited cells get a tint and a corner mark, the row number a dot, the tab name starts with `•`, the window title with `●`, the status bar says "3 cells changed". ⌘Z three times removes all three (the dot and `•` go); ⌘⇧Z three times brings them back.
-2. Press ⌘S. *Expected:* "Save changes — Save over t.csv? The original is kept as t.csv.bak." Click **Save**: a progress window, then "Saved: 3 cells changed. The previous version is t.csv.bak."; marks and `•` gone, the scroll position, cursor and column widths unchanged. In a terminal: `diff t.csv.bak t.csv` shows only those 3 lines (the comma and quote cells quoted, `"say ""hi"""`; the multi-line cell in quotes over two lines); open `t.csv` in Excel: the three values as typed, other values (IDs with leading zeros, dates) as before.
+2. Press ⌘S. *Expected:* "Save changes — Save over t.csv? The original is kept as t.csv.bak." Click **Save**: a progress window, then the note "Saved t.csv · 3 cells changed · original kept as t.csv.bak"; marks and `•` gone, the scroll position, cursor and column widths unchanged. In a terminal: `diff t.csv.bak t.csv` shows only those 3 lines (the comma and quote cells quoted, `"say ""hi"""`; the multi-line cell in quotes over two lines); open `t.csv` in Excel: the three values as typed, other values (IDs with leading zeros, dates) as before.
 3. **Encodings.** Copy `fixtures-data/variants/windows1252.csv` and `utf16le.csv`. In each: Edit, change one cell to `é ü ok`, ⌘S, Save. *Expected:* saves; reopened (or in a text editor with that encoding) the é/ü are right, the rest of the file byte for byte as before (`cmp` against the `.bak` differs only on that line). Then in the Windows-1252 copy type a 😀 (or `Ω`) in a cell and ⌘S. *Expected:* "Can't save in this encoding — 1 cell has characters Windows-1252 can't store. Change them, or Save As UTF-8." with **Go to first**, **Save As UTF-8…** and Cancel; Save As UTF-8 writes a new UTF-8 file that opens with the character.
 4. **1 GB.** Copy `fixtures-data/transactions_1g.csv`, open it, wait until the rows are counted, Edit, change one cell, ⌘S, Save, and click **Stop** while the progress shows. *Expected:* "Save stopped. The file is unchanged."; the file and its date unchanged, no hidden `.t.csv.rowray-….part` file left in the folder (`ls -la`), the edit still there. Save again and let it finish: a few seconds (about 1 s on the M3 here), then the grid stays where it was.
 5. **Changed on disk.** Open a copy, Edit, change a cell. In a text editor change and save that file. Back in Rowray ⌘S → Save. *Expected:* "File changed on disk — … Saving over it replaces what the other program wrote. Save As keeps both." with **Save As…**, **Overwrite**, Cancel; each does what it says.
@@ -53,8 +53,19 @@ then move the test out of this list. -->
 4. **Fill down.** Select a cell with a value and the 5 cells below it in the same column, ⌘D. *Expected:* all 6 have the top value; one ⌘Z undoes it.
 5. **Find & replace on 1 GB.** Open `big.csv`, wait for the row count, Edit on. Press ⌘⌥F. *Expected:* "Find and replace" window, cursor in Find. Type `USD`, tick Match case and Whole word, click a `currency` cell and tick "This column only", type `US$` in Replace with. Click **Replace all…**: progress, then "N cells in N rows will change." (about 1.7 M) with the first 20 changes listed (row, column, old → new). Click **Replace all**: progress in the edit bar, then the column shows `US$`. ⌘Z undoes all of it at once. Try again and click **Stop** during "Looking for cells to change…" and during the replace: *Expected:* "Stopped. Nothing was changed." in the window, and "Replacing stopped. Nothing was changed." for the replace itself; the column unchanged.
 6. **Regex groups.** In `r.csv`, click a `trade_date` cell, open ⌘⌥F, Find `^(\d{4})-(\d{2})-(\d{2})$` with Regex on and "This column only", Replace with `$3.$2.$1`. **Find next** only moves the cursor to a match; **Replace** then changes that cell (`2021-05-19` → `19.05.2021`) and moves on to the next match. Replace all on a column with no matches: "No cell would change."
-7. **Save and open in Excel.** After tests 1–4 in `r.csv`, ⌘S → Save. *Expected:* note "Saved: N cells changed · M rows added · K rows deleted. The previous version is r.csv.bak." Open `r.csv` in Excel: rows in the order Rowray showed (file order; sort off), new rows where they were added, deleted rows gone, untouched rows byte for byte (`diff r.csv.bak r.csv` shows only the changed, added and removed lines).
+7. **Save and open in Excel.** After tests 1–4 in `r.csv`, ⌘S → Save. *Expected:* note "Saved r.csv · N cells changed · M rows added · K rows deleted · original kept as r.csv.bak" Open `r.csv` in Excel: rows in the order Rowray showed (file order; sort off), new rows where they were added, deleted rows gone, untouched rows byte for byte (`diff r.csv.bak r.csv` shows only the changed, added and removed lines).
 8. **Debug overlay key moved:** ⌘⌥⇧D shows the frame-time overlay (⌘⇧D now duplicates rows in Edit mode).
+
+**Step 22 — Columns, review changes and crash recovery** (same build; use copies: `cp fixtures-data/transactions_10k.csv ~/Desktop/c.csv`). Turn on **Edit** (⌘E) first in each.
+
+1. **Add, rename, delete columns.** Open `c.csv`. Right-click the `currency` header → **Insert column right**. *Expected:* a "Rename column" window, its "Column name" field holding "New column", selected; type `label`, click **Rename**: a `label` column right of `currency`, empty. Type a value in two of its cells. Right-click `amount` → **Insert column left**, name it `memo`. Double-click the `symbol` header: the same window; rename it to `ticker`. Click the `trade_date` header, Shift+click the next header, right-click → **Delete 2 columns**. *Expected:* status "2 cells changed · 2 columns added · 2 columns deleted · 1 column renamed". ⌘Z undoes each in turn (the deleted columns come back with their values); ⌘⇧Z redoes.
+2. **Save and open in Excel.** ⌘S. *Expected:* "Save over c.csv?" with the counts; **Save**; note "Saved c.csv · 2 cells changed · 2 columns added · 2 columns deleted · 1 column renamed · original kept as c.csv.bak". Open `c.csv` in Excel: the new headers and columns in place, the deleted ones gone, values as before (IDs with leading zeros, dates unchanged).
+3. **Save column order.** Drag a column to another place in the grid, change any cell, ⌘S. *Expected:* a "Save column order" tick box in the dialog. Unticked: the file keeps its column order. Again, ticked: the file is saved in the grid's order (check in Excel).
+4. **Review changes.** Make about 10 edits in different places (cells, an inserted row, a deleted row, a renamed column). Click **Review** in the edit bar. *Expected:* the "Review changes" window lists the column change, the added and deleted rows, then each cell with old → new. Click a cell line: the grid jumps to that cell. Click **Undo** on one line: that cell gets its old value, the line goes, and ⌘Z brings the value back.
+5. **Compare with the file on disk.** In the Review window click **Compare with file on disk**. *Expected:* a comparison tab, "c.csv (on disk)" against "c.csv (unsaved edits)", by row number: the changed rows, the added row and the deleted row as in Review, the rest unchanged. The report export works as usual.
+6. **Crash and restore.** In a fresh copy make 3–4 edits (a cell, a row, a column); don't save. Force-quit Rowray (Activity Monitor → Rowray → Force Quit; Windows: Task Manager → End task). Start Rowray again. *Expected:* "Unsaved changes found — Restore unsaved changes to c.csv?" with **Restore**, **Discard**, **Later**. **Restore**: the file opens with Edit on and the same edits (status counts as before), note "Restored unsaved changes to c.csv: …"; ⌘Z still undoes them one by one. Save: the folder `~/Library/Application Support/io.github.martinhar.rowray/recovery/` is empty afterwards (Windows: `%APPDATA%\martinhar\rowray\config\recovery`).
+7. **Discard, Later, changed file.** Repeat test 6 and choose **Discard**: nothing opens and the recovery folder is empty. Repeat, choose **Later**: asked again at the next start. Repeat, but before restarting change one value in the file in a text editor (keep the same number of rows): *Expected:* "c.csv changed on disk since its unsaved changes were made." with **Open as Save As copy**; it opens with the edits and a note that only Save As can save them. ⌘S opens Save As, never saves over the file.
+8. **Setting.** Settings (gear) → "Keep unsaved edits after a crash" is on. Turn it off, edit, force-quit, start again: no prompt.
 
 _Earlier:_ (The 2026-12-09 list — Bug pass 2026-12-07, Padding pass, Layout pass and Search in open files (tests 1–22) — passed: Martin "all is good", 2026-12-09. Steps are in git history, commit `f0d12a6`.)
 
@@ -83,7 +94,7 @@ _Earlier:_ (The 2026-12-06 list — UX fixes after 1.0.0, 15b Native Calm, Setti
 | 15c | Search in all open files (DECISIONS 036) | V1+ | ✅ | 2026-12-09 | 2026-12-09 | v1.2.0 / Martin ✓ 2026-12-09 |
 | 20 | Cell editing, undo & save (DECISIONS 037) | Edit | 🧪 | 2026-12-09 | | `40aa3f3` |
 | 21 | Rows, paste and find & replace (DECISIONS 038) | Edit | 🧪 | 2026-12-09 | | `accdbfb` |
-| 22 | Columns, review changes & crash recovery | Edit | 🟦 | 2026-12-10 | | |
+| 22 | Columns, review changes & crash recovery | Edit | 🧪 | 2026-12-10 | | |
 | 16 | Validation rules | V2 | ⬜ | | | |
 | 17 | Group by with totals | V2 | ⬜ | | | |
 | 18 | Masking in reports | V2 | ⬜ | | | |
@@ -555,29 +566,38 @@ Martin (2026-12-06): "can we please have the 1st Native Calm option as well?" �
 **Quality gates (last run):** 2026-12-09 · fmt ✓ · clippy ✓ · tests 370 passed ✓ · deny ✓ · benches: see PERF.md (step 21 rows)
 
 ### Step 22 — Columns, review changes and crash recovery
-**Status:** 🟦 · **Started:** 2026-12-10
+**Status:** 🧪 · **Started:** 2026-12-10
 **Plan**
 - [x] Core column layer: `ColumnLayer` in `Edits` (logical column → stored field; new columns are new stored fields past the file's; names typed; the header re-encoded). Cell changes stay keyed by stored field, so they keep their column through adds, deletes and moves; a deleted column keeps its values for undo but isn't read, counted or saved. `Rows::read` / `project` / `stream` give logical records; search, replace, view, check, totals, kinds, copy, export, compare and the header read through them. Undo step = layer before / after.
 - [x] Core save: changed columns → every record written again in the new order with the file's line end (short rows padded, counted as broken rows rewritten); no change left (a column added then deleted) → byte for byte as before.
-- [ ] App: add column left / right, delete columns, rename (double-click the header in Edit mode), all undoable; grid state (layout, formats, selection) follows; "Save column order" in the save dialog.
-- [ ] Review changes panel: cells (row, column, old → new), added / deleted rows, column changes; jump; "Undo this change" for a cell; virtualised.
-- [ ] Compare with the file on disk: compare tab of the saved file against the edited rows (`Side.edits`), by row number or key; report export as usual.
-- [ ] Recovery journal: append-only per file in the data folder (user-only permissions), size + modified time, operations; deleted on save / discard / close; restore prompt on start; torn last record dropped and counted; setting "Keep unsaved edits after a crash" (on).
-- [ ] Save note: "Saved name.csv · 12 cells, 3 rows added, 1 column renamed · original kept as name.csv.bak".
-- [ ] Tests (model with column ops, review list property, journal incl. torn write, UI tests), benches, PERF.md, DECISIONS 039.
+- [x] App: add column left / right, delete columns, rename (double-click the header in Edit mode), all undoable; grid state (layout, formats, selection) follows; "Save column order" in the save dialog.
+- [x] Review changes panel: cells (row, column, old → new), added / deleted rows, column changes; jump; "Undo this change" for a cell; virtualised.
+- [x] Compare with the file on disk: compare tab of the saved file against the edited rows (`Side.edits`), by row number or key; report export as usual.
+- [x] Recovery journal: append-only per file in the data folder (user-only permissions), size + modified time, operations; deleted on save / discard / close; restore prompt on start; torn last record dropped and counted; setting "Keep unsaved edits after a crash" (on).
+- [x] Save note: "Saved name.csv · 12 cells, 3 rows added, 1 column renamed · original kept as name.csv.bak".
+- [x] Tests (model with column ops, review list property, journal incl. torn write, UI tests), benches, PERF.md, DECISIONS 039.
 **Acceptance criteria** (copied from the step file)
-- [ ] Column ops with random cell and row ops match the model; saved file reads back equal. (model proptest with column insert/delete/rename/reorder ✓ 20 000 cases; save read-back test ✓; save in the model test still to add)
-- [ ] Review changes lists exactly the changes in history (property test).
-- [ ] Compare with disk shows exactly the edits (added/removed/changed counts match).
-- [ ] Killing the app mid-edit and restarting restores identical edits (test drives the journal reader with a truncated last record: the record is dropped and counted).
-- [ ] The journal never leaves the data folder, and is removed on save/discard.
-**Martin tests by hand** (exact steps in "Manual tests for Martin" once built; he runs them at the end)
+- [x] Column ops with random cell and row ops match the model; saved file reads back equal. (`edit::tests` model proptest with column insert/delete/rename/reorder, saved and read back at the end of each case: 20 000 cases ✓; `save/tests_rows.rs` column saves ✓)
+- [x] Review changes lists exactly the changes in history (property test). (same proptest: the review's cells equal a brute-force diff of every cell; added/deleted rows equal the counts)
+- [x] Compare with disk shows exactly the edits (added/removed/changed counts match). (`tests/columns_edit.rs`: 1 changed · 1 removed · 1 added · 1 unchanged for 1 cell edit, 1 row deleted, 1 row added)
+- [x] Killing the app mid-edit and restarting restores identical edits (test drives the journal reader with a truncated last record: the record is dropped and counted). (`tests/recovery.rs`: the app's state is leaked, not dropped, as a kill; the next app restores `Edits` equal to those made, columns too; last record cut by 3 bytes → the first edit restored, "1 damaged change at the end was left out"; core proptests for torn and damaged journals; fuzz `journal_any_bytes` 2.5 M runs clean after two fixes)
+- [x] The journal never leaves the data folder, and is removed on save/discard. (`tests/recovery.rs`: one `.rwj` in the recovery folder, mode 0600; gone after Save, after Discard, and when the setting is turned off; none made for a file opened and not edited, or with the setting off)
+**Martin tests by hand** (exact steps in "Manual tests for Martin"; he runs them at the end)
 - [ ] Add, rename and delete columns; save; open in Excel.
 - [ ] Make edits, open Review changes, jump to some, undo one.
 - [ ] Compare with the file on disk: the compare view shows your edits.
 - [ ] Make edits, force-quit Rowray, start it again: restore works; discard removes the journal.
+**Quality gates (last run):** 2026-12-10 · fmt ✓ · clippy ✓ · tests 389 passed (44 ignored) ✓ · deny ✓ · bench `--quick` + A/B in PERF.md (no regression) · fuzz `journal_any_bytes` 2.5 M runs clean
+**Known limitations:** Turning "Keep unsaved edits after a crash" on mid-session journals a tab with changes only after its next save or discard. Restore needs the file to have the same number of data rows. Files over ~500 lines: `app_edit.rs` 503, `grid/mod.rs` and `ui/kit.rs` as before.
 
 ## Session log
+
+### 2026-12-10 · Step 22 Columns, review changes & crash recovery (built)
+- Core column layer and save (`8f38ac5`); app column actions and Save column order (`de875b0`); Review changes window (`3ef5eff`); Compare with the file on disk (`cccd150`).
+- Recovery journal: core format, torn-tail check, replay (`25453f6`); app writer thread, restore prompt, Save As copy, setting (`67811df`). The fuzz target `journal_any_bytes` found an out-of-memory error (a cell field past every column) and a counter underflow (a row brought in twice) on damaged records. Both are now rejected by replay (`19c3644`). The model proptest now saves and reads back (`3ded9be`).
+- Save note now: "Saved t.csv · … · original kept as t.csv.bak" (the step 20/21 hand tests were updated to match).
+- Gates ✓ (389 tests). Benches: no regression (A/B in PERF.md). DECISIONS 039.
+- Next: Martin's hand tests for steps 20–22; the replace-all memory question.
 
 ### 2026-12-09 · Step 21 Rows, paste and find & replace (built)
 - Core: row order layer (`RowId` 4 bytes, order list on first insert/delete, logical rows in `Rows`, `Haystack`, views, check, save writer for reordered rows) (`51b2dcb`); paste parser, replace planner, bulk `set_cells` with one parser (12× faster) (`9f9fec5`).

@@ -5,6 +5,19 @@ All notable changes to Rowray. Versions follow [Semantic Versioning](https://sem
 ## [Unreleased]
 
 ### Added
+- Columns, in Edit mode: right-click a header to insert a column left or right, delete
+  the selected columns, or rename one (or double-click the header). Each is one undo
+  step. Moved columns are saved in their new order only if "Save column order" is ticked
+  in the save dialog.
+- **Review** in the edit bar lists every unsaved change (columns, added and deleted rows,
+  cells with old → new); click a line to jump to it, or **Undo** to put one cell back.
+  **Compare with file on disk** opens a comparison of the file on disk with your edits.
+- Unsaved edits survive a crash: they are kept in a private file in the app's data
+  folder (removed on save or discard). The next start asks "Restore unsaved changes to
+  *name*?". If the file changed since, the edits open as a copy that only Save As
+  writes. Settings: "Keep unsaved edits after a crash" (on).
+- The save note says what was saved: "Saved t.csv · 12 cells changed · 3 rows added ·
+  1 column renamed · original kept as t.csv.bak".
 - Editing (files still open read-only): turn on **Edit** for a tab (Cmd/Ctrl+E), then
   double-click a cell, press Enter or F2, or start typing. Enter, Tab and Shift+Tab move
   on; Esc cancels; Alt+Enter adds a line break. Delete clears the selected cells.
