@@ -451,6 +451,23 @@ proptest::proptest! {
                 model.rows.len() as i64 - n as i64
             );
         }
+        // Saved and read back: the model's rows and header.
+        let mut out = Vec::new();
+        crate::save::write_rows(
+            file.with_edits(&e),
+            crate::save::SaveFormat::utf8(false),
+            &mut out,
+            &CancelToken::new(),
+            &Progress::default(),
+        )
+        .unwrap();
+        let back_idx = index(&out);
+        let back = Rows::new(&out, &back_idx, b',');
+        proptest::prop_assert_eq!(back.row_count(), model.rows.len() as u64);
+        for r in 0..model.rows.len() as u64 {
+            proptest::prop_assert_eq!(trim(fields(&back, r)), trim(model.rows[r as usize].clone()));
+        }
+        proptest::prop_assert_eq!(trim(header(&back)), trim(model.header.clone()));
         while let Some(st) = h.undo() {
             e.apply(&file, st, false);
         }
