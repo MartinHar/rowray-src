@@ -15,6 +15,7 @@
 mod bulk;
 mod columns;
 mod history;
+pub mod journal;
 mod order;
 mod paste;
 mod replace;
@@ -193,6 +194,16 @@ impl Edits {
     /// Bytes of edited text held.
     pub fn bytes(&self) -> usize {
         self.bytes + self.added.iter().map(|l| l.len()).sum::<usize>()
+    }
+
+    /// Rows ever added (their starting lines are kept for undo; the store only grows).
+    pub fn added_count(&self) -> usize {
+        self.added.len()
+    }
+
+    /// Starting lines of the rows added from number `from` on (for the recovery journal).
+    pub fn added_since(&self, from: usize) -> &[Box<[u8]>] {
+        self.added.get(from..).unwrap_or(&[])
     }
 
     /// The order list, once rows were added or deleted.

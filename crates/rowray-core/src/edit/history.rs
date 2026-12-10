@@ -4,6 +4,7 @@
 //! fill or a replace is one step.
 
 use std::collections::VecDeque;
+use std::sync::Arc;
 
 use crate::edit::{CellAt, ColumnsChange, RowsChange};
 
@@ -72,7 +73,8 @@ impl Step {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Kept {
-    step: Step,
+    /// Shared with the recovery journal's writer (no copy of a big step).
+    step: Arc<Step>,
     bytes: usize,
 }
 
@@ -115,7 +117,10 @@ impl History {
         self.redo.clear();
         let bytes = step.bytes();
         self.bytes += bytes;
-        self.undo.push_back(Kept { step, bytes });
+        self.undo.push_back(Kept {
+            step: Arc::new(step),
+            bytes,
+        });
         while self.bytes > self.limit && self.undo.len() > 1 {
             if let Some(old) = self.undo.pop_front() {
                 self.bytes -= old.bytes;
@@ -129,7 +134,7 @@ impl History {
         let kept = self.undo.pop_back()?;
         self.bytes -= kept.bytes;
         self.redo.push(kept);
-        self.redo.last().map(|k| &k.step)
+        self.redo.last().map(|k| &*k.step)
     }
 
     /// The step to redo (apply it forward), moved back to undo.
@@ -137,7 +142,12 @@ impl History {
         let kept = self.redo.pop()?;
         self.bytes += kept.bytes;
         self.undo.push_back(kept);
-        self.undo.back().map(|k| &k.step)
+        self.undo.back().map(|k| &*k.step)
+    }
+
+    /// The step last recorded or redone (the next to undo).
+    pub fn last(&self) -> Option<Arc<Step>> {
+        self.undo.back().map(|k| Arc::clone(&k.step))
     }
 
     /// There is a step to undo.

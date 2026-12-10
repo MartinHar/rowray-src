@@ -208,6 +208,48 @@ impl ColumnLayer {
         };
     }
 
+    /// Writes the layer for the recovery journal.
+    pub(crate) fn encode(&self, out: &mut super::journal::Writer) {
+        out.u32s(&self.order);
+        out.u32(self.file_fields);
+        out.u32(self.made);
+        out.u32(self.names.len() as u32);
+        for (f, n) in &self.names {
+            out.u32(*f);
+            out.bytes(n);
+        }
+        out.bytes(&self.header);
+    }
+
+    /// Reads a layer written by [`Self::encode`]; `None` if it doesn't hold together.
+    pub(crate) fn decode(r: &mut super::journal::Reader<'_>) -> Option<Self> {
+        let order = r.u32s()?;
+        let (file_fields, made) = (r.u32()?, r.u32()?);
+        let width = file_fields.checked_add(made)?;
+        if width as usize > MAX_FIELDS || order.iter().any(|&f| f >= width) {
+            return None;
+        }
+        let mut names = BTreeMap::new();
+        for _ in 0..r.u32()? {
+            let f = r.u32()?;
+            names.insert(f, r.bytes()?.into());
+        }
+        let header = r.bytes()?.into();
+        let mut layer = ColumnLayer {
+            order,
+            logical: Vec::new(),
+            file_fields,
+            made,
+            names,
+            header,
+        };
+        layer.logical = vec![u32::MAX; width as usize];
+        for (c, &f) in layer.order.iter().enumerate() {
+            layer.logical[f as usize] = c as u32;
+        }
+        Some(layer)
+    }
+
     fn bytes(&self) -> usize {
         self.order.len() * 8
             + self.header.len()
