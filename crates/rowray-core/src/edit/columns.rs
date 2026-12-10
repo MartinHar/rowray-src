@@ -221,6 +221,11 @@ impl ColumnLayer {
         out.bytes(&self.header);
     }
 
+    /// Stored fields it knows: the file's and the new ones.
+    pub(crate) fn width(&self) -> usize {
+        (self.file_fields as usize).saturating_add(self.made as usize)
+    }
+
     /// Reads a layer written by [`Self::encode`]; `None` if it doesn't hold together.
     pub(crate) fn decode(r: &mut super::journal::Reader<'_>) -> Option<Self> {
         let order = r.u32s()?;

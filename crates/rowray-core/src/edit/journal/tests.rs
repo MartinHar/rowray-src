@@ -177,3 +177,51 @@ fn a_damaged_middle_record_ends_the_journal() {
     let j = read_journal(&bytes).unwrap();
     assert_eq!((j.records.len(), j.dropped), (1, 1));
 }
+
+#[test]
+fn a_cell_past_every_column_does_not_fit() {
+    let idx = index();
+    let file = Rows::new(TEXT, &idx, b',');
+    let cell = |field| Record::Step {
+        added: Vec::new(),
+        step: Arc::new(Step {
+            cells: vec![CellChange {
+                at: CellAt {
+                    row: RowId::file(0),
+                    field,
+                },
+                before: Box::default(),
+                after: b"v".to_vec().into_boxed_slice(),
+            }],
+            ..Step::default()
+        }),
+    };
+    let (edits, _, unfit) = replay(&file, &[cell(2), cell(u32::MAX as usize)]);
+    assert_eq!(unfit, 1);
+    assert_eq!(edits.cell_count(), 1);
+}
+
+#[test]
+fn a_row_shown_already_does_not_come_in_again() {
+    let idx = index();
+    let file = Rows::new(TEXT, &idx, b',');
+    let rows = |removed: Vec<(u64, RowId)>, added: Vec<(u64, RowId)>| Record::Step {
+        added: Vec::new(),
+        step: Arc::new(Step {
+            rows: Some(RowsChange { removed, added }),
+            ..Step::default()
+        }),
+    };
+    // File row 1 is shown: adding it again would show it twice.
+    let (_, _, unfit) = replay(&file, &[rows(vec![], vec![(0, RowId::file(1))])]);
+    assert_eq!(unfit, 1);
+    // Deleted, then brought back (as an undo does): fits; twice: doesn't.
+    let records = [
+        rows(vec![(1, RowId::file(1))], vec![]),
+        rows(vec![], vec![(1, RowId::file(1))]),
+        rows(vec![], vec![(2, RowId::file(1))]),
+    ];
+    let (edits, _, unfit) = replay(&file, &records);
+    assert_eq!(unfit, 1);
+    assert!(edits.is_unchanged());
+}

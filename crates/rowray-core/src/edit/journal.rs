@@ -6,6 +6,7 @@
 //! Layout: `RWJ1`, the app's header record, then records. A record: length (u32 LE),
 //! checksum of the payload (u64 LE), payload. Numbers are little-endian.
 
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use crate::edit::{CellAt, CellChange, ColumnLayer, ColumnsChange, Edits, History, RowId, Rows};
@@ -103,24 +104,29 @@ pub fn read_journal(bytes: &[u8]) -> Option<Journal> {
 pub fn replay(file: &Rows<'_>, records: &[Record]) -> (Edits, History, u64) {
     let mut edits = Edits::new();
     let mut history = History::default();
+    let file_fields = file.file_fields();
+    let mut hidden = Hidden::default();
     for (k, r) in records.iter().enumerate() {
         match r {
             Record::Step { added, step } => {
-                if !fits(file, &edits, added, step) {
+                if !fits(file, file_fields, &edits, &hidden, added, step) {
                     return (edits, history, (records.len() - k) as u64);
                 }
                 edits.added.extend(added.iter().cloned());
                 edits.apply(file, step, true);
+                hidden.follow(step, true);
                 history.push((**step).clone());
             }
             Record::Undo => {
                 if let Some(s) = history.undo() {
                     edits.apply(file, s, false);
+                    hidden.follow(s, false);
                 }
             }
             Record::Redo => {
                 if let Some(s) = history.redo() {
                     edits.apply(file, s, true);
+                    hidden.follow(s, true);
                 }
             }
         }
@@ -128,9 +134,47 @@ pub fn replay(file: &Rows<'_>, records: &[Record]) -> (Edits, History, u64) {
     (edits, history, 0)
 }
 
-/// A step can be applied: its rows and positions exist (a journal of another file, or a
-/// damaged one, would otherwise panic on an index).
-fn fits(file: &Rows<'_>, edits: &Edits, added: &[Box<[u8]>], step: &Step) -> bool {
+/// Rows not shown while replaying: file rows deleted, added rows taken out again.
+#[derive(Default)]
+struct Hidden(HashSet<RowId>);
+
+impl Hidden {
+    fn follow(&mut self, step: &Step, forward: bool) {
+        let Some(ch) = &step.rows else { return };
+        let (out, into) = if forward {
+            (&ch.removed, &ch.added)
+        } else {
+            (&ch.added, &ch.removed)
+        };
+        for &(_, id) in out {
+            self.0.insert(id);
+        }
+        for &(_, id) in into {
+            self.0.remove(&id);
+        }
+    }
+}
+
+/// `true` if `step` could have been made on `file` (`file_fields` wide) with `edits`:
+/// its rows are where it says, and its cells are in columns the file or a column layer has
+/// (a damaged field number could otherwise make every row millions of fields wide), and
+/// the rows it brings in aren't shown already. A journal of another file, or a damaged
+/// one, would otherwise panic on an index or a count.
+fn fits(
+    file: &Rows<'_>,
+    file_fields: usize,
+    edits: &Edits,
+    hidden: &Hidden,
+    added: &[Box<[u8]>],
+    step: &Step,
+) -> bool {
+    let layer_width = |l: Option<&ColumnLayer>| l.map_or(0, ColumnLayer::width);
+    let mut width = file_fields.max(layer_width(edits.columns()));
+    if let Some(ch) = &step.columns {
+        width = width
+            .max(layer_width(ch.before.as_deref()))
+            .max(layer_width(ch.after.as_deref()));
+    }
     let file_rows = file.index().row_count();
     let added_total = edits.added_count() + added.len();
     let id_ok = |id: RowId| match id.file_row() {
@@ -149,13 +193,27 @@ fn fits(file: &Rows<'_>, edits: &Edits, added: &[Box<[u8]>], step: &Step) -> boo
         }
         n -= ch.removed.len() as u64;
         let after = n + ch.added.len() as u64;
+        // A row comes in only if it isn't shown: taken out by this step, hidden, or added
+        // by this record; and only once.
+        let mut seen = HashSet::new();
+        let out: HashSet<RowId> = ch.removed.iter().map(|&(_, id)| id).collect();
+        let free = |id: RowId| {
+            hidden.0.contains(&id)
+                || out.contains(&id)
+                || id.added_index().is_some_and(|i| i >= edits.added_count())
+        };
         let added_ok = ch.added.windows(2).all(|w| w[0].0 < w[1].0)
-            && ch.added.iter().all(|&(p, id)| p < after && id_ok(id));
+            && ch
+                .added
+                .iter()
+                .all(|&(p, id)| p < after && id_ok(id) && free(id) && seen.insert(id));
         if !added_ok {
             return false;
         }
     }
-    step.cells.iter().all(|c| id_ok(c.at.row))
+    step.cells
+        .iter()
+        .all(|c| id_ok(c.at.row) && c.at.field < width)
 }
 
 fn encode_step(w: &mut Writer, step: &Step) {
